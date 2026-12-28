@@ -112,7 +112,7 @@ void life_begin(wchar_t before[BEFORE_TEXT])
 }
 
 void life_beat(void) { __atomic_store_n(&life.beat, GetTickCount(), __ATOMIC_RELAXED); }
-void life_call(int open) { __atomic_store_n(&life.call, open, __ATOMIC_RELAXED); }
+void life_call(int open) { life_beat(); __atomic_store_n(&life.call, open, __ATOMIC_RELAXED); }      /* the beat: the 30 s count from here, not from a stillness before */
 
 void life_state(int state)
 {
