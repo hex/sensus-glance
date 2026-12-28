@@ -18,7 +18,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 ## Rules of this app
 
 - Read only: it calls nothing that changes the car or the unit.
-- A new call of the car goes through a row in `sources.c`, so that it has a mark on the disk before it (`data\asking-<source>`) and is left out on a unit where `unit_car_calls()` says no.
+- A new call of the car goes through a row in `sources.c`, so that its first call in a run has a mark on the disk before it (`data\asking-<source>`) and it is left out on a unit where `unit_car_calls()` says no.
 - The position stays inside `sources.c`: not in the log, a mark, a file, or the page. Other apps can read the log.
 - The page shows an unknown value as a dash, never as 0 or as the last one known.
 - lysviewv2.0, car-data, car-to-ha and SPAppstore may be read for facts only: their licences do not fit this app's MIT.

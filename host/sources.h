@@ -8,12 +8,12 @@ typedef enum {
   UNTRIED,
   WORKS,
   ABSENT,                                                /* the DLL, or something in it, is missing, or it gave no answer */
-  SKIPPED,                                               /* it ended the app in a run before */
+  SKIPPED,                                               /* a run before ended while its mark was on the disk */
   ODD                                                    /* its block has not the known size: raw bytes only */
 } SourceState;
 enum { SETTINGS_BYTES = 12, RAW_TEXT = 220, SAYS_TEXT = 80 };
 
-void sources_begin(void);                                /* once: which of them ended the app in a run before */
+void sources_begin(void);                                /* once: leaves out those whose mark a run before has left */
 int sources_beat(void);                                  /* asks one that is due. 1: a value or a state is another than before */
 void sources_ask_now(void);                              /* all that have answered before: what follows is of this moment */
 const BYTE *source_block(SourceId id);                   /* the bytes of its known block, or 0 */

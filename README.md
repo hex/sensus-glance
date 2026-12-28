@@ -60,7 +60,14 @@ What the numbers are, as read in one IHU 3.0:
 
 ### Left out
 
-Before the app asks a source for the first time, it leaves a mark on the disk. If the app ends before the answer comes, the next runs leave that source out, until you install another version. If an answer has not come after 30 seconds, the app ends itself, with the same result when it was the first question to that source. The position gets 30 seconds to answer. If the unit ends the app earlier than that, the next runs have no position and no speed. If nothing has come by then, the app stops waiting and the **Position** line says "Asked, nothing in 30 s": there is no position and no speed until the app starts again.
+Before the app asks a source for the first time in a run, it leaves a mark on the disk, and deletes it when the answer has come. If the app ends while the mark is there, the next runs leave that source out, until you install another version. A function of the unit that has not come back after 30 seconds is such an end: the app ends itself.
+
+The position is asked for once, and the unit then sends it when it has one, so its mark stays until the first one has come. If the app ends before that, the next runs have no position and no speed. If none has come after 30 seconds, the app stops waiting and the **Position** line says "Asked, nothing in 30 s": there is no position and no speed until the app starts again.
+
+What the marks do not catch:
+
+- A later question. If the app ends in one, no mark is there: the next run asks that source again and may end the same way.
+- Which source it was. While the position's mark is there, it is the position that the next runs leave out, whatever ended the app.
 
 ## Not known yet
 

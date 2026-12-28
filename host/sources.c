@@ -3,7 +3,8 @@
  *
  * The unit's DLLs are its own business: a call may be missing, may write more than it did in the one unit where this was read, or may end the app.
  * So a source's first call in a run stands under a mark on the disk, data\asking-<name>, that goes when the call has come back; whoever finds a mark
- * of its own version at the start leaves that source out. */
+ * of its own version at the start leaves that source out. Later calls have no mark: one of them that ends the app is asked again by the next run.
+ * And a mark says when the app ended, not who ended it: the position's stands until its first call back, while the other sources are asked. */
 #include "sources.h"
 #include "decode.h"
 #include "life.h"
