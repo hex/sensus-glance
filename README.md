@@ -25,7 +25,7 @@ All doors, the tailgate, the windows and the roof are shut, and an empty USB sti
 4. With your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change.
 5. Turn the light switch one step at a time and tap **Lights** after each.
 6. Compare the tyre pressures with those of the car's own display.
-7. Open CarPlay for two minutes, then Car Data again. If the first line of the full screen now says that the run before ended without a word, the unit ended the app. If the line is the same as in step 1, the app kept running or the unit held it, and the log says which.
+7. Open CarPlay for two minutes, then Car Data again. Compare the first line of the full screen with your photo. If it has another time now, the unit ended the app meanwhile. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
 8. Wait 15 seconds and take the stick out.
 
 ## The drive
@@ -46,7 +46,7 @@ The driver drives, a passenger does the rest.
 | `[mark] 3 Door at 14:02:31 UTC: ...` | a tap on **Door**, with all raw numbers of that moment |
 | `[alive] hidden, 610 s after ...` | the app runs. It writes this every ten seconds, also behind CarPlay |
 | `[alive] The app was stopped for 62 s` | the unit held the app and let it go on |
-| `[before] The run before ended without a word: ...` | the unit ended the app, or the app failed. The rest of the line says when it last wrote that it was alive, and what the tile did then |
+| `[before] The run before ended without a word: ...` | the unit ended the app, the app failed, or the car went off. The rest of the line is the last `[alive]` line of that run |
 
 What the numbers are, as read in one IHU 3.0:
 
@@ -58,7 +58,7 @@ What the numbers are, as read in one IHU 3.0:
 
 ### Left out
 
-Before the app asks a source for the first time, it leaves a mark on the disk. If the app ends before the answer comes, the next runs leave that source out, until another version is installed. The position may take 30 seconds to answer. If the unit ends the app earlier than that, the next runs have no position and no speed.
+Before the app asks a source for the first time, it leaves a mark on the disk. If the app ends before the answer comes, the next runs leave that source out, until you install another version. The position may take 30 seconds to answer. If the unit ends the app earlier than that, the next runs have no position and no speed.
 
 ## Not known yet
 
@@ -72,7 +72,8 @@ Linux with clang, lld, llvm, make and uv; ImageMagick for the icons.
 
     git clone --recursive https://github.com/hex/sensus-car-data
     make test          builds, then runs it in the simulator: every line must say PASS
-    make run           by hand in the simulator
+    make run           by hand in the simulator, which has no car: it prints PROBLEM where the app looks for one
+    tests/car_sim.py build/pkg/cardata.exe --id 0x9A      by hand, with a car
     make dist          dist/: the package as a zip
 
 The build, the view program and the simulator are [sensus-kit](https://github.com/hex/sensus-kit), pinned in `kit/`.
