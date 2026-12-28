@@ -8,9 +8,9 @@ enum { LIFE_KIND = 0x3146494c, LOOK_MS = 500, STILL_MS = 3000, TELL_MS = 10000 }
 typedef struct { DWORD kind; int state, ended; DWORD uptime; Clock at; } Life;      /* data\alive */
 
 static struct {
-  int busy;                                              /* the lock of all but the two below */
+  int busy;                                              /* the lock of the next three and of data\alive */
   int begun, over, trouble;
-  int state;                                             /* of the tile */
+  int state;                                             /* of the tile; this and the next are atomic */
   DWORD beat;                                            /* when Qt's thread was there last */
 } life;
 

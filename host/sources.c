@@ -221,13 +221,22 @@ static int found(Source *s)                              /* all that it needs is
   return 1;
 }
 
+static int ask(Source *s, int first)
+{
+  DWORD began = GetTickCount();
+  int n = s->ask(s, first);
+  DWORD took = GetTickCount() - began;
+  if (took > SLOW_MS) ihu_log(L"[%s] asking took %u ms", s->name, took);
+  return n;
+}
+
 /* Every call of the car's functions in a run comes after this one of the same source has gone well */
 static SourceState first(Source *s)
 {
   if (!unit_car_calls()) { s->note = L"Not asked: this is not an IHU 3.2"; return UNTRIED; }
   s->note = 0;
   if (!mark_put(s)) { s->note = L"Not asked: the disk takes no mark"; return UNTRIED; }
-  int n = found(s) ? s->ask(s, 1) : -1;
+  int n = found(s) ? ask(s, 1) : -1;
   if (s->note != WAITING) mark_drop(s);
   if (n < 0) return ABSENT;
   s->bytes = n;
@@ -241,11 +250,8 @@ static int turn(Source *s)
   BYTE before[RAW_MOST];
   wchar_t line[RAW_TEXT], says[SAYS_TEXT];
   memcpy(before, s->raw, sizeof before);
-  DWORD began = GetTickCount();
   if (s->state == UNTRIED) s->state = first(s);
-  else s->ask(s, 0);
-  DWORD took = GetTickCount() - began;
-  if (took > SLOW_MS) ihu_log(L"[%s] asking took %u ms", s->name, took);
+  else ask(s, 0);
   int id = s - source, news = s->state != was || s->note != note;
   if (news) { source_says(id, says); ihu_log(L"[%s] %s", s->name, says); }
   if (s->state != was || memcmp(before, s->raw, sizeof before)) {
