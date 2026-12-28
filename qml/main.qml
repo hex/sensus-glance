@@ -17,12 +17,6 @@ Item {
     property int full: 0
     signal wantsFullScreen()
 
-    // The app's own. What the page tells the program is a signal named in host/page.def; what the program tells the page is a property.
-    signal counted(int number)
-    property int back: 0                    // what the program had kept, given back at the start
-    onBackChanged: if (back > 0) count = back
-    property int count: 0
-
     Rectangle {
         x: root.placeX; y: root.placeY - root.banner
         width: root.placeWidth; height: root.banner
@@ -41,34 +35,14 @@ Item {
         color: "#181818"
         clip: true
 
-        Text {
-            id: number
-            objectName: "number"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: root.full ? 120 : 20
-            text: root.count
-            color: "#ffffff"
-            font.pixelSize: 144
-        }
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: number.bottom
-            anchors.topMargin: 20
-            spacing: 32
-            Button {
-                objectName: "more"
-                width: 300; height: 110
-                label: "Count"
-                base: "#1f7f48"
-                onTapped: { root.count += 1; root.counted(root.count) }
-            }
-            Button {
-                objectName: "fullScreen"
-                width: 300; height: 110
-                visible: !root.full
-                label: "Full screen"
-                onTapped: root.wantsFullScreen()
-            }
+        Button {
+            objectName: "fullScreen"
+            anchors.right: parent.right; anchors.rightMargin: 20
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 20
+            width: 300; height: 96
+            visible: !root.full
+            label: "Full screen"
+            onTapped: root.wantsFullScreen()
         }
     }
 }
