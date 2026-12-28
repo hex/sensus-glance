@@ -151,7 +151,11 @@ def shut():
     log, more, _ = app.unit('shut-long', '--signal 2,allShut --exit-after 4')
     bad += more + ['it does not say Kept'] * (not re.search(r'main\.qml gets shutSays Kept at \d\d:\d\d:\d\d UTC', log)) + unlike('data/shut', (app.data('shut-long') / 'shut').read_bytes(), real)
     log, more, _ = app.unit('shut-long', '--exit-after 4')
-    return bad + more + unlike('the parts on the page of the next run', told(log), ['partsOpen 0', 'partsState 0', 'partsState 2'])
+    bad += more + unlike('the parts on the page of the next run', told(log), ['partsOpen 0', 'partsState 0', 'partsState 2'])
+    # over a baseline that is there a new one needs no room: a disk that has become full takes it, and loses neither
+    def older(root): (app.data(root.parent.name) / 'shut').write_bytes(bytes([1] * 10))
+    log, more, _ = app.unit('shut-full', '--full-at 1 --signal 2,allShut --exit-after 4', older)
+    return bad + more + ['on a full disk it does not say Kept'] * (not re.search(r'main\.qml gets shutSays Kept at \d\d:\d\d:\d\d UTC', log)) + unlike('data/shut on a full disk', (app.data('shut-full') / 'shut').read_bytes(), real)
 
 
 def lines_with(log, tag):
@@ -228,7 +232,8 @@ def private():
             else: found = [n for (n,) in struct.iter_unpack('<i', b[:len(b) // 4 * 4]) if inside(n, 3.6e6)]
             bad += [f'{f.name} shows the position: {t}' for t in found]
         if not (app.data(name) / 'alive').exists() or not list(root.rglob('CarData.log')): bad.append('there are no files to look through')
-        lines.append(set().union(*map(placeless, texts)))
+        page = '\n'.join(ln for ln in log.splitlines() if 'main.qml gets' in ln)
+        lines.append(set().union(*map(placeless, [page, *texts[1:]])))      # what the app wrote, without the simulator's own lines
     # a number in a form that nobody thought of is still another number from another place
     return bad + [f'only from one of the two places: {t}' for t in sorted(lines[0] ^ lines[1])]
 
@@ -252,7 +257,9 @@ def hung():
     log, more, _ = app.unit('hung', '--exit-after 4')
     bad += more + lacks(log, '[live] Left out: the app ended while asking it', '[more] Works')
     log, more, _ = app.unit('hung-not', '--stalls 3,35 --exit-after 42')
-    return bad + more + lacks(log, "[alive] The window's thread has been still for 3 s", "[alive] The window's thread goes on, after 35 s", '--exit-after reached')
+    said = [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t]
+    if len(said) != 2 or said[0] != "The window's thread has been still for 3 s" or not re.fullmatch(r"The window's thread goes on, after 3[56] s", said[1]): more.append(f'the window was held: {said}')
+    return bad + more + lacks(log, '--exit-after reached')
 
 
 def disk():

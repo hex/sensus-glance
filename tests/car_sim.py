@@ -58,12 +58,17 @@ class CarSim(T.TileSim):
         return super().DeleteFileW(name, *a)
 
     slowed = False
-    def WriteFile(self, h, *a):
-        """--slow-write: the disk takes long over data\\alive once. Both threads go on meanwhile"""
-        if self.own.slow_write and not self.slowed and self.now() >= self.own.slow_write[0] and str(getattr(self.handles[h], 'name', '')).endswith('alive'):
+    def WriteFile(self, h, buf, n, put, *a):
+        """--slow-write: the disk takes long over data\\alive once. Both threads go on meanwhile. --full-at: no file on the disk grows any more"""
+        f = self.handles[h]
+        name = str(getattr(f, 'name', ''))
+        if self.own.slow_write and not self.slowed and self.now() >= self.own.slow_write[0] and name.endswith('alive'):
             self.slowed, end = True, self.now() + self.own.slow_write[1]
             while self.now() < end: self.rest(0.01)
-        return super().WriteFile(h, *a)
+        if self.own.full_at is not None and self.now() >= self.own.full_at and 'HDD3' in name and f.tell() + n > os.fstat(f.fileno()).st_size:
+            if put: self.w32(put, 0)
+            return self.no(112)
+        return super().WriteFile(h, buf, n, put, *a)
 
     # ---- the clock: --pause holds the whole program ----
     def now(self):
@@ -157,6 +162,7 @@ def options():
     ap.add_argument('--fixes', type=int, metavar='N', help='with --drive: it tells its position N times, then no more')
     ap.add_argument('--ends', choices=(*RAW, 'position'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
+    ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')
     ap.add_argument('--slow-write', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the first write of data\\alive after T takes as long')
     ap.add_argument('--stalls', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help="the unit gives Qt's thread nothing to do for so long; the second thread goes on")
     ap.add_argument('--pause', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the unit holds the program: all its clocks jump')
