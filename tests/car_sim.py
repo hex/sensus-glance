@@ -48,6 +48,11 @@ class CarSim(T.TileSim):
         if v not in self.texts: print(f'sim: main.qml gets {self.cstr(name).decode()} {struct.unpack("<i", self.rd(v, 4))[0]}', flush=True)
         return super().q_setProperty_QObject(o, name, v)
 
+    def CreateFileW(self, name, access, *a):
+        mark = self.wstr(name).rsplit('\\', 1)[-1]
+        if mark.startswith('asking-') and access & 0x40000000: print(f'sim: a mark is put: {mark}', flush=True)
+        return super().CreateFileW(name, access, *a)
+
     # ---- the clock: --pause holds the whole program ----
     def now(self):
         t = super().now()

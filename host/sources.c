@@ -208,6 +208,7 @@ static int mark_put(const Source *s)
   int ok = WriteFile(f, mine, n, &put, 0) && put == n;
   FlushFileBuffers(f);                                   /* the unit itself may be gone in a moment */
   CloseHandle(f);
+  if (!ok) DeleteFileW(path);                            /* half a mark tells the next run nothing */
   return ok;
 }
 
@@ -243,7 +244,7 @@ static SourceState first(Source *s)
 {
   if (!unit_car_calls()) { s->note = L"Not asked: this is not an IHU 3.2"; return UNTRIED; }
   s->note = 0;
-  if (!mark_put(s)) { s->note = L"Not asked: the disk takes no mark"; return UNTRIED; }
+  if (!mark_put(s)) { s->note = L"Not asked: the disk takes no mark"; return ABSENT; }       /* once: every try writes to the disk */
   int n = found(s) ? ask(s, 1) : -1;
   if (s->note != WAITING) mark_drop(s);
   if (n < 0) return ABSENT;

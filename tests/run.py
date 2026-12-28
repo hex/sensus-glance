@@ -200,10 +200,11 @@ def position():
     return bad + more + unlike('the speeds, the last of them after the positions stopped', speeds, [90, -1])
 
 
-def full_disk():
-    """a disk that takes no mark: none of the car's functions is called"""
+def disk():
+    """a disk that takes no mark: none of the car's functions is called, and each source tries its mark once and leaves nothing of it"""
     log, bad, _ = app.unit('full-disk', '--fail full --exit-after 4')
-    bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')]
+    bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')] + [f'{m} is left' for m in marks('full-disk')]
+    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-position'])
     return bad + lacks(log, *(f'main.qml gets {s}Says Not asked: the disk takes no mark' for s in ('live', 'more', 'settings', 'position')), '--exit-after reached')
 
 
@@ -260,7 +261,7 @@ def page():
 
 
 results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'private': private, 'other-unit': other_unit, 'gap': gap, 'killed': killed, 'mark': mark, 'position': position,
-                        'full-disk': full_disk})
+                        'disk': disk})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)
