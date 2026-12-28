@@ -138,13 +138,20 @@ def mark():
 
 
 def shut():
-    """ten zeros where the doors should be are no doors: the page shows them neither as shut nor as open, and they do not become the baseline"""
+    """ten zeros where the doors should be are no doors: the page shows them neither as shut nor as open, and they do not become the baseline.
+    A baseline that the app said it kept is there in the next run, whatever file was in its place before"""
     real = bytes([2, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+    told = lambda log: sorted(set(re.findall(r'main\.qml gets (parts\w+ \d+)', log)))
     def baseline(root): (app.data(root.parent.name) / 'shut').write_bytes(real)
     log, bad, _ = app.unit('shut-zeros', f'--raw-more {"00" * 14} --signal 2,allShut --exit-after 4', baseline)
-    told = sorted(set(re.findall(r'main\.qml gets (parts\w+ \d+)', log)))
-    bad += unlike('the parts on the page', told, ['partsOpen 0', 'partsState 0']) + unlike('data/shut', (app.data('shut-zeros') / 'shut').read_bytes(), real)
-    return bad + lacks(log, '[more] 0:0 0 0 0 0 5:0 0 0 0 9:0 10:0 0 0 0', 'main.qml gets shutSays Not kept: the car does not give the doors')
+    bad += unlike('the parts on the page', told(log), ['partsOpen 0', 'partsState 0']) + unlike('data/shut', (app.data('shut-zeros') / 'shut').read_bytes(), real)
+    bad += lacks(log, '[more] 0:0 0 0 0 0 5:0 0 0 0 9:0 10:0 0 0 0', 'main.qml gets shutSays Not kept: the car does not give the doors')
+    (app.data('shut-long') / 'shut').parent.mkdir(parents=True)
+    (app.data('shut-long') / 'shut').write_bytes(bytes([9] * 14))
+    log, more, _ = app.unit('shut-long', '--signal 2,allShut --exit-after 4')
+    bad += more + ['it does not say Kept'] * (not re.search(r'main\.qml gets shutSays Kept at \d\d:\d\d:\d\d UTC', log)) + unlike('data/shut', (app.data('shut-long') / 'shut').read_bytes(), real)
+    log, more, _ = app.unit('shut-long', '--exit-after 4')
+    return bad + more + unlike('the parts on the page of the next run', told(log), ['partsOpen 0', 'partsState 0', 'partsState 2'])
 
 
 def lines_with(log, tag):

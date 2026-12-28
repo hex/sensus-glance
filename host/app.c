@@ -30,7 +30,7 @@ static int shut_save(const BYTE *more)                   /* 0: it could not be k
   wchar_t path[320];
   DWORD put = 0;
   shut_path(path);
-  HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);     /* empty first: shut_load takes PARTS bytes and no more */
   if (f == INVALID_HANDLE_VALUE) return 0;
   int ok = WriteFile(f, more, PARTS, &put, 0) && put == PARTS;
   FlushFileBuffers(f);
