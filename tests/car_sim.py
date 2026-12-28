@@ -53,6 +53,10 @@ class CarSim(T.TileSim):
         if mark.startswith('asking-') and access & 0x40000000: print(f'sim: a mark is put: {mark}', flush=True)
         return super().CreateFileW(name, access, *a)
 
+    def DeleteFileW(self, name, *a):
+        if '\\asking-' in self.wstr(name) and self.now() < self.own.marks_stay: return self.no(5)
+        return super().DeleteFileW(name, *a)
+
     # ---- the clock: --pause holds the whole program ----
     def now(self):
         t = super().now()
@@ -140,6 +144,7 @@ def options():
     ap.add_argument('--ends', choices=(*RAW, 'position'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--pause', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the unit holds the program: all its clocks jump')
+    ap.add_argument('--marks-stay', type=float, default=0, metavar='SECONDS', help='so long the disk refuses to delete a mark')
     own, rest = ap.parse_known_args()
     own.then.sort(key=lambda e: e[0])
     return own, rest

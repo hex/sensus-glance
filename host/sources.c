@@ -9,7 +9,7 @@
 #include "log.h"
 #include "tile.h"
 
-enum { ROOM = 1024, RAW_MOST = 48, SLOW_MS = 100, WAIT_MS = 30000 };
+enum { ROOM = 1024, RAW_MOST = 48, SLOW_MS = 100, WAIT_MS = 30000, AGAIN_MS = 1000 };
 
 typedef struct { const wchar_t *name; void *at; } Function;
 typedef struct { const wchar_t *label; signed char size; BYTE at, count; } Field;       /* size -1: a byte with a sign */
@@ -23,6 +23,7 @@ typedef struct Source {
   SourceState state;
   const wchar_t *note;                                   /* instead of the usual words for its state */
   DWORD asked;
+  int stays;                                             /* its mark should be gone, and the disk has not deleted it yet */
   int bytes;
   BYTE raw[RAW_MOST];
 } Source;
@@ -119,7 +120,7 @@ static Function position_needs[] = { { L"?GetInstance@QVICIFLocation@@SAPAV1@XZ"
                                      { L"?SetOffEventCallback@QVICIFLocation@@QAA_NXZ" }, { 0 } };
 static const Field position_fields[] = { { 0 } };        /* it has no raw numbers to tell */
 
-static void mark_drop(const Source *s);
+static void mark_drop(Source *s);
 static void listen_no_more(const Source *s) { ((int (*)(void *))s->needs[4].at)(((void *(*)(void))s->needs[0].at)()); }
 
 static int ask_position(Source *s, int first)
@@ -212,11 +213,15 @@ static int mark_put(const Source *s)
   return ok;
 }
 
-static void mark_drop(const Source *s)
+/* A mark that stays would leave its source out of the next run, so one that the disk does not delete is tried again: marks_again */
+static void mark_drop(Source *s)
 {
   wchar_t path[320];
+  int stayed = s->stays;
   mark_path(s, path);
-  if (!DeleteFileW(path)) ihu_log(L"[%s] its mark stays, and the next run will leave it out: error %u", s->name, GetLastError());
+  s->stays = !DeleteFileW(path);
+  if (s->stays && !stayed) ihu_log(L"[%s] its mark is not deleted yet, and while it is there the next run leaves this source out: error %u", s->name, GetLastError());
+  if (stayed && !s->stays) ihu_log(L"[%s] its mark is deleted now", s->name);
 }
 
 /* ---- asking ---- */
@@ -282,9 +287,16 @@ void sources_begin(void)
   }
 }
 
+static void marks_again(void)
+{
+  for (Source *s = source; s < source + SOURCES; s++) if (s->stays) mark_drop(s);
+}
+
 int sources_beat(void)
 {
+  static DWORD again;
   DWORD now = GetTickCount();
+  if (now - again >= AGAIN_MS) { again = now; marks_again(); }
   for (Source *s = source; s < source + SOURCES; s++) {
     if (s->state == ABSENT || s->state == SKIPPED || now - s->asked < s->every) continue;
     s->asked = now;
@@ -305,6 +317,7 @@ void sources_ask_now(void)
 void sources_end(void)
 {
   Source *s = source + POSITION;
+  marks_again();
   if (s->state != WORKS) return;
   listen_no_more(s);
   if (s->note == WAITING) mark_drop(s);
