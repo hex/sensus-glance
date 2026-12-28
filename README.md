@@ -19,7 +19,7 @@ The package of each version is also on the [releases](../../releases) page, as t
 
 All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car.
 
-1. Open Car Data and tap **Full screen**. Leave it open for at least 30 seconds, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives.
+1. Open Car Data and tap **Full screen**. Leave it open until the **Position** line no longer says "Asked, nothing yet", which takes a little over half a minute at most, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives.
 2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut.
 3. Open one door, tap **Door**, wait three seconds, shut it. Do the same with each door, then with the windows, the tailgate and the roof (**Other**). Write down which one you opened and what the app calls it: its "Door 1" may be any of your doors.
 4. With your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change.
