@@ -248,8 +248,10 @@ int gateway_answer(GatewayAnswer *to)
   return 1;
 }
 
-void gateway_end(void)
+int gateway_end(void)
 {
   __atomic_store_n(&stop, 1, __ATOMIC_RELEASE);
-  if (finished(480)) pending = 0;
+  if (!finished(480)) return 0;
+  pending = 0;
+  return 1;
 }

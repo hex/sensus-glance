@@ -18,4 +18,4 @@ typedef struct {
 /* Qt thread only. The caller checks parked state and the source guard first. */
 int gateway_ask(void);           /* 0 while busy or an answer is unread */
 int gateway_answer(GatewayAnswer *to);  /* 1 once per completed check */
-void gateway_end(void);          /* cancel and discard */
+int gateway_end(void);           /* cancel and discard. 0: its thread has not ended yet, and gateway_answer tells when it has */
