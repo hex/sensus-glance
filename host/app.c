@@ -2,6 +2,7 @@
  * Car Data's side of the program: the moments that the kit's tile.cpp calls (kit/host/tile.h), and what the page is told. */
 #include "clock.h"
 #include "decode.h"
+#include "life.h"
 #include "log.h"
 #include "sources.h"
 #include "tile.h"
@@ -103,5 +104,21 @@ void keep_shut(void)
 
 /* ---- the moments ---- */
 
-void on_start(void) { shut_load(); sources_begin(); show(); }
-void on_beat(void) { if (sources_beat()) show(); }
+void on_start(void)
+{
+  wchar_t before[BEFORE_TEXT];
+  life_begin(before);
+  tell("beforeSays", before);
+  shut_load();
+  sources_begin();
+  show();
+}
+
+void on_beat(void)
+{
+  life_beat();
+  if (sources_beat()) show();
+}
+
+void on_placed(const TilePlace *place) { life_state(place->state); }
+void on_end(void) { life_end(); }

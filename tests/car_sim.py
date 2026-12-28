@@ -58,9 +58,17 @@ class CarSim(T.TileSim):
     def ends(self, what):
         if self.car.ends == what: print(f'sim: {what} ends the app', flush=True); os._exit(0)
 
+    held = False
+    def hold(self):
+        """--slow: one answer of the car that takes long. The second thread goes on meanwhile"""
+        if not self.car.slow or self.held or self.now() < self.car.slow[0]: return
+        self.held, end = True, self.now() + self.car.slow[1]
+        while self.now() < end: self.rest(0.01)
+
     def give(self, what, this, out):
         if this != SIGNALS or not self.ready: self.problem(f'{what} is asked of an object that is not the car signals, or not ready')
         self.ends(what)
+        self.hold()
         self.wr(out, self.raw(what))
 
     def q_GetInstance_QVICIFCarSignal(self, *_): return SIGNALS
@@ -88,6 +96,7 @@ def options():
     ap.add_argument('--settings', type=bytes.fromhex, default=SETTINGS, metavar='HEX', help='4 tyres, and the fuel use now and on average as two int')
     ap.add_argument('--then', action='append', default=[], type=lambda s: (float(parts(s)[0]), parts(s)[1], bytes.fromhex(parts(s)[2])), metavar='T,live|more|settings,HEX', help='from then on')
     ap.add_argument('--ends', choices=(*RAW, 'position'), help='asking for it ends the app')
+    ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--pause', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the unit holds the program: all its clocks jump')
     car, rest = ap.parse_known_args()
     car.then.sort(key=lambda e: e[0])

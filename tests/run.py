@@ -125,6 +125,34 @@ def mark():
     return bad + unlike('the parts on the page', told, ['partsState 0', 'partsOpen 0', 'partsState 1', 'partsState 2', 'partsOpen 1'])
 
 
+def lines_with(log, tag):
+    """what the app wrote after the tag, without the simulator's own clock in front"""
+    return [ln.split(tag, 1)[1].strip() for ln in log.splitlines() if tag in ln]
+
+
+def gap():
+    """the whole program was held for 60 s: one line says so. Only the window's thread was held for 5 s: another says that"""
+    log, bad, _ = app.unit('gap', '--state 0.3,3 --pause 4,60 --exit-after 68')
+    bad += unlike('the program was held', [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t], ['The app was stopped for 60 s'])
+    log, more, _ = app.unit('gap-window', '--slow 3,5 --exit-after 11')
+    said = [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t]
+    if len(said) != 2 or said[0] != "The window's thread has been still for 3 s" or not re.fullmatch(r"The window's thread goes on, after [56] s", said[1]): more.append(f'the window was held: {said}')
+    return bad + more + ['the slow answer is not in the log'] * (not re.search(r'\[(live|more)\] asking took 5\d\d\d ms', log))
+
+
+def killed():
+    """the log and the page say how the run before ended"""
+    log, bad, _ = app.unit('killed', '--state 0.3,3 --state 4,2 --exit-after 13')
+    bad += unlike('the first run', lines_with(log, '[before]'), ['No run before this one is known'])
+    alive = lines_with(log, '[alive]')
+    if not alive or not re.fullmatch(r'hidden, 61[01] s after the unit started, 20\d\d-\d\d-\d\d \d\d:\d\d:\d\d UTC', alive[-1]): return bad + [f'the first run was last alive {alive[-1:]}']
+    log, more, _ = app.unit('killed', '--close-at 3')
+    bad += more + unlike('after a run that was cut off', lines_with(log, '[before]'), ['The run before ended without a word: ' + alive[-1]])
+    bad += lacks(log, 'main.qml gets beforeSays The run before ended without a word: ' + alive[-1])
+    log, more, _ = app.unit('killed', '--exit-after 3')
+    return bad + more + unlike('after a run that was closed', lines_with(log, '[before]'), ['The run before ended in good order'])
+
+
 def page():
     p = app.page()
     if p.bad: return p.result()
@@ -138,7 +166,7 @@ def page():
     return p.result()
 
 
-results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'mark': mark})
+results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'gap': gap, 'killed': killed, 'mark': mark})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)
