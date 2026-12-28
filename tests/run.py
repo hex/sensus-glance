@@ -7,6 +7,7 @@
 kit/sim/ihu_app.py has the helpers and says what this cannot show."""
 import ctypes
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -107,6 +108,23 @@ def other_unit():
     return bad + more + [ln for ln in log.splitlines() if ln.startswith(asked)] + lacks(log, 'main.qml gets liveSays Not asked: this is not an IHU 3.2')
 
 
+def mark():
+    """a mark's line has the raw values of that moment, not those of the last question, and is on the stick at once; all that was shut is the baseline"""
+    now = {'live': '01000000ff010201010000000000000000000000000000006200000022000000fa000000e4020000', 'more': '0101010101010101010100000000', 'settings': '676967ff5b00000061000000'}
+    then = ' '.join(f'--then 3.5,{what},{raw}' for what, raw in now.items())
+    log, bad, root = app.unit('mark', f'--signal 2,allShut {then} --signal 3.5,marked,Door --signal 4,marked,Other --exit-after 6')
+    stick = next(iter((root / 'UH1').glob('CarData.log')), None)
+    lines = [ln for ln in (stick.read_text() if stick else '').splitlines() if '[mark]' in ln]
+    want = r'\[\d+\] \[mark\] 1 Door at \d\d:\d\d:\d\d UTC: live 0:1 4:-1 5:1 2 1 1 9:0 0 0 12:0 0 0 24:98 34 250 740; more 0:1 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0; settings tyres 103 105 103 255 fuel 91 97'
+    if len(lines) != 2 or not re.fullmatch(want, lines[0]) or '[mark] 2 Other at ' not in lines[1]: bad.append(f'the marks on the stick are {lines}')
+    if not re.search(r'main\.qml gets markSays Mark 1: Door, \d\d:\d\d:\d\d UTC', log): bad.append('the page is not told of the mark')
+    shut = app.data('mark') / 'shut'
+    bad += unlike('data/shut', shut.exists() and shut.read_bytes(), bytes([2, 1, 1, 1, 1, 1, 1, 1, 1, 1]))
+    order = [t for t in re.findall(r'main\.qml gets (parts\w+ \d+)', log)]
+    told = [t for i, t in enumerate(order) if t not in order[:i]]
+    return bad + unlike('the parts on the page', told, ['partsState 0', 'partsOpen 0', 'partsState 1', 'partsState 2', 'partsOpen 1'])
+
+
 def page():
     p = app.page()
     if p.bad: return p.result()
@@ -120,7 +138,7 @@ def page():
     return p.result()
 
 
-results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'other-unit': other_unit})
+results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'mark': mark})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)

@@ -17,6 +17,10 @@ Item {
     property int full: 0
     signal wantsFullScreen()
 
+    // to the program: host/page.def
+    signal marked(string what)
+    signal allShut()
+
     Rectangle {
         x: root.placeX; y: root.placeY - root.banner
         width: root.placeWidth; height: root.banner

@@ -9,7 +9,7 @@
 #include "log.h"
 #include "tile.h"
 
-enum { ROOM = 1024, RAW_MOST = 64, SLOW_MS = 100 };
+enum { ROOM = 1024, RAW_MOST = 48, SLOW_MS = 100 };
 
 typedef struct { const wchar_t *name; void *at; } Function;
 typedef struct { const wchar_t *label; signed char size; BYTE at, count; } Field;       /* size -1: a byte with a sign */
@@ -210,6 +210,15 @@ int sources_beat(void)
     return turn(s);                                      /* the others at the next beats: a slow call holds the page */
   }
   return 0;
+}
+
+void sources_ask_now(void)
+{
+  for (Source *s = source; s < source + SOURCES; s++) {
+    if (s->state != WORKS && s->state != ODD) continue;
+    s->asked = GetTickCount();
+    turn(s);
+  }
 }
 
 /* ---- telling ---- */

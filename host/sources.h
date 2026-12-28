@@ -14,6 +14,7 @@ enum { SETTINGS_BYTES = 12, RAW_TEXT = 220, SAYS_TEXT = 80 };
 
 void sources_begin(void);                                /* once: which of them ended the app in a run before */
 int sources_beat(void);                                  /* asks one that is due. 1: a value or a state is another than before */
+void sources_ask_now(void);                              /* all that have answered before: what follows is of this moment */
 const BYTE *source_block(SourceId id);                   /* the bytes of its known block, or 0 */
 void source_raw(SourceId id, wchar_t to[RAW_TEXT]);      /* its raw numbers, each group after the place of its first byte */
 void source_says(SourceId id, wchar_t to[SAYS_TEXT]);    /* its state in plain words */
