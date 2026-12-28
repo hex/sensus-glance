@@ -192,31 +192,45 @@ def killed():
     return bad + [f'after two runs that were closed: {closed}'] * (len(set(closed)) != 2 or not all(re.fullmatch(good, t) for t in closed))
 
 
+def placeless(text):
+    """the lines of a run without what the clock and the speed put into them, and without those that only a slow computer gets"""
+    clock = r'^ *\d+\.\d{3} |^\[\d+\] |\d{4}-\d\d-\d\d|\d\d:\d\d:\d\d UTC|\d+ s after the unit started|(?<=gets speed )-?\d+'
+    return {re.sub(clock, '#', ln) for ln in text.splitlines() if not re.search(r'\] asking took \d+ ms$', ln)}
+
+
 def private():
-    """the position is nowhere, in no form, while the speed that is worked out from it is right"""
+    """the position is nowhere, in no form, while the speed that is worked out from it is right. The same drive from another place leaves the same lines"""
     lat, lon = random.uniform(35, 65) * random.choice((1, -1)), random.uniform(20, 170) * random.choice((1, -1))
     kmh, heading = random.randint(40, 130), random.uniform(0, 360)
-    log, bad, root = app.unit('private', f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --signal 8,marked,Door --exit-after 14')
-    bad += lacks(log, 'main.qml gets positionSays It comes', '[position] It comes')
-    speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
-    if not speeds or any(abs(n - kmh) > 2 for n in speeds): bad.append(f'the speed is {speeds}, not {kmh}')
+    elsewhere = -math.copysign((abs(lat) - 20) % 30 + 35, lat), -math.copysign((abs(lon) + 55) % 150 + 20, lon)      # 15 and 75 degrees away, in the other halves of the world
+    bad, lines = [], []
+    for name, (lat, lon) in ('private', (lat, lon)), ('private-elsewhere', elsewhere):
+        log, more, root = app.unit(name, f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --signal 8,marked,Door --exit-after 14')
+        bad += more + unlike('what is said of the position', sorted(set(lines_with(log, '[position]') + lines_with(log, 'main.qml gets positionSays'))), ['Asked, nothing yet', 'It comes', 'Not asked yet'])
+        speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
+        if not speeds or any(abs(n - kmh) > 2 for n in speeds): bad.append(f'the speed is {speeds}, not {kmh}')
 
-    # the drive is shorter than 0.02 degrees of latitude; so near to the start, no number may be found in any usual unit
-    near = [(abs(d) - w, abs(d) + w) for d, w in ((lat, 0.02), (lon, 0.02 / math.cos(math.radians(lat))))]
-    inside = lambda n, scale: any(a * scale <= abs(n) <= b * scale for a, b in near)
-    whole = lambda n: any(inside(n, scale) for scale in (3.6e3, 3.6e4, 3.6e5, 3.6e6, 1e4, 1e5, 1e6, 1e7))
-    def betrays(text):
-        found = [t for t in re.findall(r'\d+\.\d+', text) if inside(float(t), 1)] + [t for t in re.findall(r'\d+', text) if whole(int(t))]
-        pairs = re.findall(r'(?=((?:[0-9a-f]{2} ?){4}))', text.lower())
-        return found + [p for p in pairs if any(inside(int.from_bytes(bytes.fromhex(p), order, signed=True), 3.6e6) for order in ('little', 'big'))]
-    bad += [f'the output shows the position: {t}' for t in betrays(log)]
-    for f in (f for f in root.rglob('*') if f.is_file()):
-        b = f.read_bytes()
-        if f.suffix == '.log': found = betrays(b.decode('ascii')) + re.findall('speed|km/h', b.decode('ascii'))
-        else: found = [n for (n,) in struct.iter_unpack('<i', b[:len(b) // 4 * 4]) if inside(n, 3.6e6)]
-        bad += [f'{f.name} shows the position: {t}' for t in found]
-    if not (app.data('private') / 'alive').exists() or not list(root.rglob('CarData.log')): bad.append('there are no files to look through')
-    return bad
+        # the drive is shorter than 0.02 degrees of latitude; so near to the start, no number may be found in any usual unit
+        near = [(abs(d) - w, abs(d) + w) for d, w in ((lat, 0.02), (lon, 0.02 / math.cos(math.radians(lat))))]
+        inside = lambda n, scale: any(a * scale <= abs(n) <= b * scale for a, b in near)
+        whole = lambda n: any(inside(n, scale) for scale in (3.6e3, 3.6e4, 3.6e5, 3.6e6, 1e4, 1e5, 1e6, 1e7))
+        def betrays(text):
+            found = [t for t in re.findall(r'\d+\.\d+', text) if inside(float(t), 1)] + [t for t in re.findall(r'\d+', text) if whole(int(t))]
+            pairs = re.findall(r'(?=((?:[0-9a-f]{2} ?){4}))', text.lower())
+            return found + [p for p in pairs if any(inside(int.from_bytes(bytes.fromhex(p), order, signed=True), 3.6e6) for order in ('little', 'big'))]
+        bad += [f'the output shows the position: {t}' for t in betrays(log)]
+        texts = [log]
+        for f in (f for f in root.rglob('*') if f.is_file()):
+            b = f.read_bytes()
+            if f.suffix == '.log':
+                texts.append(b.decode('ascii'))
+                found = betrays(texts[-1]) + re.findall('speed|km/h', texts[-1])
+            else: found = [n for (n,) in struct.iter_unpack('<i', b[:len(b) // 4 * 4]) if inside(n, 3.6e6)]
+            bad += [f'{f.name} shows the position: {t}' for t in found]
+        if not (app.data(name) / 'alive').exists() or not list(root.rglob('CarData.log')): bad.append('there are no files to look through')
+        lines.append(set().union(*map(placeless, texts)))
+    # a number in a form that nobody thought of is still another number from another place
+    return bad + [f'only from one of the two places: {t}' for t in sorted(lines[0] ^ lines[1])]
 
 
 def position():
