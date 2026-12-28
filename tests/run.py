@@ -187,6 +187,22 @@ def private():
     return bad
 
 
+def position():
+    """when the app is closed, nobody waits for the position and its mark is gone; when the positions stop, so does the speed"""
+    log, bad, _ = app.unit('position-closed', '--close-at 3')
+    bad += lacks(log, '[position] Asked, nothing yet', 'sim: nobody waits for the position') + [f'{m} is left after the app was closed' for m in marks('position-closed')]
+    log, more, _ = app.unit('position-stops', '--drive=50.1,20.1,90,45 --fixes 6 --exit-after 14')
+    speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
+    return bad + more + unlike('the speeds, the last of them after the positions stopped', speeds, [90, -1])
+
+
+def full_disk():
+    """a disk that takes no mark: none of the car's functions is called"""
+    log, bad, _ = app.unit('full-disk', '--fail full --exit-after 4')
+    bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')]
+    return bad + lacks(log, *(f'main.qml gets {s}Says Not asked: the disk takes no mark' for s in ('live', 'more', 'settings', 'position')), '--exit-after reached')
+
+
 def page():
     """what is known, not known and open, in the tile and on the full screen; what the buttons tell the program; pictures of all of it"""
     p = app.page()
@@ -239,7 +255,8 @@ def page():
     return p.result()
 
 
-results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'private': private, 'other-unit': other_unit, 'gap': gap, 'killed': killed, 'mark': mark})
+results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'private': private, 'other-unit': other_unit, 'gap': gap, 'killed': killed, 'mark': mark, 'position': position,
+                        'full-disk': full_disk})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)

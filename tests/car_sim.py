@@ -106,7 +106,8 @@ class CarSim(T.TileSim):
         return struct.pack('<2i3H6B4B', round(lon * 3600000), round(lat * 3600000), 111, 222, 333, *day[::-1], s // 3600, s // 60 % 60, s % 60, 9, 0, 0, 0)
 
     def qt_next(self, *a):
-        if not (self.own.drive and self.fixes and self.wanted and self.now() >= self.fix_at + random.uniform(0.02, 0.3)): return super().qt_next(*a)
+        more = self.own.fixes is None or self.fix_n < self.own.fixes
+        if not (self.own.drive and more and self.fixes and self.wanted and self.now() >= self.fix_at + random.uniform(0.02, 0.3)): return super().qt_next(*a)
         self.ends('position')
         words = struct.unpack('<6I', self.fix(self.fix_n))
         self.fix_n += 1
@@ -129,6 +130,7 @@ def options():
     ap.add_argument('--raw-settings', type=bytes.fromhex, default=SETTINGS, metavar='HEX', help='4 tyres, and the fuel use now and on average as two int')
     ap.add_argument('--then', action='append', default=[], type=lambda s: (float(parts(s)[0]), parts(s)[1], bytes.fromhex(parts(s)[2])), metavar='T,live|more|settings,HEX', help='from then on')
     ap.add_argument('--drive', type=lambda s: tuple(map(float, parts(s))), metavar='LAT,LON,KMH,HEADING', help='the car drives straight on from there, and tells its position once a second')
+    ap.add_argument('--fixes', type=int, metavar='N', help='with --drive: it tells its position N times, then no more')
     ap.add_argument('--ends', choices=(*RAW, 'position'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--pause', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the unit holds the program: all its clocks jump')
