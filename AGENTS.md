@@ -8,8 +8,8 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` comes from `kit/qml`; a file of the same name here would replace it. The top of the file describes its root properties, which `host/app.c` sets, and its signals.
 - `host/`: the program's side: `page.def` names the page's signals and the function for each.
   - `app.c`: the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...), the marks, `data\shut`, and what the page is told.
-  - `sources.c`: the only file that calls the car's functions. One table, a row for each source, each with one state.
-  - `gateway.c`: the app's only network connection, on a thread of its own: to the car's gateway, 198.18.32.1 port 13400, with one question to the engine, the absolute manifold pressure. Only `sources.c` calls it, for a tap.
+  - `sources.c`: the only file that calls the car's functions in the unit's DLLs, and the only one that starts `gateway.c`. One table, a row for each source, each with one state.
+  - `gateway.c`: the app's only network connection, on a thread of its own: to the car's gateway, 198.18.32.1 port 13400, with one question to the engine, the absolute manifold pressure.
   - `decode.c`, `motion.c`: raw bytes to values, positions to a speed. No Windows in them.
   - `life.c`: the second thread, which writes down that the app lives (`data\alive`), and ends the app when a call of the car has not come back after 30 s.
 - `app.conf`: name, ID and version, for the manifest and the program.

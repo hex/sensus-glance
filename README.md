@@ -5,7 +5,7 @@ Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit 
 **0.1.0-beta, simulator only.** Nobody has tried it in a car yet.
 
 The tile shows the tyre pressures, the range and what is open. The full screen also has the speed, the raw numbers and the state of each source. All changes go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine).
-This version is there to answer three questions about one car: which values does its unit give an app, what do the raw numbers mean, and does the app keep running while CarPlay is open?
+This version is there to answer four questions about one car: which values does its unit give an app, what do the raw numbers mean, does the app keep running while CarPlay is open, and does the engine answer through the car's gateway?
 
 > [!CAUTION]
 > Unofficial software can damage the head unit; you use this at your own risk. Do not use it while driving.
@@ -26,7 +26,7 @@ All doors, the tailgate, the windows and the roof are shut, and an empty USB sti
 5. Turn the light switch one step at a time and tap **Lights** after each.
 6. Compare the tyre pressures with those of the car's own display.
 7. Open CarPlay for two minutes, then Car Data again. Compare the first line of the full screen with your photo. If it has another time now, the unit ended the app meanwhile, in good order or without a word. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
-8. Start the engine and stay parked. When the **Position** line says "It comes" and a speed of 0 is shown, tap **Ask the engine**. Wait until the **Engine** line no longer says "Asked, nothing yet", half a minute at most, and take a photo of it.
+8. Stay parked. When the **Position** line says "It comes" and a speed of 0 is shown, tap **Ask the engine**. Wait until the **Engine** line no longer says "Asked, nothing yet", half a minute at most, and take a photo of it.
 9. Wait 15 seconds and take the stick out.
 
 ## The drive
