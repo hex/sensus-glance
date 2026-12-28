@@ -4,9 +4,11 @@
  * The unit's DLLs are its own business: a call may be missing, may write more than it did in the one unit where this was read, or may end the app.
  * So a source's first call in a run stands under a mark on the disk, data\asking-<name>, that goes when the call has come back; whoever finds a mark
  * of its own version at the start leaves that source out. Later calls have no mark: one of them that ends the app is asked again by the next run.
- * And a mark says when the app ended, not who ended it: the position's stands until its first call back, while the other sources are asked. */
+ * And a mark says when the app ended, not who ended it: the position's stands until its first call back, while the other sources are asked.
+ * The gateway is asked by a tap only, and each of its questions is a first one: its mark stands from before the connection until the check is over. */
 #include "sources.h"
 #include "decode.h"
+#include "gateway.h"
 #include "life.h"
 #include "log.h"
 #include "tile.h"
@@ -120,7 +122,7 @@ static struct { void *const *table; } listener = { listener_table };
 static Function position_needs[] = { { L"?GetInstance@QVICIFLocation@@SAPAV1@XZ" }, { L"?Initialize@QVICIFLocation@@QAAXXZ" },
                                      { L"?SetOnEventCallback@QVICIFLocation@@QAA_NPAVAbstractQVICIFLocationCallback@@@Z" }, { L"?RequestGNSSData@QVICIFLocation@@QBA_N_N@Z" },
                                      { L"?SetOffEventCallback@QVICIFLocation@@QAA_NXZ" }, { 0 } };
-static const Field position_fields[] = { { 0 } };        /* it has no raw numbers to tell */
+static const Field no_fields[] = { { 0 } };              /* it has no raw numbers to tell */
 
 static void mark_drop(Source *s);
 static void listen_no_more(const Source *s) { ((int (*)(void *))s->needs[4].at)(((void *(*)(void))s->needs[0].at)()); }
@@ -165,13 +167,64 @@ static int ask_position(Source *s, int first)
 
 Speed source_speed(void) { return motion_speed(&motion, GetTickCount()); }
 
+/* ---- GATEWAY: gateway.c's one question to the engine, on a thread of its own. It waits for a tap, and each tap's question has a mark ---- */
+
+static wchar_t outcome[SAYS_TEXT];                       /* of the last tap */
+
+/* Why the engine may not be asked now, or 0. Without a speed nobody knows whether the car stands */
+static const wchar_t *forbids(void)
+{
+  Speed car = source_speed();
+  if (!car.known) return L"unknown if the car is parked";
+  if (car.kmh) return L"the car is moving";
+  return tile_shown() ? 0 : L"the page was shut";
+}
+
+static void answer_says(const GatewayAnswer *a, wchar_t to[SAYS_TEXT])
+{
+  switch (a->state) {
+    case GW_NO_NETWORK: wsprintfW(to, L"No network, error %u", a->error); break;
+    case GW_BLOCKED: wsprintfW(to, L"Blocked by the unit, error %u", a->error); break;
+    case GW_NOT_REACHED: wsprintfW(to, L"Gateway not reached, error %u", a->error); break;
+    case GW_CLOSED: wsprintfW(to, L"Reached, but closed before admission"); break;
+    case GW_NOT_ADMITTED: wsprintfW(to, L"Not admitted, code 0x%02x", a->code); break;
+    case GW_NO_REPLY: wsprintfW(to, L"Admitted, but no valid reply"); break;
+    case GW_REFUSED: wsprintfW(to, L"Refused by the engine, code 0x%02x", a->code); break;
+    case GW_ANSWERED: wsprintfW(to, L"Manifold pressure %d kPa, absolute", a->kpa); break;
+  }
+}
+
+static void answer_log(const GatewayAnswer *a)
+{
+  wchar_t code[12] = L"-", kpa[12] = L"-";
+  if (a->code >= 0) wsprintfW(code, L"0x%02x", a->code);
+  if (a->kpa >= 0) wsprintfW(kpa, L"%d", a->kpa);
+  ihu_log(L"[gateway] state %d, error %u, code %s, kPa %s, %u ms", a->state, a->error, code, kpa, a->ms);
+}
+
+static int ask_gateway(Source *s, int first)
+{
+  static const wchar_t *ended;                           /* why it was ended before its answer */
+  GatewayAnswer a;
+  if (first) { ended = 0; gateway_ask() /* not busy: no tap comes here before the last check is over */; s->note = WAITING; return 0; }
+  int over = gateway_answer(&a);
+  if (over && !ended) { answer_log(&a); answer_says(&a, outcome); }
+  if (!over && !ended && (ended = forbids())) over = gateway_end();      /* once: it may hold the page for half a second */
+  if (!over) return 0;
+  if (ended) wsprintfW(outcome, L"Ended: %s", ended);
+  mark_drop(s);
+  s->note = outcome;
+  return -1;
+}
+
 /* ---- the table ---- */
 
 static Source source[SOURCES] = {
   [LIVE] = { L"live", L"QtVictoriaIF.dll", live_needs, 1000, LIVE_BYTES, live_fields, ask_signals },
   [MORE] = { L"more", L"QtVictoriaIF.dll", more_needs, 1000, MORE_BYTES, more_fields, ask_signals },
   [SETTINGS] = { L"settings", L"AppSettingLib.dll", settings_needs, 2000, SETTINGS_BYTES, settings_fields, ask_settings },
-  [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, position_fields, ask_position },
+  [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, no_fields, ask_position },
+  [GATEWAY] = { L"gateway", 0, 0, 100, 0, no_fields, ask_gateway },
 };
 
 /* ---- the mark of a first call ---- */
@@ -200,7 +253,7 @@ static int marked(const Source *s)                       /* by a run of this ver
   return got == n && !memcmp(mine, there, n);
 }
 
-static int mark_put(const Source *s)
+static int mark_put(Source *s)
 {
   wchar_t path[320];
   char mine[VERSION_MOST];
@@ -212,6 +265,7 @@ static int mark_put(const Source *s)
   FlushFileBuffers(f);                                   /* the unit itself may be gone in a moment */
   CloseHandle(f);
   if (!ok) DeleteFileW(path);                            /* half a mark tells the next run nothing */
+  else s->stays = 0;                                     /* one that was still to be deleted is this one now */
   return ok;
 }
 
@@ -230,6 +284,7 @@ static void mark_drop(Source *s)
 
 static int found(Source *s)                              /* all that it needs is there */
 {
+  if (!s->dll) return 1;                                 /* gateway.c looks for its own */
   HANDLE dll = LoadLibraryW(s->dll);
   if (!dll) { ihu_log(L"[%s] %s: error %u", s->name, s->dll, GetLastError()); return 0; }
   for (Function *f = s->needs; f->name; f++)
@@ -303,6 +358,7 @@ int sources_beat(void)
   if (now - again >= AGAIN_MS) { again = now; marks_again(); }
   for (Source *s = source; s < source + SOURCES; s++) {
     if (s->state == ABSENT || s->state == SKIPPED || now - s->asked < s->every) continue;
+    if (s->state == UNTRIED && s == source + GATEWAY) continue;      /* source_ask_gateway alone begins it */
     s->asked = now;
     return turn(s);                                      /* the others at the next beats: a slow call holds the page */
   }
@@ -318,10 +374,26 @@ void sources_ask_now(void)
   }
 }
 
+void source_ask_gateway(void)
+{
+  Source *s = source + GATEWAY;
+  if (s->state == SKIPPED || s->state == WORKS) return;  /* left out, or not answered yet */
+  const wchar_t *why = forbids();
+  if (why) {
+    wsprintfW(outcome, L"Not asked: %s", why);
+    s->note = outcome;
+    ihu_log(L"[%s] %s", s->name, outcome);
+    return;
+  }
+  s->state = UNTRIED;
+  turn(s);
+}
+
 void sources_end(void)
 {
-  Source *s = source + POSITION;
+  Source *s = source + POSITION, *asked = source + GATEWAY;
   marks_again();
+  if (asked->state == WORKS && gateway_end()) mark_drop(asked);
   if (s->state != WORKS) return;
   listen_no_more(s);
   if (s->note == WAITING) mark_drop(s);

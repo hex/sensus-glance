@@ -20,6 +20,7 @@ Item {
     // to the program: host/page.def
     signal marked(string what)              // something is being opened, moved or switched at this moment
     signal allShut()                        // all doors and windows are shut now
+    signal askGateway()                     // ask the engine once, through the car's gateway
 
     // from the program: host/app.c. A number of -1 is not known
     property int tyre1: -1                  // thousandths of a bar
@@ -38,6 +39,7 @@ Item {
     property string moreSays
     property string settingsSays
     property string positionSays
+    property string gatewaySays             // the engine's answer, or why there is none
     property string liveRaw                 // their raw numbers, each group after the place of its first byte
     property string moreRaw
     property string beforeSays              // how the run before ended
@@ -107,9 +109,9 @@ Item {
             anchors.fill: parent
             visible: root.full
 
-            Line { objectName: "fullBefore"; x: 20; y: 8; width: 708; value: root.beforeSays }
+            Line { objectName: "fullBefore"; x: 20; y: 4; width: 708; value: root.beforeSays }
             Grid {
-                x: 20; y: 76
+                x: 20; y: 71
                 columns: 2; columnSpacing: 20
                 Text { text: "Live values"; color: "#b8b8b8"; font.pixelSize: 24 }
                 Line { objectName: "fullLive"; width: 500; maximumLineCount: 1; value: root.liveSays }
@@ -119,9 +121,11 @@ Item {
                 Line { objectName: "fullSettings"; width: 500; maximumLineCount: 1; value: root.settingsSays }
                 Text { text: "Position"; color: "#b8b8b8"; font.pixelSize: 24 }
                 Line { objectName: "fullPosition"; width: 500; maximumLineCount: 1; value: root.positionSays }
+                Text { text: "Engine"; color: "#b8b8b8"; font.pixelSize: 24 }
+                Line { objectName: "fullGateway"; width: 500; maximumLineCount: 1; value: root.gatewaySays }
             }
             Row {
-                x: 20; y: 212
+                x: 20; y: 237
                 Value { objectName: "fullTyre1"; width: 125; name: "Tyre 1, bar"; value: root.bar(root.tyre1) }
                 Value { objectName: "fullRaw1"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw1) }
                 Value { objectName: "fullTyre2"; width: 125; name: "Tyre 2, bar"; value: root.bar(root.tyre2) }
@@ -131,38 +135,46 @@ Item {
                 Value { objectName: "fullTyre4"; width: 125; name: "Tyre 4, bar"; value: root.bar(root.tyre4) }
                 Value { objectName: "fullRaw4"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw4) }
             }
-            Value { objectName: "fullRange"; x: 20; y: 308; width: 120; name: "Range"; value: root.number(root.range) }
-            Value { objectName: "fullSpeed"; x: 140; y: 308; width: 160; name: "Speed, km/h"; value: root.number(root.speed) }
+            Value { objectName: "fullRange"; x: 20; y: 330; width: 120; name: "Range"; value: root.number(root.range) }
+            Value { objectName: "fullSpeed"; x: 140; y: 330; width: 160; name: "Speed, km/h"; value: root.number(root.speed) }
             Value {
                 objectName: "fullOpen"
-                x: 300; y: 308; width: 428
+                x: 300; y: 330; width: 428
                 name: "Open"; pixels: 24; lines: 2
                 value: root.openParts(root.partsState, root.partsOpen, "First tap All is shut now, when all is shut")
             }
             Column {
-                x: 20; y: 410
+                x: 20; y: 424
                 Line { objectName: "fullLiveRaw"; width: 708; value: root.liveRaw }
                 Line { objectName: "fullMoreRaw"; width: 708; value: root.moreRaw }
             }
             Button {
                 objectName: "allShut"
-                x: 20; y: 546
+                x: 20; y: 556
                 width: 230; height: 90
                 label: "All is shut now"
                 base: "#1f7f48"
                 onTapped: root.allShut()
             }
-            Line { objectName: "fullShut"; x: 266; y: 546; width: 462; maximumLineCount: 1; value: root.shutSays }
-            Line { objectName: "fullMark"; x: 266; y: 596; width: 462; maximumLineCount: 1; font.pixelSize: 28; value: root.markSays }
+            Line { objectName: "fullShut"; x: 266; y: 556; width: 462; maximumLineCount: 1; value: root.shutSays }
+            Line { objectName: "fullMark"; x: 266; y: 606; width: 462; maximumLineCount: 1; font.pixelSize: 28; value: root.markSays }
             Grid {
-                x: 20; y: 644
-                columns: 3; spacing: 8
-                Button { objectName: "markDoor"; width: 230; height: 90; label: "Door"; onTapped: root.marked(label) }
-                Button { objectName: "markWindow"; width: 230; height: 90; label: "Window"; onTapped: root.marked(label) }
-                Button { objectName: "markTailgate"; width: 230; height: 90; label: "Tailgate"; onTapped: root.marked(label) }
-                Button { objectName: "markGear"; width: 230; height: 90; label: "Gear"; onTapped: root.marked(label) }
-                Button { objectName: "markLights"; width: 230; height: 90; label: "Lights"; onTapped: root.marked(label) }
-                Button { objectName: "markOther"; width: 230; height: 90; label: "Other"; onTapped: root.marked(label) }
+                x: 20; y: 654
+                columns: 4; spacing: 8
+                Button { objectName: "markDoor"; width: 171; height: 90; label: "Door"; onTapped: root.marked(label) }
+                Button { objectName: "markWindow"; width: 171; height: 90; label: "Window"; onTapped: root.marked(label) }
+                Button { objectName: "markTailgate"; width: 171; height: 90; label: "Tailgate"; onTapped: root.marked(label) }
+                Button { objectName: "markGear"; width: 171; height: 90; label: "Gear"; onTapped: root.marked(label) }
+                Button { objectName: "markLights"; width: 171; height: 90; label: "Lights"; onTapped: root.marked(label) }
+                Button { objectName: "markOther"; width: 171; height: 90; label: "Other"; onTapped: root.marked(label) }
+            }
+            Button {
+                objectName: "askGateway"
+                x: 378; y: 752                      // beside the last two marks
+                width: 350; height: 90
+                label: "Ask the engine"
+                base: "#1f487f"
+                onTapped: root.askGateway()
             }
         }
     }

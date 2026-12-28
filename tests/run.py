@@ -273,11 +273,48 @@ def disk():
     return bad + more + lacks(log, '[live] Works', '[position] It comes') + [f'{m} is left' for m in marks('stuck-marks')]
 
 
+STANDS = '--drive=50.1,20.1,0,90'                               # the speed is known, and 0, some three seconds after the start
+
+
+def engine():
+    """a tap asks the engine once: the pressure is on the page and in the log, and the mark is on the disk before the connection and gone after it"""
+    log, bad, _ = app.unit('engine', f'{STANDS} --signal 6,askGateway --exit-after 12')
+    bad += lacks(log, 'main.qml gets gatewaySays Manifold pressure 101 kPa, absolute', 'sim: connections to the gateway: 1')
+    numbers = [t for t in lines_with(log, '[gateway]') if t.startswith('state ')]
+    if len(numbers) != 1 or not re.fullmatch(r'state 7, error 0, code 0x62, kPa 101, \d+ ms', numbers[0]): bad.append(f'the numbers in the log are {numbers}')
+    if not 0 <= log.find('sim: a mark is put: asking-gateway') < log.find('sim: gateway sent'): bad.append('no mark before the connection')
+    return bad + [f'{m} is left' for m in marks('engine')]
+
+
+def engine_blocked():
+    """the unit's firewall refuses the connection: the page and the log have its error, and the firewall is left as it is"""
+    log, bad, _ = app.unit('engine-blocked', f'{STANDS} --gateway blocked --signal 6,askGateway --exit-after 12')
+    bad += lacks(log, 'main.qml gets gatewaySays Blocked by the unit, error 10013', '[gateway] state 1, error 10013, code -, kPa -, ', 'sim: gateway closed=True firewall_attempted=False')
+    return bad + [f'{m} is left' for m in marks('engine-blocked')]
+
+
+def engine_parked():
+    """no connection while the car moves, and none while nobody knows whether it does"""
+    bad = []
+    for name, drive, why in ('engine-moving', '--drive=50.1,20.1,50,90', 'the car is moving'), ('engine-unknown', '', 'unknown if the car is parked'):
+        log, more, _ = app.unit(name, f'{drive} --signal 6,askGateway --exit-after 9')
+        bad += more + lacks(log, f'main.qml gets gatewaySays Not asked: {why}', f'[gateway] Not asked: {why}', 'sim: connections to the gateway: 0')
+    return bad
+
+
+def engine_ended():
+    """the app ended while the engine was asked: the next run leaves that out and says so, whoever taps"""
+    log, bad, _ = app.unit('engine-ended', f'{STANDS} --ends gateway --signal 6,askGateway --exit-after 12')
+    bad += lacks(log, 'sim: gateway ends the app') + unlike('the marks', marks('engine-ended'), ['asking-gateway'])
+    log, more, _ = app.unit('engine-ended', f'{STANDS} --signal 6,askGateway --exit-after 9')
+    return bad + more + lacks(log, '[gateway] Left out: the app ended while asking it', 'main.qml gets gatewaySays Left out: the app ended while asking it', 'sim: connections to the gateway: 0')
+
+
 def page():
     """what is known, not known and open, in the tile and on the full screen; what the buttons tell the program; pictures of all of it"""
     p = app.page()
     if p.bad: return p.result()
-    p.hear('marked', 'allShut')
+    p.hear('marked', 'allShut', 'askGateway')
     none, marks = '\u2013', ('Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other')
     def shows(where, what, **want):
         for name, text in want.items():
@@ -298,15 +335,15 @@ def page():
     p.shot('full-unknown')
 
     tell(tyre1=2600, tyre2=2575, tyre3=-1, tyre4=1000, tyreRaw1=104, tyreRaw2=103, tyreRaw3=255, tyreRaw4=40, range=750, speed=0, partsState=1,
-         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
+         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', gatewaySays='Manifold pressure 101 kPa, absolute', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
          beforeSays='The run before ended without a word: hidden, 1610 s after the unit started, 2026-12-28 14:02:31 UTC')
     shows('full', 'known', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Tyre4='1.00', Raw1='104', Raw3='255', Range='750', Speed='0', Open='First tap All is shut now, when all is shut')
-    shows('full', 'known', Live='Works', Position='It comes', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
+    shows('full', 'known', Live='Works', Position='It comes', Gateway='Manifold pressure 101 kPa, absolute', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
     p.shot('full-needs-shut')
-    for name in ('allShut', *('mark' + m for m in marks)):
+    for name in ('allShut', 'askGateway', *('mark' + m for m in marks)):
         p.tap(name)
         if p.find(name) and p.find(name).property('height') < 90: p.bad.append(f'{name} is lower than 90 pixels')
-    p.expect('told to the program', p.told, [('allShut',), *(('marked', m) for m in marks)])
+    p.expect('told to the program', p.told, [('allShut',), ('askGateway',), *(('marked', m) for m in marks)])
     tell(partsState=2, partsOpen=0b1000010001, markSays='Mark 6: Other, 14:12:05 UTC', shutSays='Kept at 14:02:31 UTC')
     shows('full', 'open', Open='Door 1, Tailgate, Roof', Mark='Mark 6: Other, 14:12:05 UTC', Shut='Kept at 14:02:31 UTC')
     p.shot('full')
@@ -327,7 +364,8 @@ def page():
 
 # the parts that take a minute and more begin first, so that the others run beside them
 results = app.together({'gap': gap, 'hung': hung, 'skipped': skipped, 'private': private, 'decode': decode, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
-                        'position': position, 'disk': disk, 'shut': shut})
+                        'position': position, 'disk': disk, 'shut': shut,
+                        'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)

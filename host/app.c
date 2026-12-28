@@ -52,7 +52,7 @@ static void tell(const char *name, const wchar_t *text) { tile_set_text(name, te
 
 static void show(void)
 {
-  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays" };
+  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [GATEWAY] = "gatewaySays" };
   static const char *const TYRE[TYRES] = { "tyre1", "tyre2", "tyre3", "tyre4" }, *const TYRE_RAW[TYRES] = { "tyreRaw1", "tyreRaw2", "tyreRaw3", "tyreRaw4" };
   const Blocks from = { source_block(LIVE), source_block(MORE), source_block(SETTINGS) /* its tyres come first */, shut_known ? shut : 0 };
   Snapshot car;
@@ -111,6 +111,12 @@ void keep_shut(void)
   else wsprintfW(said, L"Kept at %02d:%02d:%02d UTC", c.hour, c.minute, c.second);
   ihu_log(L"[shut] %s", said);
   tell("shutSays", said);
+  show();
+}
+
+void ask_engine(void)
+{
+  source_ask_gateway();
   show();
 }
 
