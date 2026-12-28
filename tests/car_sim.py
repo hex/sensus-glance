@@ -92,7 +92,7 @@ class CarSim(T.TileSim):
 
     # ---- the position: --drive. A fix for each whole second of the satellites' clock, which comes some time later ----
     wanted, thunk, fix_n, fix_at = False, 0, 0, 0
-    def q_RequestGNSSData_QVICIFLocation(self, this, on, *_): self.wanted = on & 0xFF == 1; self.fix_at = self.now() + 1; return super().q_RequestGNSSData_QVICIFLocation(this, on)
+    def q_RequestGNSSData_QVICIFLocation(self, this, on, *_): self.wanted = on & 0xFF == 1; self.fix_at = self.now() + self.own.first_fix; return super().q_RequestGNSSData_QVICIFLocation(this, on)
 
     def fix(self, n):
         """24 bytes: where the car is n seconds after the start, on WGS 84, and the time, two seconds before midnight at first"""
@@ -130,6 +130,7 @@ def options():
     ap.add_argument('--raw-settings', type=bytes.fromhex, default=SETTINGS, metavar='HEX', help='4 tyres, and the fuel use now and on average as two int')
     ap.add_argument('--then', action='append', default=[], type=lambda s: (float(parts(s)[0]), parts(s)[1], bytes.fromhex(parts(s)[2])), metavar='T,live|more|settings,HEX', help='from then on')
     ap.add_argument('--drive', type=lambda s: tuple(map(float, parts(s))), metavar='LAT,LON,KMH,HEADING', help='the car drives straight on from there, and tells its position once a second')
+    ap.add_argument('--first-fix', type=float, default=1, metavar='SECONDS', help='with --drive: how long after it was asked for the first position comes')
     ap.add_argument('--fixes', type=int, metavar='N', help='with --drive: it tells its position N times, then no more')
     ap.add_argument('--ends', choices=(*RAW, 'position'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')

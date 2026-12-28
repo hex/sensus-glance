@@ -84,7 +84,11 @@ def skipped():
     log, more, _ = app.unit('skipped-position', '--drive=50.1,20.1,50,90 --ends position --exit-after 4')
     bad += more + lacks(log, 'sim: position ends the app')
     log, more, _ = app.unit('skipped-position', '--drive=50.1,20.1,50,90 --ends position --exit-after 4')
-    return bad + more + ['POSITION is asked again'] * ('sim: position ends the app' in log) + lacks(log, '[position] Left out: the app ended while asking it', '[live] Works')
+    bad += more + ['POSITION is asked again'] * ('sim: position ends the app' in log) + lacks(log, '[position] Left out: the app ended while asking it', '[live] Works')
+    # a first call back that would come when the mark has gone finds nobody waiting for it
+    log, more, _ = app.unit('skipped-late', '--drive=50.1,20.1,50,90 --first-fix 32 --ends position --exit-after 36')
+    bad += more + ['a position that came after 30 s ended the app'] * ('sim: position ends the app' in log) + [f'{m} is left' for m in marks('skipped-late')]
+    return bad + lacks(log, '[position] Asked, nothing in 30 s', 'sim: nobody waits for the position', '--exit-after reached')
 
 
 def absent():

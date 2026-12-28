@@ -7,7 +7,7 @@ typedef enum { LIVE, MORE, SETTINGS, POSITION, SOURCES } SourceId;
 typedef enum {
   UNTRIED,
   WORKS,
-  ABSENT,                                                /* the DLL, or something in it, is missing */
+  ABSENT,                                                /* the DLL, or something in it, is missing, or it gave no answer */
   SKIPPED,                                               /* it ended the app in a run before */
   ODD                                                    /* its block has not the known size: raw bytes only */
 } SourceState;

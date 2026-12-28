@@ -58,7 +58,7 @@ What the numbers are, as read in one IHU 3.0:
 
 ### Left out
 
-Before the app asks a source for the first time, it leaves a mark on the disk. If the app ends before the answer comes, the next runs leave that source out, until you install another version. The position may take 30 seconds to answer. If the unit ends the app earlier than that, the next runs have no position and no speed.
+Before the app asks a source for the first time, it leaves a mark on the disk. If the app ends before the answer comes, the next runs leave that source out, until you install another version. The position gets 30 seconds to answer. If the unit ends the app earlier than that, the next runs have no position and no speed. If nothing has come by then, the app stops waiting and the **Position** line says "Asked, nothing in 30 s": there is no position and no speed until the app starts again.
 
 ## Not known yet
 

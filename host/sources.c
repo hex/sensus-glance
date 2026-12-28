@@ -19,7 +19,7 @@ typedef struct Source {
   DWORD every;                                           /* ms from one question to the next */
   int known;                                             /* the bytes of its block */
   const Field *fields;
-  int (*ask)(struct Source *, int first);                /* fills raw; how many bytes there were, or -1: the unit has no such object */
+  int (*ask)(struct Source *, int first);                /* fills raw; how many bytes there were, or -1: it is not asked again in this run */
   SourceState state;
   const wchar_t *note;                                   /* instead of the usual words for its state */
   DWORD asked;
@@ -120,6 +120,8 @@ static Function position_needs[] = { { L"?GetInstance@QVICIFLocation@@SAPAV1@XZ"
 static const Field position_fields[] = { { 0 } };        /* it has no raw numbers to tell */
 
 static void mark_drop(const Source *s);
+static void listen_no_more(const Source *s) { ((int (*)(void *))s->needs[4].at)(((void *(*)(void))s->needs[0].at)()); }
+
 static int ask_position(Source *s, int first)
 {
   static DWORD began;
@@ -149,10 +151,13 @@ static int ask_position(Source *s, int first)
   }
   const wchar_t *note = s->note;
   if (note != COMES && fresh) note = there ? COMES : EMPTY;
-  if (note == WAITING && GetTickCount() - began >= WAIT_MS) note = NOTHING;
   if (s->note == WAITING && note != WAITING) mark_drop(s);       /* where it would end the app is in its first call back */
   s->note = note;
-  return 0;
+  if (note != WAITING || GetTickCount() - began < WAIT_MS) return 0;
+  listen_no_more(s);                                     /* a first call back with no mark on the disk could end the app in every run */
+  mark_drop(s);
+  s->note = NOTHING;
+  return -1;
 }
 
 Speed source_speed(void) { return motion_speed(&motion, GetTickCount()); }
@@ -254,7 +259,7 @@ static int turn(Source *s)
   wchar_t line[RAW_TEXT], says[SAYS_TEXT];
   memcpy(before, s->raw, sizeof before);
   if (s->state == UNTRIED) s->state = first(s);
-  else ask(s, 0);
+  else if (ask(s, 0) < 0) s->state = ABSENT;
   int id = s - source, news = s->state != was || s->note != note;
   if (news) { source_says(id, says); ihu_log(L"[%s] %s", s->name, says); }
   if (s->state != was || memcmp(before, s->raw, sizeof before)) {
@@ -300,7 +305,7 @@ void sources_end(void)
 {
   Source *s = source + POSITION;
   if (s->state != WORKS) return;
-  ((int (*)(void *))s->needs[4].at)(((void *(*)(void))s->needs[0].at)());
+  listen_no_more(s);
   if (s->note == WAITING) mark_drop(s);
 }
 
