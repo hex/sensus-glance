@@ -318,8 +318,9 @@ def page():
     return p.result()
 
 
-results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'private': private, 'other-unit': other_unit, 'gap': gap, 'killed': killed, 'mark': mark, 'position': position,
-                        'disk': disk, 'hung': hung, 'shut': shut})
+# the parts that take a minute and more begin first, so that the others run beside them
+results = app.together({'gap': gap, 'hung': hung, 'skipped': skipped, 'private': private, 'decode': decode, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
+                        'position': position, 'disk': disk, 'shut': shut})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)
