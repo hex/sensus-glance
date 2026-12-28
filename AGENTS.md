@@ -5,18 +5,29 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 
 ## Layout
 
-- `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` comes from `kit/qml`; a file of the same name here would replace it.
-- `host/`: the program's side, if any: `page.def` names the page's signals and the function for each; `*.c` and `*.cpp` have those functions and the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...).
+- `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` comes from `kit/qml`; a file of the same name here would replace it. The top of the file describes its root properties, which `host/app.c` sets, and its signals.
+- `host/`: the program's side: `page.def` names the page's signals and the function for each.
+  - `app.c`: the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...), the marks, `data\shut`, and what the page is told.
+  - `sources.c`: the only file that calls the car's functions. One table, a row for each source, each with one state.
+  - `decode.c`, `motion.c`: raw bytes to values, positions to a speed. No Windows in them.
+  - `life.c`: the second thread, which writes down that the app lives (`data\alive`).
 - `app.conf`: name, ID and version, for the manifest and the program.
-- `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`.
-- `site/page.json`: the texts and pictures of the landing page, which `kit/tools/ihu-site.py` makes with `app.conf` and GitHub serves on each push to `main` (`.github/workflows/pages.yml`). `make site` makes it in `build/site`. Keep it true to the README: what it does, and what has run in a car.
+- `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it (GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
 - `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.
+
+## Rules of this app
+
+- Read only: it calls nothing that changes the car or the unit.
+- A new call of the car goes through a row in `sources.c`, so that it has a mark on the disk before it (`data\asking-<source>`) and is left out on a unit where `unit_car_calls()` says no.
+- The position stays inside `sources.c`: not in the log, a mark, a file, or the page. Other apps can read the log.
+- The page shows an unknown value as a dash, never as 0 or as the last one known.
+- lysviewv2.0, car-data, car-to-ha and SPAppstore may be read for facts only: their licences do not fit this app's MIT.
 
 ## Build and test
 
 ```sh
 git submodule update --init      # once per clone
-make test                        # every line must say PASS; ONLY="page kept" for some; pictures in build/test
+make test                        # every line must say PASS; ONLY="page killed" for some; pictures in build/test
 make test KIT=../sensus-kit      # against a kit that is being changed
 make run                         # by hand in the simulator
 ```

@@ -4,6 +4,9 @@ Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit 
 
 **0.1.0-beta, simulator only.** Nobody has tried it in a car yet.
 
+The tile shows the tyre pressures, the range and what is open. The full screen also has the speed, the raw numbers and the state of each source. All changes go to a log, which copies itself to a USB stick.
+This version is there to answer three questions about one car: which values does its unit give an app, what do the raw numbers mean, and does the app keep running while CarPlay is open?
+
 > [!CAUTION]
 > Unofficial software can damage the head unit; you use this at your own risk. Do not use it while driving.
 
@@ -11,6 +14,57 @@ Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit 
 
 With [Homebrew](https://github.com/aaayd/SPAppstore) on the unit: **Repositories**, **Add repository**, type `hex/sensus-apps`, **Add**, then the **Branch** button under it and `beta`. Then **Apps**, **Car Data**, **Install**, while parked.
 The package of each version is also on the [releases](../../releases) page, as the zip that Homebrew takes. [What changed in each version](CHANGELOG.md).
+
+## The parked session, about 10 minutes
+
+All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car.
+
+1. Open Car Data and tap **Full screen**. Leave it open for at least 30 seconds, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives.
+2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut.
+3. Open one door, tap **Door**, wait three seconds, shut it. Do the same with each door, then with the windows, the tailgate and the roof (**Other**). Write down which one you opened and what the app calls it: its "Door 1" may be any of your doors.
+4. With your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change.
+5. Turn the light switch one step at a time and tap **Lights** after each.
+6. Compare the tyre pressures with those of the car's own display.
+7. Open CarPlay for two minutes, then Car Data again. If the first line of the full screen now says that the run before ended without a word, the unit ended the app. If the line is the same as in step 1, the app kept running or the unit held it, and the log says which.
+8. Wait 15 seconds and take the stick out.
+
+## The drive
+
+The driver drives, a passenger does the rest.
+
+1. Put the stick in, open Car Data and leave it on the full screen for five minutes. The passenger compares the speed with the car's, and taps a mark when something happens.
+2. Open CarPlay for at least ten minutes.
+3. Park, open Car Data again and read the first line, as in step 7 above. Wait 15 seconds and take the stick out.
+
+## The log
+
+`CarData.log` on the stick is the last run, `CarData-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed.
+
+| Line | Means |
+|---|---|
+| `[live] 0:2 4:0 5:1 1 1 1 ...` | the raw numbers have changed. A number before a colon is the place of the first byte after it |
+| `[mark] 3 Door at 14:02:31 UTC: ...` | a tap on **Door**, with all raw numbers of that moment |
+| `[alive] hidden, 610 s after ...` | the app runs. It writes this every ten seconds, also behind CarPlay |
+| `[alive] The app was stopped for 62 s` | the unit held the app and let it go on |
+| `[before] The run before ended without a word: ...` | the unit ended the app, or the app failed. The rest of the line says when it last wrote that it was alive, and what the tile did then |
+
+What the numbers are, as read in one IHU 3.0:
+
+| Source | Bytes |
+|---|---|
+| `live` | 0 light, 4 night, 5 to 8 tyre states, 12, 16 and 20 units of fuel use, speed and distance (4, 2 and 2: unknown), 24 average fuel use, 28 average speed, 32 fuel use now, 36 range |
+| `more` | 0 to 4 doors and tailgate, 5 to 8 windows, 9 roof, 10 and 11 climate, 12 air, 13 not known |
+| `settings` | the four tyres, 0.025 bar each, and the fuel use now and on average |
+
+### Left out
+
+Before the app asks a source for the first time, it leaves a mark on the disk. If the app ends before the answer comes, the next runs leave that source out, until another version is installed. The position may take 30 seconds to answer. If the unit ends the app earlier than that, the next runs have no position and no speed.
+
+## Not known yet
+
+- Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so.
+- Which tyre, door and window is which, and in which unit the range is.
+- Whether 0.025 bar is right for this car. The raw number is beside each pressure.
 
 ## Building
 
@@ -25,4 +79,4 @@ The build, the view program and the simulator are [sensus-kit](https://github.co
 
 ## Licences
 
-This app: MIT, `LICENSE`. Other people's parts: `THIRD-PARTY.md`.
+This app: MIT, `LICENSE`. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` is built on the kit's simulator and is GPL 3.0 only, as that is; it is not in the package.
