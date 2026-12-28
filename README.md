@@ -25,7 +25,7 @@ All doors, the tailgate, the windows and the roof are shut, and an empty USB sti
 4. With your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change.
 5. Turn the light switch one step at a time and tap **Lights** after each.
 6. Compare the tyre pressures with those of the car's own display.
-7. Open CarPlay for two minutes, then Car Data again. Compare the first line of the full screen with your photo. If it has another time now, the unit ended the app meanwhile. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
+7. Open CarPlay for two minutes, then Car Data again. Compare the first line of the full screen with your photo. If it has another time now, the unit ended the app meanwhile, in good order or without a word. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
 8. Wait 15 seconds and take the stick out.
 
 ## The drive
@@ -48,6 +48,7 @@ The driver drives, a passenger does the rest.
 | `[alive] The app was stopped for 62 s` | the unit held the app and let it go on |
 | `[alive] A call of the car has not come back for 30 s: the app ends` | a function of the unit did not answer, the page stood still, and the app ended itself |
 | `[before] The run before ended without a word: ...` | the unit ended the app, the app failed, or the car went off. The rest of the line is the last `[alive]` line of that run |
+| `[before] The run before ended in good order: ...` | the unit closed the app and told it so. The rest of the line is when that was |
 
 What the numbers are, as read in one IHU 3.0:
 

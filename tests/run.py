@@ -164,8 +164,14 @@ def killed():
     log, more, _ = app.unit('killed', '--close-at 3')
     bad += more + unlike('after a run that was cut off', lines_with(log, '[before]'), ['The run before ended without a word: ' + alive[-1]])
     bad += lacks(log, 'main.qml gets beforeSays The run before ended without a word: ' + alive[-1])
-    log, more, _ = app.unit('killed', '--exit-after 3')
-    return bad + more + unlike('after a run that was closed', lines_with(log, '[before]'), ['The run before ended in good order'])
+    # two runs that were closed one after the other: the line must not be the same, or nobody sees that there was a second one
+    closed = []
+    for how in '--close-at 3', '--exit-after 3':
+        log, more, _ = app.unit('killed', how)
+        closed += lines_with(log, '[before]')
+        bad += more
+    good = r'The run before ended in good order: open tile, 60[34] s after the unit started, 20\d\d-\d\d-\d\d \d\d:\d\d:\d\d UTC'
+    return bad + [f'after two runs that were closed: {closed}'] * (len(set(closed)) != 2 or not all(re.fullmatch(good, t) for t in closed))
 
 
 def private():

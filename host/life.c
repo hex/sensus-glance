@@ -102,7 +102,7 @@ void life_begin(wchar_t before[BEFORE_TEXT])
   if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
   if (known) describe(&l, text);
   if (!known) wsprintfW(before, L"No run before this one is known");
-  else if (l.ended) wsprintfW(before, L"The run before ended in good order");
+  else if (l.ended) wsprintfW(before, L"The run before ended in good order: %s", text);       /* with the time: two such runs in a row are told apart by it */
   else wsprintfW(before, L"The run before ended without a word: %s", text);
   ihu_log(L"[before] %s", before);
   life_beat();
