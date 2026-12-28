@@ -60,14 +60,14 @@ static void tell(int ended)
 
 static DWORD watch(void *arg)
 {
-  DWORD last = GetTickCount(), told = last, since = 0;
+  DWORD told = GetTickCount(), since = 0;
   int still = 0;                                         /* the window's thread is, since then, and it has been said */
   (void)arg;
   for (;;) {
+    DWORD slept = GetTickCount();                        /* only the sleep is measured: this thread's own work, a slow disk too, is no stop */
     Sleep(LOOK_MS);
     DWORD now = GetTickCount();
-    int held = (int)(now - last) - LOOK_MS;
-    last = now;
+    int held = (int)(now - slept) - LOOK_MS;
     if (held > STILL_MS) {
       ihu_log(L"[alive] The app was stopped for %d s", (held + 500) / 1000);
       __atomic_store_n(&life.beat, now, __ATOMIC_RELAXED);       /* the other thread was stopped too */

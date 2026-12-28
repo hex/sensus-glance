@@ -142,13 +142,17 @@ def lines_with(log, tag):
 
 
 def gap():
-    """the whole program was held for 60 s: one line says so. Only the window's thread was held for 5 s: another says that"""
+    """the whole program was held for 60 s: one line says so. Only the window's thread was held for 5 s: another says that.
+    The disk took 4 s over a write of the second thread: neither is said"""
     log, bad, _ = app.unit('gap', '--state 0.3,3 --pause 4,60 --exit-after 68')
     bad += ['a mark is left after more than 30 s'] * bool(marks('gap')) + unlike('the program was held', [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t], ['The app was stopped for 60 s'])
     log, more, _ = app.unit('gap-window', '--slow 3,5 --exit-after 11')
     said = [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t]
     if len(said) != 2 or said[0] != "The window's thread has been still for 3 s" or not re.fullmatch(r"The window's thread goes on, after [56] s", said[1]): more.append(f'the window was held: {said}')
-    return bad + more + ['the slow answer is not in the log'] * (not re.search(r'\[(live|more)\] asking took 5\d\d\d ms', log))
+    more += ['the slow answer is not in the log'] * (not re.search(r'\[(live|more)\] asking took 5\d\d\d ms', log))
+    log, slow, _ = app.unit('gap-disk', '--slow-write 9,4 --exit-after 17')
+    alive = lines_with(log, '[alive]')
+    return bad + more + slow + unlike('said beside the lines of the state, of which the slow one is the third', ([t for t in alive if 'after the unit started' not in t], len(alive)), ([], 3))
 
 
 def killed():
