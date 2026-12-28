@@ -12,9 +12,13 @@ from pathlib import Path
 
 KIT = Path(os.environ.get('KIT') or Path(__file__).resolve().parents[1] / 'kit')
 sys.path.insert(0, str(KIT / 'sim'))
-from ihu_app import App  # noqa: E402
+import ihu_app  # noqa: E402
+import ihu_logs  # noqa: E402
+import ihu_loop  # noqa: E402
+import ihu_trouble  # noqa: E402
 
-app = App(sys.argv[1], sys.argv[2], sys.argv[3:])
+for part in (ihu_app, ihu_logs, ihu_loop, ihu_trouble): part.SIM = Path(__file__).resolve().parent / 'car_sim.py'      # the kit's checks run with a car too
+app = ihu_app.App(sys.argv[1], sys.argv[2], sys.argv[3:])
 
 
 def kept():
