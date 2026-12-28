@@ -70,7 +70,7 @@ static Function more_needs[] = { { L"?GetInstance@QVICIFCarSignal@@SAPAV1@XZ" },
 static const Field live_fields[] = { { L"0:", 4, 0, 1 }, { L"4:", -1, 4, 1 }, { L"5:", 1, 5, 4 }, { L"9:", 1, 9, 3 }, { L"12:", 4, 12, 3 }, { L"24:", 4, 24, 4 }, { 0 } };
 static const Field more_fields[] = { { L"0:", 1, 0, 5 }, { L"5:", 1, 5, 4 }, { L"9:", 1, 9, 1 }, { L"10:", 1, 10, 4 }, { 0 } };
 
-/* ---- SETTINGS: APS_UserDataSetting of AppSettingLib.dll. An object for each question, as the unit's own program does it ---- */
+/* ---- SETTINGS: APS_UserDataSetting of AppSettingLib.dll. An object for each question: whether an older one would follow the car is not known ---- */
 
 static int ask_settings(Source *s, int first)
 {
@@ -108,7 +108,10 @@ static void fix_comes(void *self, Fix fix)               /* 24 bytes by value */
   post.fresh = 1;
   __atomic_store_n(&post.busy, 0, __ATOMIC_RELEASE);
 }
-static void *const listener_table[8] = { nothing, fix_comes, nothing, nothing, nothing, nothing, nothing, nothing };     /* a C++ object with virtual functions: the second one gets it */
+/* a C++ object with virtual functions, of which the second gets the position. How many there are is not known: the others do nothing */
+#define N nothing
+static void *const listener_table[24] = { N, fix_comes, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N };
+#undef N
 static struct { void *const *table; } listener = { listener_table };
 
 static Function position_needs[] = { { L"?GetInstance@QVICIFLocation@@SAPAV1@XZ" }, { L"?Initialize@QVICIFLocation@@QAAXXZ" },
