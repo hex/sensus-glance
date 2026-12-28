@@ -30,7 +30,7 @@ RAW = ('live', 'more', 'settings')
 
 
 class CarSim(T.TileSim):
-    car = None                                                # the options below
+    own = None                                                # the options below
 
     def __init__(self, o):
         self.called, self.ready, self.objects = set(), False, set()
@@ -51,20 +51,20 @@ class CarSim(T.TileSim):
     # ---- the clock: --pause holds the whole program ----
     def now(self):
         t = super().now()
-        return t + self.car.pause[1] if self.car.pause and t >= self.car.pause[0] else t
+        return t + self.own.pause[1] if self.own.pause and t >= self.own.pause[0] else t
 
     # ---- the car's signals ----
     def raw(self, what):
-        return next((v for t, w, v in reversed(self.car.then) if w == what and t <= self.now()), getattr(self.car, what))
+        return next((v for t, w, v in reversed(self.own.then) if w == what and t <= self.now()), getattr(self.own, f'raw_{what}'))
 
     def ends(self, what):
-        if self.car.ends == what: print(f'sim: {what} ends the app', flush=True); os._exit(0)
+        if self.own.ends == what: print(f'sim: {what} ends the app', flush=True); os._exit(0)
 
     held = False
     def hold(self):
         """--slow: one answer of the car that takes long. The second thread goes on meanwhile"""
-        if not self.car.slow or self.held or self.now() < self.car.slow[0]: return
-        self.held, end = True, self.now() + self.car.slow[1]
+        if not self.own.slow or self.held or self.now() < self.own.slow[0]: return
+        self.held, end = True, self.now() + self.own.slow[1]
         while self.now() < end: self.rest(0.01)
 
     def give(self, what, this, out):
@@ -96,7 +96,7 @@ class CarSim(T.TileSim):
 
     def fix(self, n):
         """24 bytes: where the car is n seconds after the start, on WGS 84, and the time, two seconds before midnight at first"""
-        lat, lon, kmh, heading = self.car.drive
+        lat, lon, kmh, heading = self.own.drive
         way, a, f = n * kmh / 3.6, math.radians(heading), math.radians(lat)
         w = 1 - 0.00669437999 * math.sin(f) ** 2
         lat += math.degrees(way * math.cos(a) / (6378137 * (1 - 0.00669437999) / w ** 1.5))
@@ -106,7 +106,7 @@ class CarSim(T.TileSim):
         return struct.pack('<2i3H6B4B', round(lon * 3600000), round(lat * 3600000), 111, 222, 333, *day[::-1], s // 3600, s // 60 % 60, s % 60, 9, 0, 0, 0)
 
     def qt_next(self, *a):
-        if not (self.car.drive and self.fixes and self.wanted and self.now() >= self.fix_at + random.uniform(0.02, 0.3)): return super().qt_next(*a)
+        if not (self.own.drive and self.fixes and self.wanted and self.now() >= self.fix_at + random.uniform(0.02, 0.3)): return super().qt_next(*a)
         self.ends('position')
         words = struct.unpack('<6I', self.fix(self.fix_n))
         self.fix_n += 1
@@ -122,23 +122,23 @@ class CarSim(T.TileSim):
 
 
 def options():
-    ap = argparse.ArgumentParser(add_help=False)
+    ap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parts = lambda s: s.split(',')
-    ap.add_argument('--live', type=bytes.fromhex, default=LIVE, metavar='HEX', help='what GetInfo writes; another size than 40 bytes too')
-    ap.add_argument('--more', type=bytes.fromhex, default=MORE, metavar='HEX', help='what GetInfoExtension writes; another size than 14 bytes too')
-    ap.add_argument('--settings', type=bytes.fromhex, default=SETTINGS, metavar='HEX', help='4 tyres, and the fuel use now and on average as two int')
+    ap.add_argument('--raw-live', type=bytes.fromhex, default=LIVE, metavar='HEX', help='what GetInfo writes; another size than 40 bytes too')
+    ap.add_argument('--raw-more', type=bytes.fromhex, default=MORE, metavar='HEX', help='what GetInfoExtension writes; another size than 14 bytes too')
+    ap.add_argument('--raw-settings', type=bytes.fromhex, default=SETTINGS, metavar='HEX', help='4 tyres, and the fuel use now and on average as two int')
     ap.add_argument('--then', action='append', default=[], type=lambda s: (float(parts(s)[0]), parts(s)[1], bytes.fromhex(parts(s)[2])), metavar='T,live|more|settings,HEX', help='from then on')
     ap.add_argument('--drive', type=lambda s: tuple(map(float, parts(s))), metavar='LAT,LON,KMH,HEADING', help='the car drives straight on from there, and tells its position once a second')
     ap.add_argument('--ends', choices=(*RAW, 'position'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--pause', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the unit holds the program: all its clocks jump')
-    car, rest = ap.parse_known_args()
-    car.then.sort(key=lambda e: e[0])
-    return car, rest
+    own, rest = ap.parse_known_args()
+    own.then.sort(key=lambda e: e[0])
+    return own, rest
 
 
 if __name__ == '__main__':
-    CarSim.car, rest = options()
+    CarSim.own, rest = options()
     sys.argv[1:] = rest
     T.TileSim = CarSim
     T.main()

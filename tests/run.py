@@ -100,7 +100,7 @@ def odd():
     decoded = 'main.qml gets range 750', 'main.qml gets partsOpen 1'
     bad += lacks(log, *decoded, 'main.qml gets tyre1 2600', 'main.qml gets tyreRaw4 106')
     # the bytes that are too many equal what the app fills its memory with before it asks
-    log, more, _ = app.unit('odd', f'--live {live().hex()}{"5a" * 24} --more 0201010101010101010100000000{"a5" * 50} --exit-after 4', baseline)
+    log, more, _ = app.unit('odd', f'--raw-live {live().hex()}{"5a" * 24} --raw-more 0201010101010101010100000000{"a5" * 50} --exit-after 4', baseline)
     bad += more + [f'{t!r} is in the log' for t in decoded if t in log]
     return bad + lacks(log, 'main.qml gets liveSays 64 bytes, not 40: raw only', 'main.qml gets moreSays 64 bytes, not 14: raw only',
                        '[live] 64 bytes: 02 00 00 00 00 01 01 01 01', '[settings] Works', '--exit-after reached')
