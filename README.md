@@ -20,7 +20,7 @@ The package of each version is also on the [releases](../../releases) page, as t
 All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car.
 
 1. Open Car Data and tap **Full screen**. Leave it open until the **Position** line no longer says "Asked, nothing yet", which takes a little over half a minute at most, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives.
-2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut.
+2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut. If it answers "Not kept: the car does not give the doors", the unit gave none, or ten zeros, which the app takes for not filled in: the `[more]` line of the log has them.
 3. Open one door, tap **Door**, wait three seconds, shut it. Do the same with each door, then with the windows, the tailgate and the roof (**Other**). Write down which one you opened and what the app calls it: its "Door 1" may be any of your doors.
 4. With your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change.
 5. Turn the light switch one step at a time and tap **Lights** after each.
@@ -67,6 +67,7 @@ Before the app asks a source for the first time, it leaves a mark on the disk. I
 - Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so.
 - Which tyre, door and window is which, and in which unit the range is.
 - Whether 0.025 bar is right for this car. The raw number is beside each pressure.
+- Whether a car can give 0 for every door, window and the roof when all are shut. The app takes ten zeros for values that are not there yet, and shows a dash.
 
 ## Building
 

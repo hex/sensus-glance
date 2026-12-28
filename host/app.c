@@ -61,7 +61,7 @@ static void show(void)
   }
   tile_set("range", car.range.known ? car.range.amount : NONE);
   for (int i = 0; i < PARTS; i++) open |= (car.part[i] == PART_OPEN) << i;
-  tile_set("partsState", !from.more ? PARTS_NONE : !from.shut ? PARTS_NEED_SHUT : PARTS_KNOWN);
+  tile_set("partsState", !parts_given(from.more) ? PARTS_NONE : !from.shut ? PARTS_NEED_SHUT : PARTS_KNOWN);
   tile_set("partsOpen", open);
   for (int i = 0; i < SOURCES; i++) { source_says(i, says); tell(SAYS[i], says); }
   source_raw(LIVE, raw); tell("liveRaw", raw);
@@ -102,7 +102,7 @@ void keep_shut(void)
   sources_ask_now();
   Clock c = clock_now();
   const BYTE *more = source_block(MORE);
-  if (!more) wsprintfW(said, L"Not kept: the car does not give the doors");
+  if (!parts_given(more)) wsprintfW(said, L"Not kept: the car does not give the doors");
   else if (!shut_save(more)) wsprintfW(said, L"Not kept: the disk takes no file, error %u", GetLastError());
   else wsprintfW(said, L"Kept at %02d:%02d:%02d UTC", c.hour, c.minute, c.second);
   ihu_log(L"[shut] %s", said);

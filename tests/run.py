@@ -59,6 +59,7 @@ def decode():
             + unlike('parts without a baseline', parts(shut + [0] * 4, None), [unknown] * 10)
             + unlike('parts as in the baseline, with another climate', parts(shut + [5, 5, 1, 0], shut), [is_shut] * 10)
             + unlike('door 1 and the roof differ', parts([1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0], shut), [is_open] + [is_shut] * 8 + [is_open])
+            + unlike('ten zeros where the parts should be', parts([0] * 14, shut), [unknown] * 10)
             + unlike('nothing is given', of(), ([(0, 0)] * 4, (0, 0), [unknown] * 10)))
 
 
@@ -134,6 +135,16 @@ def mark():
     order = [t for t in re.findall(r'main\.qml gets (parts\w+ \d+)', log)]
     told = [t for i, t in enumerate(order) if t not in order[:i]]
     return bad + unlike('the parts on the page', told, ['partsState 0', 'partsOpen 0', 'partsState 1', 'partsState 2', 'partsOpen 1'])
+
+
+def shut():
+    """ten zeros where the doors should be are no doors: the page shows them neither as shut nor as open, and they do not become the baseline"""
+    real = bytes([2, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+    def baseline(root): (app.data(root.parent.name) / 'shut').write_bytes(real)
+    log, bad, _ = app.unit('shut-zeros', f'--raw-more {"00" * 14} --signal 2,allShut --exit-after 4', baseline)
+    told = sorted(set(re.findall(r'main\.qml gets (parts\w+ \d+)', log)))
+    bad += unlike('the parts on the page', told, ['partsOpen 0', 'partsState 0']) + unlike('data/shut', (app.data('shut-zeros') / 'shut').read_bytes(), real)
+    return bad + lacks(log, '[more] 0:0 0 0 0 0 5:0 0 0 0 9:0 10:0 0 0 0', 'main.qml gets shutSays Not kept: the car does not give the doors')
 
 
 def lines_with(log, tag):
@@ -287,7 +298,7 @@ def page():
 
 
 results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'private': private, 'other-unit': other_unit, 'gap': gap, 'killed': killed, 'mark': mark, 'position': position,
-                        'disk': disk, 'hung': hung})
+                        'disk': disk, 'hung': hung, 'shut': shut})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)

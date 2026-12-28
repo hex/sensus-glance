@@ -21,10 +21,18 @@ static Range range(const unsigned char *live)
   return r;
 }
 
+/* Ten zeros are taken for parts that the car has not filled in: in the one car that was read, no part that was shut gave 0 */
+int parts_given(const unsigned char *more)
+{
+  for (int i = 0; more && i < PARTS; i++) if (more[i]) return 1;
+  return 0;
+}
+
 void decode(const Blocks *from, Snapshot *to)
 {
   static const Range unknown;
   for (int i = 0; i < TYRES; i++) to->tyre[i] = pressure(from->tyres ? from->tyres[i] : 255);
   to->range = from->live ? range(from->live) : unknown;
-  for (int i = 0; i < PARTS; i++) to->part[i] = !from->more || !from->shut ? PART_UNKNOWN : from->more[i] == from->shut[i] ? PART_SHUT : PART_OPEN;
+  int known = parts_given(from->more) && from->shut;
+  for (int i = 0; i < PARTS; i++) to->part[i] = !known ? PART_UNKNOWN : from->more[i] == from->shut[i] ? PART_SHUT : PART_OPEN;
 }

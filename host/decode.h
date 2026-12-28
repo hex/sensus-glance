@@ -13,3 +13,4 @@ typedef struct { const unsigned char *live, *more, *tyres, *shut; } Blocks;    /
 typedef struct { Pressure tyre[TYRES]; Range range; Part part[PARTS]; } Snapshot;
 
 void decode(const Blocks *from, Snapshot *to);
+int parts_given(const unsigned char *more);                             /* 0 for no block too */
