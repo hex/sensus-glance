@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MIT
+ * Where the car's values come from. sources.c has one row for each source; everything here runs on Qt's thread. */
+#pragma once
+#include <ihu/ihu.h>
+typedef enum { LIVE, MORE, SETTINGS, SOURCES } SourceId;
+typedef enum {
+  UNTRIED,
+  WORKS,
+  ABSENT,                                                /* the DLL, or something in it, is missing */
+  SKIPPED,                                               /* it ended the app in a run before */
+  ODD                                                    /* its block has not the known size: raw bytes only */
+} SourceState;
+enum { SETTINGS_BYTES = 12, RAW_TEXT = 220, SAYS_TEXT = 80 };
+
+void sources_begin(void);                                /* once: which of them ended the app in a run before */
+int sources_beat(void);                                  /* asks one that is due. 1: a value or a state is another than before */
+const BYTE *source_block(SourceId id);                   /* the bytes of its known block, or 0 */
+void source_raw(SourceId id, wchar_t to[RAW_TEXT]);      /* its raw numbers, each group after the place of its first byte */
+void source_says(SourceId id, wchar_t to[SAYS_TEXT]);    /* its state in plain words */

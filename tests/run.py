@@ -59,6 +59,54 @@ def decode():
             + unlike('nothing is given', of(), ([(0, 0)] * 4, (0, 0), [unknown] * 10)))
 
 
+def lacks(log, *texts): return [f'no {t!r} in the log' for t in texts if t not in log]
+
+
+def marks(name): return [f.name for f in app.data(name).glob('asking-*')]
+
+
+def skipped():
+    """what ended the app is left out from then on, the rest is still read, and another version tries it again"""
+    log, bad, _ = app.unit('skipped', '--ends live --exit-after 4')
+    bad += lacks(log, 'sim: live ends the app')
+    log, more, _ = app.unit('skipped', '--ends live --exit-after 4')
+    bad += more + ['LIVE is asked again'] * ('sim: live ends the app' in log)
+    bad += lacks(log, '[live] Left out: it ended the app before', 'main.qml gets liveSays Left out: it ended the app before', '[more] Works', '[settings] tyres 104 105 103 106 fuel 90 97')
+    mark = app.data('skipped') / 'asking-live'
+    bad += unlike('the mark', mark.exists() and mark.read_bytes(), b'0.1.0-beta')
+    mark.write_bytes(b'0.0.9')
+    log, more, _ = app.unit('skipped', '--exit-after 4')
+    return bad + more + lacks(log, '[live] Works') + ['a mark is left'] * bool(marks('skipped'))
+
+
+def absent():
+    """without either DLL the app runs, and the page is told"""
+    log, bad, _ = app.unit('absent', '--without qtvictoriaif.dll --without appsettinglib.dll --exit-after 4')
+    return bad + lacks(log, *(f'main.qml gets {s}Says This unit does not have it' for s in ('live', 'more', 'settings')), '--exit-after reached') + ['a mark is left'] * bool(marks('absent'))
+
+
+def odd():
+    """a getter that writes more than is known harms nothing, and nothing of it is decoded"""
+    def baseline(root): (app.data(root.parent.name) / 'shut').write_bytes(bytes([1, 1, 1, 1, 1, 1, 1, 1, 1, 1]))      # door 1 is another
+    log, bad, _ = app.unit('odd-control', '--exit-after 4', baseline)
+    decoded = 'main.qml gets range 750', 'main.qml gets partsOpen 1'
+    bad += lacks(log, *decoded, 'main.qml gets tyre1 2600', 'main.qml gets tyreRaw4 106')
+    # the bytes that are too many equal what the app fills its memory with before it asks
+    log, more, _ = app.unit('odd', f'--live {live().hex()}{"5a" * 24} --more 0201010101010101010100000000{"a5" * 50} --exit-after 4', baseline)
+    bad += more + [f'{t!r} is in the log' for t in decoded if t in log]
+    return bad + lacks(log, 'main.qml gets liveSays 64 bytes, not 40: raw only', 'main.qml gets moreSays 64 bytes, not 14: raw only',
+                       '[live] 64 bytes: 02 00 00 00 00 01 01 01 01', '[settings] Works', '--exit-after reached')
+
+
+def other_unit():
+    """on another unit than a 3.2 none of the car's functions is called"""
+    asked = 'sim: the car is asked: '
+    log, bad, _ = app.unit('other-unit-control', '--exit-after 4')
+    bad += unlike('functions called on a 3.2', len(set(ln for ln in log.splitlines() if ln.startswith(asked))), 9)
+    log, more, _ = app.unit('other-unit', '--unit 3.0 --exit-after 4')
+    return bad + more + [ln for ln in log.splitlines() if ln.startswith(asked)] + lacks(log, 'main.qml gets liveSays Not asked: this is not an IHU 3.2')
+
+
 def page():
     p = app.page()
     if p.bad: return p.result()
@@ -72,7 +120,7 @@ def page():
     return p.result()
 
 
-results = app.together({'decode': decode})
+results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'other-unit': other_unit})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)
