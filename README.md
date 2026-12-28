@@ -4,7 +4,7 @@ Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit 
 
 **0.1.0-beta, simulator only.** Nobody has tried it in a car yet.
 
-The tile shows the tyre pressures, the range and what is open. The full screen also has the speed, the raw numbers and the state of each source. All changes go to a log, which copies itself to a USB stick.
+The tile shows the tyre pressures, the range and what is open. The full screen also has the speed, the raw numbers and the state of each source. All changes go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine).
 This version is there to answer three questions about one car: which values does its unit give an app, what do the raw numbers mean, and does the app keep running while CarPlay is open?
 
 > [!CAUTION]
@@ -26,7 +26,8 @@ All doors, the tailgate, the windows and the roof are shut, and an empty USB sti
 5. Turn the light switch one step at a time and tap **Lights** after each.
 6. Compare the tyre pressures with those of the car's own display.
 7. Open CarPlay for two minutes, then Car Data again. Compare the first line of the full screen with your photo. If it has another time now, the unit ended the app meanwhile, in good order or without a word. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
-8. Wait 15 seconds and take the stick out.
+8. Start the engine and stay parked. When the **Position** line says "It comes" and a speed of 0 is shown, tap **Ask the engine**. Wait until the **Engine** line no longer says "Asked, nothing yet", half a minute at most, and take a photo of it.
+9. Wait 15 seconds and take the stick out.
 
 ## The drive
 
@@ -36,14 +37,35 @@ The driver drives, a passenger does the rest.
 2. Open CarPlay for at least ten minutes.
 3. Park, open Car Data again and read the first line, as in step 7 above. Wait 15 seconds and take the stick out.
 
+## Ask the engine
+
+A tap on **Ask the engine** makes one network connection, inside the car: to the car's gateway at `198.18.32.1`, port 13400 (DoIP, ISO 13400). Over it the app asks the engine one standard question, the absolute pressure in the intake manifold (`22 F4 0B`), and closes it. The app has no other network connection.
+Nobody has published that the gateway answers a head unit. This is there to find out.
+
+The app asks only while it knows that the car stands still: its speed, which it works out from the position, must be known and 0. Without a position, in a garage for example, it does not ask. It ends the check if the car begins to move, if the speed is no longer known, or if the app leaves the screen.
+It never asks by itself, and never again without another tap. It does not change the unit's firewall: if that blocks the connection, the line says so and the check is over.
+
+| The Engine line | Means | State |
+|---|---|---|
+| `No network, error 126` | the unit's network functions are missing or do not start | 0 |
+| `Blocked by the unit, error 10013` | the unit's firewall does not let the app connect | 1 |
+| `Gateway not reached, error 10060` | no connection: refused, or none after 5 s | 2 |
+| `Reached, but closed before admission` | connected, but no valid answer on whether the gateway admits the app | 3 |
+| `Not admitted, code 0x02` | the gateway refuses the app. The codes are those of ISO 13400 | 4 |
+| `Admitted, but no valid reply` | the engine did not answer, or with something else | 5 |
+| `Refused by the engine, code 0x31` | the engine does not give the value. The codes are those of ISO 14229 | 6 |
+| `Manifold pressure 101 kPa, absolute` | the answer: around 100 with the engine off, less when it idles | 7 |
+| `Not asked: ...` or `Ended: ...` | why the app did not ask, or stopped before the answer | |
+
 ## The log
 
-`CarData.log` on the stick is the last run, `CarData-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed.
+`CarData.log` on the stick is the last run, `CarData-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed. A tap on **Ask the engine** while the car moves is written down as that.
 
 | Line | Means |
 |---|---|
 | `[live] 0:2 4:0 5:1 1 1 1 ...` | the raw numbers have changed. A number before a colon is the place of the first byte after it |
 | `[mark] 3 Door at 14:02:31 UTC: ...` | a tap on **Door**, with all raw numbers of that moment |
+| `[gateway] state 7, error 0, code 0x62, kPa 101, 53 ms` | how a check of the engine ended: the state from [the table above](#ask-the-engine), the unit's error, the last code of the gateway or the engine, the pressure, and how long it took. `-` is none |
 | `[alive] hidden, 610 s after ...` | the app runs. It writes this every ten seconds, also behind CarPlay |
 | `[alive] The app was stopped for 62 s` | the unit held the app and let it go on |
 | `[alive] A call of the car has not come back for 30 s: the app ends` | a function of the unit did not answer, the page stood still, and the app ended itself |
@@ -64,14 +86,17 @@ Before the app asks a source for the first time in a run, it leaves a mark on th
 
 The position is asked for once, and the unit then sends it when it has one, so its mark stays until the first one has come. If the app ends before that, the next runs have no position and no speed. If none has come after 30 seconds, the app stops waiting and the **Position** line says "Asked, nothing in 30 s": there is no position and no speed until the app starts again.
 
+**Ask the engine** has a mark at every tap, from before the connection until the check is over. If the app ends during a check, the next runs do not ask the engine, and the **Engine** line says so.
+
 What the marks do not catch:
 
 - A later question. If the app ends in one, no mark is there: the next run asks that source again and may end the same way.
-- Which source it was. While the position's mark is there, it is the position that the next runs leave out, whatever ended the app.
+- Which source it was. While the position's mark is there, it is the position that the next runs leave out, whatever ended the app. The same goes for the engine during a check.
 
 ## Not known yet
 
 - Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so.
+- Whether the car's gateway lets a head unit ask the engine, and whether the unit's firewall lets an app reach it.
 - Which tyre, door and window is which, and in which unit the range is.
 - Whether 0.025 bar is right for this car. The raw number is beside each pressure.
 - Whether a car can give 0 for every door, window and the roof when all are shut. The app takes ten zeros for values that are not there yet, and shows a dash.

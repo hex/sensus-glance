@@ -9,16 +9,18 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - `host/`: the program's side: `page.def` names the page's signals and the function for each.
   - `app.c`: the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...), the marks, `data\shut`, and what the page is told.
   - `sources.c`: the only file that calls the car's functions. One table, a row for each source, each with one state.
+  - `gateway.c`: the app's only network connection, on a thread of its own: to the car's gateway, 198.18.32.1 port 13400, with one question to the engine, the absolute manifold pressure. Only `sources.c` calls it, for a tap.
   - `decode.c`, `motion.c`: raw bytes to values, positions to a speed. No Windows in them.
   - `life.c`: the second thread, which writes down that the app lives (`data\alive`), and ends the app when a call of the car has not come back after 30 s.
 - `app.conf`: name, ID and version, for the manifest and the program.
-- `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it (GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
+- `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it, and `tests/gateway_sim.py` the gateway it reaches, without a socket on the PC (both GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
 - `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.
 
 ## Rules of this app
 
 - Read only: it calls nothing that changes the car or the unit.
-- A new call of the car goes through a row in `sources.c`, so that its first call in a run has a mark on the disk before it (`data\asking-<source>`) and it is left out on a unit where `unit_car_calls()` says no.
+- A new call of the car goes through a row in `sources.c`, so that its first call in a run has a mark on the disk before it (`data\asking-<source>`) and it is left out on a unit where `unit_car_calls()` says no. The gateway's row has a mark for each tap.
+- The gateway is asked by a tap only, one connection and one question each time, and only while `source_speed()` is known and 0; otherwise a running check is ended. Nothing repeats it, asks anything else or another address, or changes the unit's firewall. Ask the maintainer before any of that changes.
 - The position stays inside `sources.c`: not in the log, a mark, a file, or the page. Other apps can read the log.
 - The page shows an unknown value as a dash, never as 0 or as the last one known.
 - lysviewv2.0, car-data, car-to-ha and SPAppstore may be read for facts only: their licences do not fit this app's MIT.
