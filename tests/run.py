@@ -188,15 +188,54 @@ def private():
 
 
 def page():
+    """what is known, not known and open, in the tile and on the full screen; what the buttons tell the program; pictures of all of it"""
     p = app.page()
     if p.bad: return p.result()
-    im = p.shot('tile')
+    p.hear('marked', 'allShut')
+    none, marks = '\u2013', ('Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other')
+    def shows(where, what, **want):
+        for name, text in want.items():
+            thing = p.find(where + name)
+            p.expect(f'{where}{name}, {what}', thing and thing.property('value'), text)
+    def tell(**values):
+        for name, v in values.items():
+            if p.get(name) is None: p.bad.append(f'main.qml has no property {name}')
+            p.set(name, v)
+    full = lambda: p.place(10, 56, 748, 856, 1)
+
+    im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#181818')
+    shows('tile', 'at first', Tyre1=none, Tyre4=none, Range=none, Open=none)
+    full()
+    shows('full', 'at first', Tyre1=none, Raw1=none, Range=none, Speed=none, Open=none, Mark='')
+    p.shot('full-unknown')
+
+    tell(tyre1=2600, tyre2=2575, tyre3=-1, tyre4=1000, tyreRaw1=104, tyreRaw2=103, tyreRaw3=255, tyreRaw4=40, range=750, speed=0, partsState=1,
+         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
+         beforeSays='The run before ended without a word: hidden, 1610 s after the unit started, 2026-12-28 14:02:31 UTC')
+    shows('full', 'known', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Tyre4='1.00', Raw1='104', Raw3='255', Range='750', Speed='0', Open='First tap All is shut now, when all is shut')
+    shows('full', 'known', Live='Works', Position='It comes', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
+    p.shot('full-needs-shut')
+    for name in ('allShut', *('mark' + m for m in marks)):
+        p.tap(name)
+        if p.find(name) and p.find(name).property('height') < 90: p.bad.append(f'{name} is lower than 90 pixels')
+    p.expect('told to the program', p.told, [('allShut',), *(('marked', m) for m in marks)])
+    tell(partsState=2, partsOpen=0b1000010001, markSays='Mark 6: Other, 14:12:05 UTC', shutSays='Kept at 14:02:31 UTC')
+    shows('full', 'open', Open='Door 1, Tailgate, Roof', Mark='Mark 6: Other, 14:12:05 UTC', Shut='Kept at 14:02:31 UTC')
+    p.shot('full')
+
+    p.place(8, 499, 748, 397, 0)
+    shows('tile', 'open', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Range='750', Open='Door 1, Tailgate, Roof')
+    p.shot('tile-open')
+    tell(partsOpen=0)
+    shows('tile', 'shut', Open='All shut')
+    p.shot('tile')
+    tell(partsState=1)
+    shows('tile', 'without a baseline', Open='First tap All is shut now, on the full screen')
+    p.told.clear()
     p.tap('fullScreen')
     p.expect('told to the program', p.told, [('wantsFullScreen',)])
-    p.place(10, 56, 748, 856, 1)
-    p.shot('full')
     return p.result()
 
 
