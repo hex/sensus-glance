@@ -9,7 +9,7 @@
 #include "log.h"
 #include "tile.h"
 
-enum { ROOM = 1024, RAW_MOST = 48, SLOW_MS = 100 };
+enum { ROOM = 1024, RAW_MOST = 48, SLOW_MS = 100, WAIT_MS = 30000 };
 
 typedef struct { const wchar_t *name; void *at; } Function;
 typedef struct { const wchar_t *label; signed char size; BYTE at, count; } Field;       /* size -1: a byte with a sign */
@@ -21,7 +21,7 @@ typedef struct Source {
   const Field *fields;
   int (*ask)(struct Source *, int first);                /* fills raw; how many bytes there were, or -1: the unit has no such object */
   SourceState state;
-  const wchar_t *why;                                    /* what keeps it UNTRIED */
+  const wchar_t *note;                                   /* instead of the usual words for its state */
   DWORD asked;
   int bytes;
   BYTE raw[RAW_MOST];
@@ -90,12 +90,77 @@ static Function settings_needs[] = { { L"??0APS_UserDataSetting@@QAA@XZ" }, { L"
                                      { L"?GetCurrentFuelConsumption@APS_UserDataSetting@@QAAHXZ" }, { L"?GetAvgFuelConsumption@APS_UserDataSetting@@QAAHXZ" }, { 0 } };
 static const Field settings_fields[] = { { L"tyres ", 1, 0, 4 }, { L"fuel ", 4, 4, 2 }, { 0 } };
 
+/* ---- POSITION: QVICIFLocation of QtVictoriaIF.dll. It is asked once and then calls back, on a thread of its own ---- */
+
+typedef struct { int longitude, latitude; BYTE unknown[6], year, month, day, hour, minute, second, more[4]; } Fix;
+typedef char fix_size[sizeof(Fix) == 24 ? 1 : -1];
+static const wchar_t WAITING[] = L"Asked, nothing yet", EMPTY[] = L"It comes, but empty", COMES[] = L"It comes", NOTHING[] = L"Asked, nothing in 30 s";
+
+static struct { int busy, fresh; Fix last; } post;       /* from that thread to Qt's */
+static Motion motion;
+
+static void nothing(void) {}
+static void fix_comes(void *self, Fix fix)               /* 24 bytes by value */
+{
+  (void)self;
+  while (__atomic_exchange_n(&post.busy, 1, __ATOMIC_ACQUIRE)) Sleep(1);
+  post.last = fix;
+  post.fresh = 1;
+  __atomic_store_n(&post.busy, 0, __ATOMIC_RELEASE);
+}
+static void *const listener_table[8] = { nothing, fix_comes, nothing, nothing, nothing, nothing, nothing, nothing };     /* a C++ object with virtual functions: the second one gets it */
+static struct { void *const *table; } listener = { listener_table };
+
+static Function position_needs[] = { { L"?GetInstance@QVICIFLocation@@SAPAV1@XZ" }, { L"?Initialize@QVICIFLocation@@QAAXXZ" },
+                                     { L"?SetOnEventCallback@QVICIFLocation@@QAA_NPAVAbstractQVICIFLocationCallback@@@Z" }, { L"?RequestGNSSData@QVICIFLocation@@QBA_N_N@Z" },
+                                     { L"?SetOffEventCallback@QVICIFLocation@@QAA_NXZ" }, { 0 } };
+static const Field position_fields[] = { { 0 } };        /* it has no raw numbers to tell */
+
+static void mark_drop(const Source *s);
+static int ask_position(Source *s, int first)
+{
+  static DWORD began;
+  const Function *f = s->needs;
+  int fresh;
+  Fix fix;
+  if (first) {
+    void *unit = ((void *(*)(void))f[0].at)();
+    if (!unit) return -1;
+    ((void (*)(void *))f[1].at)(unit);
+    int on = ((int (*)(void *, void *))f[2].at)(unit, &listener) & 0xff;                   /* of a C++ bool only the low byte counts */
+    int wanted = on ? ((int (*)(void *, int))f[3].at)(unit, 1) & 0xff : 0;
+    if (!wanted) { if (on) ((int (*)(void *))f[4].at)(unit); s->note = L"The unit refuses it"; return -1; }
+    s->note = WAITING;
+    began = GetTickCount();
+    return 0;
+  }
+  while (__atomic_exchange_n(&post.busy, 1, __ATOMIC_ACQUIRE)) Sleep(1);
+  fix = post.last;
+  fresh = post.fresh;
+  post.fresh = 0;
+  __atomic_store_n(&post.busy, 0, __ATOMIC_RELEASE);
+  int there = fix.longitude || fix.latitude;             /* 0, 0 is in the sea: no satellites yet */
+  if (fresh && there) {
+    Place p = { fix.longitude, fix.latitude, fix.hour * 3600 + fix.minute * 60 + fix.second };
+    motion_add(&motion, p, GetTickCount());
+  }
+  const wchar_t *note = s->note;
+  if (note != COMES && fresh) note = there ? COMES : EMPTY;
+  if (note == WAITING && GetTickCount() - began >= WAIT_MS) note = NOTHING;
+  if (s->note == WAITING && note != WAITING) mark_drop(s);       /* where it would end the app is in its first call back */
+  s->note = note;
+  return 0;
+}
+
+Speed source_speed(void) { return motion_speed(&motion, GetTickCount()); }
+
 /* ---- the table ---- */
 
 static Source source[SOURCES] = {
   [LIVE] = { L"live", L"QtVictoriaIF.dll", live_needs, 1000, LIVE_BYTES, live_fields, ask_signals },
   [MORE] = { L"more", L"QtVictoriaIF.dll", more_needs, 1000, MORE_BYTES, more_fields, ask_signals },
   [SETTINGS] = { L"settings", L"AppSettingLib.dll", settings_needs, 2000, SETTINGS_BYTES, settings_fields, ask_settings },
+  [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, position_fields, ask_position },
 };
 
 /* ---- the mark of a first call ---- */
@@ -159,10 +224,11 @@ static int found(Source *s)                              /* all that it needs is
 /* Every call of the car's functions in a run comes after this one of the same source has gone well */
 static SourceState first(Source *s)
 {
-  if (!unit_car_calls()) { s->why = L"Not asked: this is not an IHU 3.2"; return UNTRIED; }
-  if (!mark_put(s)) { s->why = L"Not asked: the disk takes no mark"; return UNTRIED; }
+  if (!unit_car_calls()) { s->note = L"Not asked: this is not an IHU 3.2"; return UNTRIED; }
+  s->note = 0;
+  if (!mark_put(s)) { s->note = L"Not asked: the disk takes no mark"; return UNTRIED; }
   int n = found(s) ? s->ask(s, 1) : -1;
-  mark_drop(s);
+  if (s->note != WAITING) mark_drop(s);
   if (n < 0) return ABSENT;
   s->bytes = n;
   return n == s->known ? WORKS : ODD;
@@ -171,7 +237,7 @@ static SourceState first(Source *s)
 static int turn(Source *s)
 {
   SourceState was = s->state;
-  const wchar_t *why = s->why;
+  const wchar_t *note = s->note;
   BYTE before[RAW_MOST];
   wchar_t line[RAW_TEXT], says[SAYS_TEXT];
   memcpy(before, s->raw, sizeof before);
@@ -180,7 +246,7 @@ static int turn(Source *s)
   else s->ask(s, 0);
   DWORD took = GetTickCount() - began;
   if (took > SLOW_MS) ihu_log(L"[%s] asking took %u ms", s->name, took);
-  int id = s - source, news = s->state != was || s->why != why;
+  int id = s - source, news = s->state != was || s->note != note;
   if (news) { source_says(id, says); ihu_log(L"[%s] %s", s->name, says); }
   if (s->state != was || memcmp(before, s->raw, sizeof before)) {
     source_raw(id, line);
@@ -221,6 +287,14 @@ void sources_ask_now(void)
   }
 }
 
+void sources_end(void)
+{
+  Source *s = source + POSITION;
+  if (s->state != WORKS) return;
+  ((int (*)(void *))s->needs[4].at)(((void *(*)(void))s->needs[0].at)());
+  if (s->note == WAITING) mark_drop(s);
+}
+
 /* ---- telling ---- */
 
 const BYTE *source_block(SourceId id) { return source[id].state == WORKS ? source[id].raw : 0; }
@@ -249,11 +323,12 @@ void source_raw(SourceId id, wchar_t to[RAW_TEXT])
 void source_says(SourceId id, wchar_t to[SAYS_TEXT])
 {
   const Source *s = source + id;
+  if (s->note) { wsprintfW(to, L"%s", s->note); return; }
   switch (s->state) {
-    case UNTRIED: wsprintfW(to, L"%s", s->why ? s->why : L"Not asked yet"); break;
+    case UNTRIED: wsprintfW(to, L"Not asked yet"); break;
     case WORKS: wsprintfW(to, L"Works"); break;
     case ABSENT: wsprintfW(to, L"This unit does not have it"); break;
-    case SKIPPED: wsprintfW(to, L"Left out: it ended the app before"); break;
+    case SKIPPED: wsprintfW(to, L"Left out: the app ended while asking it"); break;
     case ODD: wsprintfW(to, L"%d bytes, not %d: raw only", s->bytes, s->known); break;
   }
 }

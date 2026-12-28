@@ -48,7 +48,7 @@ static void tell(const char *name, const wchar_t *text) { tile_set_text(name, te
 
 static void show(void)
 {
-  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays" };
+  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays" };
   static const char *const TYRE[TYRES] = { "tyre1", "tyre2", "tyre3", "tyre4" }, *const TYRE_RAW[TYRES] = { "tyreRaw1", "tyreRaw2", "tyreRaw3", "tyreRaw4" };
   const Blocks from = { source_block(LIVE), source_block(MORE), source_block(SETTINGS) /* its tyres come first */, shut_known ? shut : 0 };
   Snapshot car;
@@ -66,6 +66,14 @@ static void show(void)
   for (int i = 0; i < SOURCES; i++) { source_says(i, says); tell(SAYS[i], says); }
   source_raw(LIVE, raw); tell("liveRaw", raw);
   source_raw(MORE, raw); tell("moreRaw", raw);
+}
+
+static void show_speed(void)
+{
+  static int told = NONE;
+  Speed s = source_speed();
+  int now = s.known ? s.kmh : NONE;
+  if (now != told) tile_set("speed", told = now);
 }
 
 /* ---- what the page asks for ---- */
@@ -118,7 +126,8 @@ void on_beat(void)
 {
   life_beat();
   if (sources_beat()) show();
+  show_speed();
 }
 
 void on_placed(const TilePlace *place) { life_state(place->state); }
-void on_end(void) { life_end(); }
+void on_end(void) { life_end(); sources_end(); }

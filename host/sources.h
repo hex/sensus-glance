@@ -2,7 +2,8 @@
  * Where the car's values come from. sources.c has one row for each source; everything here runs on Qt's thread. */
 #pragma once
 #include <ihu/ihu.h>
-typedef enum { LIVE, MORE, SETTINGS, SOURCES } SourceId;
+#include "motion.h"
+typedef enum { LIVE, MORE, SETTINGS, POSITION, SOURCES } SourceId;
 typedef enum {
   UNTRIED,
   WORKS,
@@ -17,4 +18,6 @@ int sources_beat(void);                                  /* asks one that is due
 void sources_ask_now(void);                              /* all that have answered before: what follows is of this moment */
 const BYTE *source_block(SourceId id);                   /* the bytes of its known block, or 0 */
 void source_raw(SourceId id, wchar_t to[RAW_TEXT]);      /* its raw numbers, each group after the place of its first byte */
+Speed source_speed(void);                                /* from POSITION. The position itself stays in sources.c: nobody else gets it */
+void sources_end(void);
 void source_says(SourceId id, wchar_t to[SAYS_TEXT]);    /* its state in plain words */

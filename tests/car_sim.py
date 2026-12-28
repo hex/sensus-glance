@@ -10,7 +10,9 @@ It takes every option of kit/sim/ihu-tile-sim.py, and those below. Without any o
 The stand-ins follow what was read in one IHU 3.0. They are no proof of what a car does."""
 import argparse
 import importlib.util
+import math
 import os
+import random
 import struct
 import sys
 from pathlib import Path
@@ -88,6 +90,37 @@ class CarSim(T.TileSim):
     def q_GetAvgFuelConsumption_APS_UserDataSetting(self, this, *_): return self.setting(this)[5]
 
 
+    # ---- the position: --drive. A fix for each whole second of the satellites' clock, which comes some time later ----
+    wanted, thunk, fix_n, fix_at = False, 0, 0, 0
+    def q_RequestGNSSData_QVICIFLocation(self, this, on, *_): self.wanted = on & 0xFF == 1; self.fix_at = self.now() + 1; return super().q_RequestGNSSData_QVICIFLocation(this, on)
+
+    def fix(self, n):
+        """24 bytes: where the car is n seconds after the start, on WGS 84, and the time, two seconds before midnight at first"""
+        lat, lon, kmh, heading = self.car.drive
+        way, a, f = n * kmh / 3.6, math.radians(heading), math.radians(lat)
+        w = 1 - 0.00669437999 * math.sin(f) ** 2
+        lat += math.degrees(way * math.cos(a) / (6378137 * (1 - 0.00669437999) / w ** 1.5))
+        lon += math.degrees(way * math.sin(a) / (6378137 / w ** 0.5 * math.cos(f)))
+        s = (86398 + n) % 86400
+        day = (31, 12, 26) if n < 2 else (1, 1, 27)
+        return struct.pack('<2i3H6B4B', round(lon * 3600000), round(lat * 3600000), 111, 222, 333, *day[::-1], s // 3600, s // 60 % 60, s % 60, 9, 0, 0, 0)
+
+    def qt_next(self, *a):
+        if not (self.car.drive and self.fixes and self.wanted and self.now() >= self.fix_at + random.uniform(0.02, 0.3)): return super().qt_next(*a)
+        self.ends('position')
+        words = struct.unpack('<6I', self.fix(self.fix_n))
+        self.fix_n += 1
+        self.fix_at += 1
+        if not self.thunk: self.thunk = self.alloc(64)
+        # ARM: the words that find no room in registers go on the stack
+        #   push {r4-r6, lr}; ldr r12, [pc, #20]; ldm r12, {r4-r6, r12}; sub sp, #24; stm sp, {r4-r6}; blx r12; add sp, #24; pop {r4-r6, pc}
+        callback = self.fixes[0]
+        self.wr(self.thunk, struct.pack('<9I', 0xE92D4070, 0xE59FC014, 0xE89C1070, 0xE24DD018, 0xE88D0070, 0xE12FFF3C, 0xE28DD018, 0xE8BD8070, self.thunk + 36)
+                + struct.pack('<4I', *words[3:], self.r32(self.r32(callback) + 4)))
+        self.wr(self.args, struct.pack('<4I', callback, *words[:3]))
+        return self.thunk
+
+
 def options():
     ap = argparse.ArgumentParser(add_help=False)
     parts = lambda s: s.split(',')
@@ -95,6 +128,7 @@ def options():
     ap.add_argument('--more', type=bytes.fromhex, default=MORE, metavar='HEX', help='what GetInfoExtension writes; another size than 14 bytes too')
     ap.add_argument('--settings', type=bytes.fromhex, default=SETTINGS, metavar='HEX', help='4 tyres, and the fuel use now and on average as two int')
     ap.add_argument('--then', action='append', default=[], type=lambda s: (float(parts(s)[0]), parts(s)[1], bytes.fromhex(parts(s)[2])), metavar='T,live|more|settings,HEX', help='from then on')
+    ap.add_argument('--drive', type=lambda s: tuple(map(float, parts(s))), metavar='LAT,LON,KMH,HEADING', help='the car drives straight on from there, and tells its position once a second')
     ap.add_argument('--ends', choices=(*RAW, 'position'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--pause', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the unit holds the program: all its clocks jump')

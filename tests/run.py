@@ -6,7 +6,9 @@
 
 kit/sim/ihu_app.py has the helpers and says what this cannot show."""
 import ctypes
+import math
 import os
+import random
 import re
 import struct
 import subprocess
@@ -72,12 +74,17 @@ def skipped():
     bad += lacks(log, 'sim: live ends the app')
     log, more, _ = app.unit('skipped', '--ends live --exit-after 4')
     bad += more + ['LIVE is asked again'] * ('sim: live ends the app' in log)
-    bad += lacks(log, '[live] Left out: it ended the app before', 'main.qml gets liveSays Left out: it ended the app before', '[more] Works', '[settings] tyres 104 105 103 106 fuel 90 97')
+    bad += lacks(log, '[live] Left out: the app ended while asking it', 'main.qml gets liveSays Left out: the app ended while asking it', '[more] Works', '[settings] tyres 104 105 103 106 fuel 90 97')
     mark = app.data('skipped') / 'asking-live'
     bad += unlike('the mark', mark.exists() and mark.read_bytes(), b'0.1.0-beta')
     mark.write_bytes(b'0.0.9')
-    log, more, _ = app.unit('skipped', '--exit-after 4')
-    return bad + more + lacks(log, '[live] Works') + ['a mark is left'] * bool(marks('skipped'))
+    log, more, _ = app.unit('skipped', '--drive=50.1,20.1,50,90 --exit-after 4')
+    bad += more + lacks(log, '[live] Works') + ['the mark is left'] * mark.exists()
+    # the position can only end the app in its call back, long after it was asked for
+    log, more, _ = app.unit('skipped-position', '--drive=50.1,20.1,50,90 --ends position --exit-after 4')
+    bad += more + lacks(log, 'sim: position ends the app')
+    log, more, _ = app.unit('skipped-position', '--drive=50.1,20.1,50,90 --ends position --exit-after 4')
+    return bad + more + ['POSITION is asked again'] * ('sim: position ends the app' in log) + lacks(log, '[position] Left out: the app ended while asking it', '[live] Works')
 
 
 def absent():
@@ -103,7 +110,7 @@ def other_unit():
     """on another unit than a 3.2 none of the car's functions is called"""
     asked = 'sim: the car is asked: '
     log, bad, _ = app.unit('other-unit-control', '--exit-after 4')
-    bad += unlike('functions called on a 3.2', len(set(ln for ln in log.splitlines() if ln.startswith(asked))), 9)
+    bad += unlike('functions called on a 3.2', len(set(ln for ln in log.splitlines() if ln.startswith(asked))), 13)
     log, more, _ = app.unit('other-unit', '--unit 3.0 --exit-after 4')
     return bad + more + [ln for ln in log.splitlines() if ln.startswith(asked)] + lacks(log, 'main.qml gets liveSays Not asked: this is not an IHU 3.2')
 
@@ -133,7 +140,7 @@ def lines_with(log, tag):
 def gap():
     """the whole program was held for 60 s: one line says so. Only the window's thread was held for 5 s: another says that"""
     log, bad, _ = app.unit('gap', '--state 0.3,3 --pause 4,60 --exit-after 68')
-    bad += unlike('the program was held', [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t], ['The app was stopped for 60 s'])
+    bad += ['a mark is left after more than 30 s'] * bool(marks('gap')) + unlike('the program was held', [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t], ['The app was stopped for 60 s'])
     log, more, _ = app.unit('gap-window', '--slow 3,5 --exit-after 11')
     said = [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t]
     if len(said) != 2 or said[0] != "The window's thread has been still for 3 s" or not re.fullmatch(r"The window's thread goes on, after [56] s", said[1]): more.append(f'the window was held: {said}')
@@ -153,6 +160,33 @@ def killed():
     return bad + more + unlike('after a run that was closed', lines_with(log, '[before]'), ['The run before ended in good order'])
 
 
+def private():
+    """the position is nowhere, in no form, while the speed that is worked out from it is right"""
+    lat, lon = random.uniform(35, 65) * random.choice((1, -1)), random.uniform(20, 170) * random.choice((1, -1))
+    kmh, heading = random.randint(40, 130), random.uniform(0, 360)
+    log, bad, root = app.unit('private', f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --signal 8,marked,Door --exit-after 14')
+    bad += lacks(log, 'main.qml gets positionSays It comes', '[position] It comes')
+    speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
+    if not speeds or any(abs(n - kmh) > 2 for n in speeds): bad.append(f'the speed is {speeds}, not {kmh}')
+
+    # the drive is shorter than 0.02 degrees of latitude; so near to the start, no number may be found in any usual unit
+    near = [(abs(d) - w, abs(d) + w) for d, w in ((lat, 0.02), (lon, 0.02 / math.cos(math.radians(lat))))]
+    inside = lambda n, scale: any(a * scale <= abs(n) <= b * scale for a, b in near)
+    whole = lambda n: any(inside(n, scale) for scale in (3.6e3, 3.6e4, 3.6e5, 3.6e6, 1e4, 1e5, 1e6, 1e7))
+    def betrays(text):
+        found = [t for t in re.findall(r'\d+\.\d+', text) if inside(float(t), 1)] + [t for t in re.findall(r'\d+', text) if whole(int(t))]
+        pairs = re.findall(r'(?=((?:[0-9a-f]{2} ?){4}))', text.lower())
+        return found + [p for p in pairs if any(inside(int.from_bytes(bytes.fromhex(p), order, signed=True), 3.6e6) for order in ('little', 'big'))]
+    bad += [f'the output shows the position: {t}' for t in betrays(log)]
+    for f in (f for f in root.rglob('*') if f.is_file()):
+        b = f.read_bytes()
+        if f.suffix == '.log': found = betrays(b.decode('ascii')) + re.findall('speed|km/h', b.decode('ascii'))
+        else: found = [n for (n,) in struct.iter_unpack('<i', b[:len(b) // 4 * 4]) if inside(n, 3.6e6)]
+        bad += [f'{f.name} shows the position: {t}' for t in found]
+    if not (app.data('private') / 'alive').exists() or not list(root.rglob('CarData.log')): bad.append('there are no files to look through')
+    return bad
+
+
 def page():
     p = app.page()
     if p.bad: return p.result()
@@ -166,7 +200,7 @@ def page():
     return p.result()
 
 
-results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'gap': gap, 'killed': killed, 'mark': mark})
+results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'private': private, 'other-unit': other_unit, 'gap': gap, 'killed': killed, 'mark': mark})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)
