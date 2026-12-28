@@ -10,7 +10,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
   - `app.c`: the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...), the marks, `data\shut`, and what the page is told.
   - `sources.c`: the only file that calls the car's functions. One table, a row for each source, each with one state.
   - `decode.c`, `motion.c`: raw bytes to values, positions to a speed. No Windows in them.
-  - `life.c`: the second thread, which writes down that the app lives (`data\alive`).
+  - `life.c`: the second thread, which writes down that the app lives (`data\alive`), and ends the app when a call of the car has not come back after 30 s.
 - `app.conf`: name, ID and version, for the manifest and the program.
 - `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it (GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
 - `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.

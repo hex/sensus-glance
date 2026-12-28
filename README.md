@@ -46,6 +46,7 @@ The driver drives, a passenger does the rest.
 | `[mark] 3 Door at 14:02:31 UTC: ...` | a tap on **Door**, with all raw numbers of that moment |
 | `[alive] hidden, 610 s after ...` | the app runs. It writes this every ten seconds, also behind CarPlay |
 | `[alive] The app was stopped for 62 s` | the unit held the app and let it go on |
+| `[alive] A call of the car has not come back for 30 s: the app ends` | a function of the unit did not answer, the page stood still, and the app ended itself |
 | `[before] The run before ended without a word: ...` | the unit ended the app, the app failed, or the car went off. The rest of the line is the last `[alive]` line of that run |
 
 What the numbers are, as read in one IHU 3.0:
@@ -58,7 +59,7 @@ What the numbers are, as read in one IHU 3.0:
 
 ### Left out
 
-Before the app asks a source for the first time, it leaves a mark on the disk. If the app ends before the answer comes, the next runs leave that source out, until you install another version. The position gets 30 seconds to answer. If the unit ends the app earlier than that, the next runs have no position and no speed. If nothing has come by then, the app stops waiting and the **Position** line says "Asked, nothing in 30 s": there is no position and no speed until the app starts again.
+Before the app asks a source for the first time, it leaves a mark on the disk. If the app ends before the answer comes, the next runs leave that source out, until you install another version. If an answer has not come after 30 seconds, the app ends itself, with the same result when it was the first question to that source. The position gets 30 seconds to answer. If the unit ends the app earlier than that, the next runs have no position and no speed. If nothing has come by then, the app stops waiting and the **Position** line says "Asked, nothing in 30 s": there is no position and no speed until the app starts again.
 
 ## Not known yet
 

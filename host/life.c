@@ -4,7 +4,7 @@
 #include "log.h"
 #include "tile.h"
 
-enum { LIFE_KIND = 0x3146494c, LOOK_MS = 500, STILL_MS = 3000, TELL_MS = 10000 };
+enum { LIFE_KIND = 0x3146494c, LOOK_MS = 500, STILL_MS = 3000, TELL_MS = 10000, LOST_MS = 30000 };
 typedef struct { DWORD kind; int state, ended; DWORD uptime; Clock at; } Life;      /* data\alive */
 
 static struct {
@@ -12,6 +12,7 @@ static struct {
   int begun, over, trouble;
   int state;                                             /* of the tile; this and the next are atomic */
   DWORD beat;                                            /* when Qt's thread was there last */
+  int call;                                              /* Qt's thread is in a call of the car; atomic too */
 } life;
 
 static void lock(void) { while (__atomic_exchange_n(&life.busy, 1, __ATOMIC_ACQUIRE)) Sleep(1); }
@@ -82,6 +83,10 @@ static DWORD watch(void *arg)
       still = 0;
       ihu_log(L"[alive] The window's thread goes on, after %d s", (int)(now - quiet - since + 500) / 1000);
     }
+    if (quiet > LOST_MS && __atomic_load_n(&life.call, __ATOMIC_RELAXED)) {      /* the page stands still for as long. Still without a call is the unit's doing, and is only written down */
+      ihu_log(L"[alive] A call of the car has not come back for %d s: the app ends", quiet / 1000);
+      host_fail();
+    }
     if (now - told >= TELL_MS) { told = now; tell(0); }
   }
 }
@@ -107,6 +112,7 @@ void life_begin(wchar_t before[BEFORE_TEXT])
 }
 
 void life_beat(void) { __atomic_store_n(&life.beat, GetTickCount(), __ATOMIC_RELAXED); }
+void life_call(int open) { __atomic_store_n(&life.call, open, __ATOMIC_RELAXED); }
 
 void life_state(int state)
 {

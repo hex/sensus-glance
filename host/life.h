@@ -6,5 +6,6 @@
 enum { BEFORE_TEXT = 160 };
 void life_begin(wchar_t before[BEFORE_TEXT]);            /* once: how the run before ended, in plain words */
 void life_beat(void);                                    /* Qt's thread is there */
+void life_call(int open);                                /* Qt's thread goes into a call of the car, or has come back from it */
 void life_state(int state);                              /* TILE_COLLAPSED, TILE_HALF or TILE_FULL; may come before life_begin */
 void life_end(void);                                     /* in good order */

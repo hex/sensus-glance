@@ -200,6 +200,19 @@ def position():
     return bad + more + unlike('the speeds, the last of them after the positions stopped', speeds, [90, -1])
 
 
+def hung():
+    """a call of the car that never comes back: after 30 s the app ends itself, the stick has the reason, and the next run leaves that source out.
+    Qt's thread standing still for as long with no call open is the unit's doing, and the app goes on"""
+    log, bad, root = app.unit('hung', '--slow 0,100 --exit-after 40')
+    bad = [b for b in bad if b != 'exit code 3'] + ['the app did not end itself'] * ('exit code 3' not in bad)
+    stick = ''.join(f.read_text() for f in (root / 'UH1').glob('CarData.log'))
+    bad += lacks(stick, '[alive] A call of the car has not come back for 30 s: the app ends') + unlike('the mark', marks('hung'), ['asking-live'])
+    log, more, _ = app.unit('hung', '--exit-after 4')
+    bad += more + lacks(log, '[live] Left out: the app ended while asking it', '[more] Works')
+    log, more, _ = app.unit('hung-not', '--stalls 3,35 --exit-after 42')
+    return bad + more + lacks(log, "[alive] The window's thread has been still for 3 s", "[alive] The window's thread goes on, after 35 s", '--exit-after reached')
+
+
 def disk():
     """a disk that takes no mark: none of the car's functions is called, and each source tries its mark once and leaves nothing of it.
     A disk that does not delete a mark at first: the mark goes later, so that the next run asks that source again"""
@@ -264,7 +277,7 @@ def page():
 
 
 results = app.together({'decode': decode, 'skipped': skipped, 'absent': absent, 'odd': odd, 'private': private, 'other-unit': other_unit, 'gap': gap, 'killed': killed, 'mark': mark, 'position': position,
-                        'disk': disk})
+                        'disk': disk, 'hung': hung})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)

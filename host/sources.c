@@ -6,6 +6,7 @@
  * of its own version at the start leaves that source out. */
 #include "sources.h"
 #include "decode.h"
+#include "life.h"
 #include "log.h"
 #include "tile.h"
 
@@ -238,7 +239,9 @@ static int found(Source *s)                              /* all that it needs is
 static int ask(Source *s, int first)
 {
   DWORD began = GetTickCount();
+  life_call(1);
   int n = s->ask(s, first);
+  life_call(0);
   DWORD took = GetTickCount() - began;
   if (took > SLOW_MS) ihu_log(L"[%s] asking took %u ms", s->name, took);
   return n;

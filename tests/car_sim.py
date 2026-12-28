@@ -74,7 +74,9 @@ class CarSim(T.TileSim):
         """--slow: one answer of the car that takes long. The second thread goes on meanwhile"""
         if not self.own.slow or self.held or self.now() < self.own.slow[0]: return
         self.held, end = True, self.now() + self.own.slow[1]
-        while self.now() < end: self.rest(0.01)
+        while self.now() < end:
+            if self.exit_code is not None: raise T.S.GuestExit(self.exit_code)      # the second thread has ended the program
+            self.rest(0.01)
 
     def give(self, what, this, out):
         if this != SIGNALS or not self.ready: self.problem(f'{what} is asked of an object that is not the car signals, or not ready')
@@ -114,7 +116,11 @@ class CarSim(T.TileSim):
         day = (31, 12, 26) if n < 2 else (1, 1, 27)
         return struct.pack('<2i3H6B4B', round(lon * 3600000), round(lat * 3600000), 111, 222, 333, *day[::-1], s // 3600, s // 60 % 60, s % 60, 9, 0, 0, 0)
 
+    stalled = False
     def qt_next(self, *a):
+        if self.own.stalls and not self.stalled and self.now() >= self.own.stalls[0]:      # --stalls: no events, and no call of the car is open
+            self.stalled, end = True, self.now() + self.own.stalls[1]
+            while self.now() < end: self.rest(0.01)
         more = self.own.fixes is None or self.fix_n < self.own.fixes
         if not (self.own.drive and more and self.fixes and self.wanted and self.now() >= self.fix_at + random.uniform(0.02, 0.3)): return super().qt_next(*a)
         self.ends('position')
@@ -143,6 +149,7 @@ def options():
     ap.add_argument('--fixes', type=int, metavar='N', help='with --drive: it tells its position N times, then no more')
     ap.add_argument('--ends', choices=(*RAW, 'position'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
+    ap.add_argument('--stalls', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help="the unit gives Qt's thread nothing to do for so long; the second thread goes on")
     ap.add_argument('--pause', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the unit holds the program: all its clocks jump')
     ap.add_argument('--marks-stay', type=float, default=0, metavar='SECONDS', help='so long the disk refuses to delete a mark')
     own, rest = ap.parse_known_args()
