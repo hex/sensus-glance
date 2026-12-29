@@ -43,5 +43,7 @@ Item {
     }
     Weather { id: air; kind: parked.scene.indexOf("rain") === 0 ? "rain" : parked.scene.indexOf("snow") === 0 ? "snow" : "clear"; seconds: parked.seconds }
     Vignette { anchors.fill: parent; pale: look.light }
+    // Only the daytime tile puts dark text across the mountain ridge.
+    Picture { width: 420; height: 164; source: !root.full && parked.scene === "day" ? "img/parked-title.png" : "" }
     Foot {}
 }
