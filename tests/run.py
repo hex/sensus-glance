@@ -13,6 +13,7 @@ import re
 import struct
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -310,55 +311,233 @@ def engine_ended():
     return bad + more + lacks(log, '[gateway] Left out: the app ended while asking it', 'main.qml gets gatewaySays Left out: the app ended while asking it', 'sim: connections to the gateway: 0')
 
 
-def page():
-    """what is known, not known and open, in the tile and on the full screen; what the buttons tell the program; pictures of all of it"""
-    p = app.page()
-    if p.bad: return p.result()
-    p.hear('marked', 'allShut', 'askGateway')
-    none, marks = '\u2013', ('Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other')
-    def shows(where, what, **want):
+def items(item):
+    """an item of the page, and all that is in it"""
+    yield item
+    for c in item.childItems(): yield from items(c)
+
+
+def seen(item, whole=1.0):
+    """those of them that can be seen"""
+    whole *= item.opacity()
+    if not item.isVisible() or whole < 0.01: return
+    yield item
+    for c in item.childItems(): yield from seen(c, whole)
+
+
+def is_a(item, kind): return item.metaObject().className().startswith(kind)
+
+
+def held(p):
+    """{picture: bytes} that the page has loaded or is loading: 4 bytes a point, a picture once however many items show it"""
+    found = {}
+    for i in items(p.root):
+        source = i.property('source') if is_a(i, 'QQuickImage') else None
+        if source is not None and source.toString():
+            size = i.property('sourceSize')
+            found[source.toString().rsplit('/qml/', 1)[-1].rsplit('/road/', 1)[-1]] = size.width() * size.height() * 4
+    return found
+
+
+def big(pictures): return {n: b for n, b in pictures.items() if not n.startswith('img/i-') and n not in ICONS}
+
+
+ICONS = {f'img/{n}{end}.png' for n in ('mark', 'more', 'close') for end in ('', '-l')}
+MODES, SCENES = ('comfort', 'eco', 'dynamic', 'offroad'), ('day', 'dusk', 'night', 'rainday', 'rainnight', 'snowday', 'snownight')
+SHEETS = ('a', 'b', 'as0', 'as1', 'bs0', 'bs1')                 # of one road
+NOTHING = dict(tyre1=-1, tyre2=-1, tyre3=-1, tyre4=-1, tyreRaw1=-1, tyreRaw2=-1, tyreRaw3=-1, tyreRaw4=-1, range=-1, speed=-1, fuelNow=-1, fuelAverage=-1, heading=-1,
+               outside=-100, turbo=-1000, coolant=-1000, gearbox=-1000, lamps=-1, mode='comfort', hour='', weather='', partsState=0, partsOpen=0)
+FULL, TILE, HIDDEN = (10, 56, 748, 856, 1), (8, 499, 748, 397, 0), (10, 56, 0, 856, 1)
+
+
+def tell(p, **values):
+    for name, v in values.items():
+        if p.get(name) is None: p.bad.append(f'main.qml has no property {name}')
+        p.set(name, v)
+
+
+def until(p, what, true, seconds=20, watch=None):
+    """waits for something, however slow the computer is; watch() is called on the way"""
+    for _ in range(int(seconds * 40)):
+        if watch: watch()
+        if true(): return
+        p.wait(25)
+    p.bad.append(f'{what}: not after {seconds} s')
+
+
+def comes(p, what, get, want, seconds=5):
+    """what is shown becomes right within that time: some of it fades or slides in"""
+    for _ in range(seconds * 40):
+        if get() == want: return
+        p.wait(25)
+    p.expect(what, get(), want)
+
+
+def text_of(p, name):
+    thing = p.find(name)
+    return thing.property('text') if thing and thing in list(seen(p.root)) else None
+
+
+def numbers(p, name):
+    """(label, value, unit) of what is shown under that name, from left to right"""
+    found = [i for i in seen(p.root) if i.objectName() == name]
+    return [tuple(i.property(k) for k in ('label', 'shown', 'unit')) for i in sorted(found, key=lambda i: i.mapToScene(i.boundingRect().topLeft()).x())]
+
+
+def touch(p, label):
+    """taps the number with that name"""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    p.wait()                                                    # a row puts its numbers into their places with the next frame
+    for i in seen(p.root):
+        if i.objectName() == 'fact' and i.property('label') == label:
+            QTest.mouseClick(p.view, Qt.LeftButton, Qt.NoModifier, i.mapToScene(i.boundingRect().center()).toPoint())
+            p.app.processEvents()
+            return
+    p.bad.append(f'no number is named {label}')
+
+
+def page_words(p):
+    """What can go wrong unnoticed: "All closed" or "Parked" when nobody knows that; a tyre without a value that reads as low, or a low one that is passed over;
+    a value of 0 or below taken for an unknown one; a wrong corner; a row for what no source gives; the first number of a mode missing from the tile."""
+    def says(what, title, second, **values):
+        tell(p, **NOTHING); tell(p, **values)
+        p.expect(f'title, {what}', text_of(p, 'title'), title)
+        p.expect(f'second line, {what}', text_of(p, 'second'), second)
+    p.place(*TILE)
+    says('nothing known', 'Car Data', '')
+    p.expect('numbers, nothing known', numbers(p, 'fact') + numbers(p, 'figure'), [])
+    says('stands', 'Parked', '', speed=0)
+    says('without a baseline', 'Tap All is shut now', 'Under the round button, once all is shut', speed=0, partsState=1, partsOpen=1)
+    says('all shut', 'All closed', 'Parked', speed=0, partsState=2)
+    says('all shut, speed not known', 'All closed', '', partsState=2)
+    says('all shut, rolls', 'All closed', '', partsState=2, speed=2)
+    says('6 degrees', 'All closed', 'Parked, 6 °C outside', speed=0, partsState=2, outside=6)
+    says('1 degree below 0', 'Parked', '\u22121 °C outside', speed=0, outside=-1)
+    says('door 1', 'Front left door open', 'Parked', speed=0, partsState=2, partsOpen=0b1)
+    says('door 1, tailgate, roof', 'Front left door open', 'Also open: tailgate, roof', speed=0, partsState=2, partsOpen=0b1000010001)
+    says('doors 2 and 4, window 3', '2 doors open', 'Also open: rear left window', speed=0, partsState=2, partsOpen=0b0010001010)
+    says('tyre at 2.25', 'Parked', '', speed=0, tyre1=2250, tyreRaw1=90)
+    says('tyre under 2.25', 'Front left tyre is low', 'Parked', speed=0, tyre1=2249, tyreRaw1=89)
+    says('tyre 4 low', 'Rear right tyre is low', 'Open: tailgate', speed=0, tyre4=1000, tyreRaw4=40, partsState=2, partsOpen=0b10000)
+    says('tyre without a value', 'Parked', '', speed=0, tyre3=-1, tyreRaw3=255)
+    says('tyres 2 and 3 low', '2 tyres are low', 'Parked', speed=0, tyre2=2000, tyreRaw2=80, tyre3=2100, tyreRaw3=84)
+
+    known = dict(tyre1=2600, tyre2=2575, tyre3=2700, tyre4=2650, tyreRaw1=104, tyreRaw2=103, tyreRaw3=108, tyreRaw4=106, range=430, fuelNow=74, fuelAverage=86, heading=42)
+    engine = dict(outside=-1, coolant=91, gearbox=84, turbo=60)
+    tell(p, **NOTHING); tell(p, **known, speed=0)
+    comes(p, 'numbers in the tile, parked', lambda: numbers(p, 'fact'), [('Range', '430', ''), ('Tyres', '2.6', 'bar'), ('Fuel use', '8.6', 'l/100')])
+    p.place(*FULL)
+    touch(p, 'Tyres')
+    comes(p, 'all tyres', lambda: numbers(p, 'fact'), [('Front left', '2.6', 'bar'), ('Front right', '2.6', 'bar'), ('Rear left', '2.7', 'bar'), ('Rear right', '2.6', 'bar')])
+    touch(p, 'Rear left')
+    comes(p, 'back to the numbers', lambda: [n[0] for n in numbers(p, 'fact')], ['Range', 'Tyres', 'Fuel use'])
+
+    fuel, average, tyres, heading = ('Fuel now', '7.4', 'l/100'), ('Average', '8.6', 'l/100'), ('Tyres', '2.6', 'bar'), ('Heading', 'NE', '42°')
+    coolant, gearbox, outside = ('Coolant', '91', '°C'), ('Gearbox', '84', '°C'), ('Outside', '\u22121', '°C')
+    for mode, all_known, today, figure, figure_today in (
+            ('comfort', [coolant, gearbox, outside, fuel], [fuel, average, tyres, heading], ('Turbo', '0.6', 'bar'), ('Now', '7.4', 'l/100')),
+            ('eco', [average, outside, fuel, tyres], [average, fuel, tyres, heading], ('Now', '7.4', 'l/100'), ('Now', '7.4', 'l/100')),
+            ('dynamic', [coolant, gearbox, fuel, average], [fuel, average, tyres], ('Turbo', '0.6', 'bar'), ('Average', '8.6', 'l/100')),
+            ('offroad', [gearbox, coolant, tyres, outside], [tyres, heading, average], heading, heading)):
+        for what, values, facts, one in (mode, {**known, **engine}, all_known, figure), (mode + ' today', known, today, figure_today):
+            tell(p, **NOTHING); tell(p, **values, mode=mode, speed=84)
+            p.place(*FULL)
+            comes(p, f'numbers, {what}', lambda: numbers(p, 'fact'), facts)
+            comes(p, f'the one number, {what}', lambda: numbers(p, 'figure'), [one])
+            comes(p, f'shift lights, {what}', lambda: any(i.objectName() == 'lights' for i in seen(p.root)), what == 'dynamic')
+            p.expect(f'title, {what}', text_of(p, 'title'), None)
+            p.expect(f'speed and range, {what}', (text_of(p, 'speed'), text_of(p, 'range')), ('84', '430'))
+            p.place(*TILE)
+            comes(p, f'numbers in the tile, {what}', lambda: numbers(p, 'fact'), facts[:1])
+            comes(p, f'the one number in the tile, {what}', lambda: numbers(p, 'figure'), [one])
+    tell(p, **NOTHING); tell(p, speed=84)
+    p.expect('drives, nothing known', (numbers(p, 'fact'), numbers(p, 'figure'), text_of(p, 'range')), ([], [('Now', '\u2013', 'l/100')], '\u2013'))
+    for what, values, want in (('turbo below the air outside', dict(turbo=-40), ('Turbo', '\u22120.4', 'bar')), ('north', dict(mode='offroad', heading=0), ('Heading', 'N', '0°')),
+                               ('nearly north', dict(mode='offroad', heading=350), ('Heading', 'N', '350°')), ('no heading', dict(mode='offroad', heading=-1), ('Heading', '\u2013', ''))):
+        tell(p, mode='comfort', turbo=-1000); tell(p, **values)
+        p.expect(f'the one number, {what}', numbers(p, 'figure'), [want])
+    tell(p, mode='comfort', partsState=2, partsOpen=0b10000, range=430)
+    p.expect('drives with the tailgate open', (text_of(p, 'title'), text_of(p, 'second')), ('Tailgate open', '84 km/h, range 430'))
+
+
+def page_drives(p):
+    """What can go wrong unnoticed: the picture changes at a red light, or when the position is lost for a moment; it never comes back to the parked car."""
+    tell(p, **NOTHING); tell(p, speed=0); p.place(*TILE)
+    drives = lambda: text_of(p, 'speed') is not None
+    until(p, 'parked again after the part before', lambda: not drives(), 25)
+    for speed, want in (2, None), (-1, None), (3, '3'), (2, '2'), (-1, '\u2013'), (0, '0'):
+        tell(p, speed=speed)
+        p.expect(f'the speed above the road at {speed}', text_of(p, 'speed'), want)
+    p.wait(3000)
+    tell(p, speed=-1); tell(p, speed=0)
+    start = time.monotonic()
+    p.wait(18000)
+    p.expect('drives after 18 s at 0', drives() or time.monotonic() - start > 20, True)
+    until(p, 'parked after 20 s at 0', lambda: not drives(), 6)
+    p.expect('title after the drive', text_of(p, 'title'), 'Parked')
+
+
+def page_sheet(p):
+    """What can go wrong unnoticed: a button that tells the program nothing, or another thing; a raw number in the wrong place; the page takes a look by itself."""
+    none, marks, looks = '\u2013', ('Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other'), {'Comfort': 'comfort', 'Eco': 'eco', 'Dynamic': 'dynamic', 'Offroad': 'offroad'}
+    def shows(what, **want):
         for name, text in want.items():
-            thing = p.find(where + name)
-            p.expect(f'{where}{name}, {what}', thing and thing.property('value'), text)
-    def tell(**values):
-        for name, v in values.items():
-            if p.get(name) is None: p.bad.append(f'main.qml has no property {name}')
-            p.set(name, v)
-    full = lambda: p.place(10, 56, 748, 856, 1)
-
-    im = p.shot('tile-unknown')
-    p.outside(im, (4, 600), (300, 315), (300, 900))
-    p.expect('inside the tile', im.pixelColor(12, 890).name(), '#181818')
-    shows('tile', 'at first', Tyre1=none, Tyre4=none, Range=none, Open=none)
-    full()
-    shows('full', 'at first', Tyre1=none, Raw1=none, Range=none, Speed=none, Open=none, Mark='')
-    p.shot('full-unknown')
-
-    tell(tyre1=2600, tyre2=2575, tyre3=-1, tyre4=1000, tyreRaw1=104, tyreRaw2=103, tyreRaw3=255, tyreRaw4=40, range=750, speed=0, partsState=1,
-         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', gatewaySays='Manifold pressure 101 kPa, absolute', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
-         beforeSays='The run before ended without a word: hidden, 1610 s after the unit started, 2026-12-28 14:02:31 UTC')
-    shows('full', 'known', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Tyre4='1.00', Raw1='104', Raw3='255', Range='750', Speed='0', Open='First tap All is shut now, when all is shut')
-    shows('full', 'known', Live='Works', Position='It comes', Gateway='Manifold pressure 101 kPa, absolute', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
-    p.shot('full-needs-shut')
-    for name in ('allShut', 'askGateway', *('mark' + m for m in marks)):
-        p.tap(name)
-        if p.find(name) and p.find(name).property('height') < 90: p.bad.append(f'{name} is lower than 90 pixels')
-    p.expect('told to the program', p.told, [('allShut',), ('askGateway',), *(('marked', m) for m in marks)])
-    tell(partsState=2, partsOpen=0b1000010001, markSays='Mark 6: Other, 14:12:05 UTC', shutSays='Kept at 14:02:31 UTC')
-    shows('full', 'open', Open='Door 1, Tailgate, Roof', Mark='Mark 6: Other, 14:12:05 UTC', Shut='Kept at 14:02:31 UTC')
-    p.shot('full')
-
-    p.place(8, 499, 748, 397, 0)
-    shows('tile', 'open', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Range='750', Open='Door 1, Tailgate, Roof')
-    p.shot('tile-open')
-    tell(partsOpen=0)
-    shows('tile', 'shut', Open='All shut')
-    p.shot('tile')
-    tell(partsState=1)
-    shows('tile', 'without a baseline', Open='First tap All is shut now, on the full screen')
+            thing = p.find('full' + name)
+            p.expect(f'full{name}, {what}', thing and thing.property('value'), text)
+    tell(p, **NOTHING); p.place(*TILE)
     p.told.clear()
     p.tap('fullScreen')
     p.expect('told to the program', p.told, [('wantsFullScreen',)])
+    p.place(*FULL)
+    p.tap('openSheet')
+    until(p, 'the sheet is up', lambda: p.find('sheet').property('y') == 0)
+    shows('at first', Tyre1=none, Raw1=none, Range=none, Speed=none, Open=none, Mark='')
+    p.shot('sheet-unknown')
+    tell(p, tyre1=2600, tyre2=2575, tyre3=-1, tyre4=1000, tyreRaw1=104, tyreRaw2=103, tyreRaw3=255, tyreRaw4=40, range=750, speed=0, partsState=1,
+         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', gatewaySays='Manifold pressure 101 kPa, absolute', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
+         beforeSays='The run before ended without a word: hidden, 1610 s after the unit started, 2026-12-28 14:02:31 UTC')
+    shows('known', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Tyre4='1.00', Raw1='104', Raw3='255', Range='750', Speed='0', Open='First tap All is shut now, when all is shut')
+    shows('known', Live='Works', Position='It comes', Gateway='Manifold pressure 101 kPa, absolute', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
+    p.shot('sheet-needs-shut')
+    p.told.clear()
+    for name in ('allShut', 'askGateway', *('mark' + m for m in marks), *('look' + n for n in looks)): p.tap(name)
+    p.expect('told to the program', p.told, [('allShut',), ('askGateway',), *(('marked', m) for m in marks), *(('wantsLook', w) for w in looks.values())])
+    p.expect('the look, until the program sets it', p.get('mode'), 'comfort')
+    tell(p, partsState=2, partsOpen=0b1000010001, markSays='Mark 6: Other, 14:12:05 UTC', shutSays='Not kept: the car does not give the doors')
+    shows('open', Open='Door 1, Tailgate, Roof', Mark='Mark 6: Other, 14:12:05 UTC', Shut='Not kept: the car does not give the doors')
+    p.shot('sheet')
+    fits(p, 'the sheet')
+    p.tap('closeSheet')
+    until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)))
+
+
+def fits(p, what):
+    """words out of the frame, over each other or too small, and buttons too small for a finger: what the unit's own typeface may do"""
+    from PySide6.QtCore import QRectF
+    frame, boxes = QRectF(p.get('placeX'), p.get('placeY') - p.get('banner'), p.get('placeWidth'), p.get('placeHeight') + p.get('banner')), []
+    covered = p.find('sheet') in list(seen(p.root))
+    for i in seen(p.find('sheet') if covered else p.root):
+        if is_a(i, 'QQuickMouseArea') and min(i.width(), i.height()) < 90: p.bad.append(f'{what}: a button of {i.width():.0f} x {i.height():.0f}')
+        if not is_a(i, 'QQuickText') or not i.property('text').strip(): continue
+        size, base, lines = i.property('font').pixelSize(), i.property('baselineOffset'), i.property('lineCount')
+        wide, high = i.property('contentWidth'), i.property('contentHeight')
+        if size < 24: p.bad.append(f'{what}: {i.property("text")!r} is {size} px')
+        box = i.mapRectToScene(QRectF(0, base - 0.72 * size, wide, 0.74 * size + (lines - 1) * high / lines))       # the capitals and digits, not the line's empty edges
+        if not frame.contains(box): p.bad.append(f'{what}: {i.property("text")!r} is not inside: {box}')
+        p.bad += [f'{what}: {i.property("text")!r} over {t!r}' for t, other in boxes if box.intersects(other)]
+        boxes.append((i.property('text'), box))
+
+
+def page():
+    """qml/ in the PC's Qt 6. Each part says what it is for: what could go wrong there without anybody noticing"""
+    p = app.page()
+    if p.bad: return p.result()
+    p.hear('marked', 'allShut', 'askGateway', 'wantsLook', 'wantsRoad')
+    im = p.shot('tile-unknown')
+    p.outside(im, (4, 600), (300, 315), (300, 900))
+    p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
+    for part in page_words, page_drives, page_sheet: part(p)
     return p.result()
 
 
