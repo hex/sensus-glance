@@ -362,7 +362,7 @@ static BYTE model_year(HANDLE dll)
   return year;
 }
 
-/* Another app found that a unit says 0 for the kind of its driver display until it knows it. So 0 is no kind here, and what is missing is asked for again, a second later each time */
+/* Another app found that a unit says 0 for the kind of its driver display until it knows it. So 0 is no kind here, and only what is missing is asked for again, a second later each time */
 enum { PROFILE_ASKS = 4 };
 static const wchar_t PARTIAL[] = L"Partial reading";
 static int profile_asks;
@@ -379,27 +379,26 @@ static int ask_profile(Source *s, int first)
   if (!dll) return -1;
   void *(*make)(void *) = (void *)GetProcAddressW(dll, L"??0APS_SystemSetting@@QAA@XZ");
   void (*drop)(void *) = (void *)GetProcAddressW(dll, L"??1APS_SystemSetting@@UAA@XZ");
-  int known = 0;
+  BYTE *known = s->raw + PROFILE_FIELDS;                 /* zero and 255 may themselves be codes */
+  int there = 0, count = 0;
   profile_asks++;
-  memset(s->raw, 0, sizeof s->raw);
   if (make && drop) {
     memset(room, 0, sizeof room);
     make(room);
     for (int i = 0; i < MODEL_YEAR; i++) {
       int (*read_code)(void *) = (void *)GetProcAddressW(dll, names[i]);
       if (!read_code) continue;
-      BYTE code = (BYTE)read_code(room);
-      if (i == INSTRUMENT && !code) continue;
-      s->raw[i] = code;
-      s->raw[PROFILE_FIELDS + i] = 1;                   /* zero and 255 may themselves be codes */
-      known++;
+      there = 1;
+      if (known[i]) continue;
+      s->raw[i] = (BYTE)read_code(room);
+      known[i] = i != INSTRUMENT || s->raw[i];
     }
     drop(room);
   }
-  s->raw[MODEL_YEAR] = model_year(dll);
-  if (s->raw[MODEL_YEAR]) { s->raw[PROFILE_FIELDS + MODEL_YEAR] = 1; known++; }
-  if (!known) return -1;
-  s->note = known < PROFILE_FIELDS ? PARTIAL : 0;
+  if (!known[MODEL_YEAR]) known[MODEL_YEAR] = (s->raw[MODEL_YEAR] = model_year(dll)) != 0;
+  for (int i = 0; i < PROFILE_FIELDS; i++) count += known[i];
+  if (!there && !count) return -1;
+  s->note = count < PROFILE_FIELDS ? PARTIAL : 0;
   return 2 * PROFILE_FIELDS;
 }
 #undef CONFIG

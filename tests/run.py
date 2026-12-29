@@ -266,7 +266,7 @@ def profile():
                                for encoding in ('ascii', 'utf-16le')):
             bad.append('VIN in log, page or files')
     bad += unlike('manual choices', (app.data(name) / 'profile').read_bytes(), bytes([1, 2]))
-    log, more, _ = app.unit(name, '--partial-profile --exit-after 4')
+    log, more, _ = app.unit(name, '--lacks Engine,VINCurrent --exit-after 4')
     bad += more + lacks(log, 'main.qml gets modelIndex 1', 'main.qml gets trimIndex 2', 'main.qml gets vehicleType 42',
                         'main.qml gets profileSays Partial reading')
     if 'main.qml gets modelYear 2020' in log or 'main.qml gets engineCode 23' in log: bad.append('invented partial profile')
@@ -274,7 +274,9 @@ def profile():
     bad += more + unlike('what the unit knows later', [gets(log, w) for w in ('instrumentCode', 'modelYear', 'profileSays')], [['-1', '2'], ['-1', '2020'], ['Not asked yet', 'Partial reading', 'Works']])
     log, more, _ = app.unit('profile-never', '--profile-late 100 --exit-after 10')
     bad += more + unlike('what the unit never knows', [gets(log, w) for w in ('instrumentCode', 'modelYear', 'profileSays')], [['-1'], ['-1'], ['Not asked yet', 'Partial reading']])
-    bad += unlike('it is asked four times and no more', log.count('sim: configuration read '), 40)
+    bad += unlike('the questions: each code once, and the one that is missing three times more', log.count('sim: configuration read '), 13)
+    log, more, _ = app.unit('profile-empty', '--lacks VehicleType,Engine,PropulsionType,Gearbox,IHULevel,RadioAmpAndSpeakerSystem,SteeringWheelPosition,HeadUpDisplay,TelematicModule --profile-late 2 --exit-after 8')
+    bad += more + unlike('what comes after a first answer with nothing in it', [gets(log, w) for w in ('instrumentCode', 'modelYear', 'vehicleType')], [['-1', '2'], ['-1', '2020'], ['-1']])
     log, more, _ = app.unit('profile-full', '--full-at 1 --signal 2,wantsProfile,1,2 --exit-after 4')
     bad += more + unlike('a choice on a full disk', [gets(log, w) for w in ('profileSaved', 'modelIndex', 'trimIndex')], [['0'], ['1'], ['2']]) + app.has('profile-full', '[profile] The choice is not kept: error 112')
     log, more, _ = app.unit('profile-ended', '--ends profile --exit-after 5')

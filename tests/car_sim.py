@@ -143,8 +143,7 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
         return 0
 
     def GetProcAddressW(self, mod, name, *_):
-        if self.own.partial_profile and self.wstr(name).startswith(('?GetEngine@', '?GetVINCurrent@')):
-            return self.no(127)
+        if self.wstr(name).startswith(tuple(f'?Get{n}@' for n in self.own.lacks)): return self.no(127)
         return super().GetProcAddressW(mod, name)
 
     def q_GetVINCurrent_APS_UserDataSetting(self, this, *_):
@@ -249,7 +248,7 @@ def options():
     ap.add_argument('--weather', choices=weather_sim.SCENES, default='names', help='what Open-Meteo does when it is asked. names: there is no network')
     ap.add_argument('--permit', choices=permit_sim.SCENES, default='given', help='what the unit says when it is asked to let the weather out')
     ap.add_argument('--firewall', choices=firewall_sim.SCENES, help='what comes of a rule in the unit\'s firewall, after --weather blocked. Without it any rule is a problem')
-    ap.add_argument('--partial-profile', action='store_true', help='the unit has no function for the engine code and none for the VIN')
+    ap.add_argument('--lacks', type=lambda s: s.split(','), default=[], metavar='NAME,...', help="the unit's DLLs have no function Get<NAME>")
     ap.add_argument('--codes', type=lambda s: [int(n) for n in s.split(',')], default=[42, 23, 3, 5, 4, 7, 1, 2, 0, 255], metavar='TEN', help="the car's codes for its equipment, in the order of ProfileField in host/sources.h")
     ap.add_argument('--profile-late', type=float, default=0, metavar='SECONDS', help='so long the unit has no VIN yet and says 0 for the kind of its driver display')
     ap.add_argument('--vin', default='TESTONLY0L1234567', help="the car's VIN. Its tenth character stands for the model year")
