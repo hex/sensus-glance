@@ -541,7 +541,7 @@ STANDS = '--drive=50.1,20.1,0,90'                               # the speed is k
 
 def engine():
     """a tap asks the engine once: the pressure is on the page and in the log, and the mark is on the disk before the connection and gone after it"""
-    log, bad, _ = app.unit('engine', f'{STANDS} --signal 6,askGateway --exit-after 12')
+    log, bad, _ = app.unit('engine', f'{STANDS} --signal 6,askGateway --exit-after 10')
     bad += lacks(log, 'main.qml gets gatewaySays Manifold pressure 101 kPa, absolute', 'sim: connections to the gateway: 1')
     numbers = [t for t in lines_with(log, '[gateway]') if t.startswith('state ')]
     if len(numbers) != 1 or not re.fullmatch(r'state 7, error 0, code 0x62, kPa 101, \d+ ms', numbers[0]): bad.append(f'the numbers in the log are {numbers}')
@@ -551,7 +551,7 @@ def engine():
 
 def engine_blocked():
     """the unit's firewall refuses the connection: the page and the log have its error, and the firewall is left as it is"""
-    log, bad, _ = app.unit('engine-blocked', f'{STANDS} --gateway blocked --signal 6,askGateway --exit-after 12')
+    log, bad, _ = app.unit('engine-blocked', f'{STANDS} --gateway blocked --signal 6,askGateway --exit-after 10')
     bad += lacks(log, 'main.qml gets gatewaySays Blocked by the unit, error 10013', '[gateway] state 1, error 10013, code -, kPa -, ', 'sim: gateway closed=True firewall_attempted=False')
     return bad + [f'{m} is left' for m in marks('engine-blocked')]
 
