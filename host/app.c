@@ -83,7 +83,7 @@ static void show_sky(Hour by_car)
 
 static void show(void)
 {
-  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [GATEWAY] = "gatewaySays", [WEATHER] = "weatherSays", [PROFILE] = "profileSays" };
+  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [WEATHER] = "weatherSays", [PROFILE] = "profileSays" };
   static const char *const TYRE[TYRES] = { "tyre1", "tyre2", "tyre3", "tyre4" }, *const TYRE_RAW[TYRES] = { "tyreRaw1", "tyreRaw2", "tyreRaw3", "tyreRaw4" };
   const Blocks from = { source_block(LIVE), source_block(MORE), source_block(SETTINGS), shut_known ? shut : 0 };
   Snapshot car;
@@ -182,12 +182,6 @@ void want_paint(int index)
   if (!saved) ihu_log(L"[paint] %d is not kept: error %u", index, GetLastError());
   tile_set("paintSaved", saved);
   tile_set("paintIndex", index);
-}
-
-void ask_engine(void)
-{
-  source_ask_gateway();
-  show();
 }
 
 /* Stable indices into the manual choices in Profile.qml. Zero means unspecified. */

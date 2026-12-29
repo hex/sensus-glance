@@ -4,8 +4,8 @@
 # dependencies = ["unicorn>=2.1", "glfw>=2.7"]
 # ///
 # SPDX-License-Identifier: GPL-3.0-only
-"""car_sim - the kit's tile simulator with a car in it: QtVictoriaIF.dll's car signals and position, AppSettingLib.dll's tyres and fuel, and the
-gateway that ws2.dll reaches (gateway_sim.py), Open-Meteo (weather_sim.py), the unit's leave to reach it (permit_sim.py) and its firewall (firewall_sim.py).
+"""car_sim - the kit's tile simulator with a car in it: QtVictoriaIF.dll's car signals and position, AppSettingLib.dll's tyres and fuel,
+Open-Meteo that ws2.dll reaches (weather_sim.py), the unit's leave to reach it (permit_sim.py) and its firewall (firewall_sim.py).
 
 It takes every option of kit/sim/ihu-tile-sim.py, and those below. Without any of them the car stands, shut, and gives no position.
 The stand-ins follow what was read in one IHU 3.0. They are no proof of what a car does."""
@@ -22,7 +22,6 @@ from pathlib import Path
 import firewall_sim
 import permit_sim
 import weather_sim
-from gateway_sim import SCENES, GatewaySim
 
 KIT = Path(os.environ.get('KIT') or Path(__file__).resolve().parents[1] / 'kit')
 spec = importlib.util.spec_from_file_location('ihu_tile_sim', KIT / 'sim/ihu-tile-sim.py')
@@ -36,7 +35,7 @@ SETTINGS = struct.pack('<4B2i', 104, 105, 103, 106, 90, 97)
 RAW = ('live', 'more', 'settings')
 
 
-class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.WeatherSim, GatewaySim, T.TileSim):
+class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.WeatherSim, T.TileSim):
     own = None                                                # the options below
 
     def __init__(self, o):
@@ -181,13 +180,6 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
     def q_GetAvgFuelConsumption_APS_UserDataSetting(self, this, *_): return self.setting(this)[5]
 
 
-    # ---- the gateway: --gateway ----
-    def n_connect(self, *a): print('sim: the app connects to the gateway', flush=True); self.ends('gateway'); return super().n_connect(*a)
-    def run(self):
-        rc = super().run()
-        print(f'sim: connections to the gateway: {self.gateway_connections}')
-        return rc
-
     def weather_connect(self, *a): self.ends('weather'); return super().weather_connect(*a)
 
     # ---- the position: --drive. A fix for each whole second of the satellites' clock, which comes some time later ----
@@ -244,7 +236,6 @@ def options():
     ap.add_argument('--drive', type=lambda s: tuple(map(float, parts(s))), metavar='LAT,LON,KMH,HEADING', help='the car drives straight on from there, and tells its position once a second')
     ap.add_argument('--first-fix', type=float, default=1, metavar='SECONDS', help='with --drive: how long after it was asked for the first position comes')
     ap.add_argument('--fixes', type=int, metavar='N', help='with --drive: it tells its position N times, then no more')
-    ap.add_argument('--gateway', choices=SCENES, default='answer', help='what the gateway does when it is asked')
     ap.add_argument('--weather', choices=weather_sim.SCENES, default='names', help='what Open-Meteo does when it is asked. names: there is no network')
     ap.add_argument('--permit', choices=permit_sim.SCENES, default='given', help='what the unit says when it is asked to let the weather out')
     ap.add_argument('--firewall', choices=firewall_sim.SCENES, help='what comes of a rule in the unit\'s firewall, after --weather blocked. Without it any rule is a problem')
@@ -252,7 +243,7 @@ def options():
     ap.add_argument('--codes', type=lambda s: [int(n) for n in s.split(',')], default=[42, 23, 3, 5, 4, 7, 1, 2, 0, 255], metavar='TEN', help="the car's codes for its equipment, in the order of ProfileField in host/sources.h")
     ap.add_argument('--profile-late', type=float, default=0, metavar='SECONDS', help='so long the unit has no VIN yet and says 0 for the kind of its driver display')
     ap.add_argument('--vin', default='TESTONLY0L1234567', help="the car's VIN. Its tenth character stands for the model year")
-    ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'gateway', 'weather'), help='asking for it ends the app')
+    ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'weather'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--slow-end', type=float, default=0, metavar='SECONDS', help='the car takes as long until nobody waits for the position any more')
     ap.add_argument('--loads', type=float, default=0.3, metavar='SECONDS', help='the page needs as long to load the pictures it was given')

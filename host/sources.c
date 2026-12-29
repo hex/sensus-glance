@@ -5,13 +5,11 @@
  * So a source's first call in a run stands under a mark on the disk, data\asking-<name>, that goes when the call has come back; whoever finds a mark
  * of its own version at the start leaves that source out (ends_most: some only after two such ends in a row). Later calls have no mark: one of them that ends the app is asked again by the next run.
  * And a mark says when the app ended, not who ended it: the position's stands until its first call back, while the other sources are asked.
- * The gateway is asked by a tap only, and each of its questions is a first one: its mark stands from before the connection until the check is over.
  * The weather's mark stands from before the unit is asked to let the first request out until that request is over, and again while the firewall is opened. */
 #include "sources.h"
 #include "clock.h"
 #include "decode.h"
 #include "firewall.h"
-#include "gateway.h"
 #include "life.h"
 #include "log.h"
 #include "mark.h"
@@ -174,56 +172,6 @@ static int ask_position(Source *s, int first)
 
 Speed source_speed(void) { return motion_speed(&motion, GetTickCount()); }
 Heading source_heading(void) { return motion_heading(&motion, GetTickCount()); }
-
-/* ---- GATEWAY: gateway.c's one question to the engine, on a thread of its own. It waits for a tap, and each tap's question has a mark ---- */
-
-static wchar_t outcome[SAYS_TEXT];                       /* of the last tap */
-
-/* Why the engine may not be asked now, or 0. Without a speed nobody knows whether the car stands */
-static const wchar_t *forbids(void)
-{
-  Speed car = source_speed();
-  if (!car.known) return L"unknown if the car is parked";
-  if (car.kmh) return L"the car is moving";
-  return tile_shown() ? 0 : L"the page was shut";
-}
-
-static void answer_says(const GatewayAnswer *a, wchar_t to[SAYS_TEXT])
-{
-  switch (a->state) {
-    case GW_NO_NETWORK: wsprintfW(to, L"No network, error %u", a->error); break;
-    case GW_BLOCKED: wsprintfW(to, L"Blocked by the unit, error %u", a->error); break;
-    case GW_NOT_REACHED: wsprintfW(to, L"Gateway not reached, error %u", a->error); break;
-    case GW_CLOSED: wsprintfW(to, L"Reached, but closed before admission"); break;
-    case GW_NOT_ADMITTED: wsprintfW(to, L"Not admitted, code 0x%02x", a->code); break;
-    case GW_NO_REPLY: wsprintfW(to, L"Admitted, but no valid reply"); break;
-    case GW_REFUSED: wsprintfW(to, L"Refused by the engine, code 0x%02x", a->code); break;
-    case GW_ANSWERED: wsprintfW(to, L"Manifold pressure %d kPa, absolute", a->kpa); break;
-  }
-}
-
-static void answer_log(const GatewayAnswer *a)
-{
-  wchar_t code[12] = L"-", kpa[12] = L"-";
-  if (a->code >= 0) wsprintfW(code, L"0x%02x", a->code);
-  if (a->kpa >= 0) wsprintfW(kpa, L"%d", a->kpa);
-  ihu_log(L"[gateway] state %d, error %u, code %s, kPa %s, %u ms", a->state, a->error, code, kpa, a->ms);
-}
-
-static int ask_gateway(Source *s, int first)
-{
-  static const wchar_t *ended;                           /* why it was ended before its answer */
-  GatewayAnswer a;
-  if (first) { ended = 0; gateway_ask() /* not busy: no tap comes here before the last check is over */; s->note = WAITING; return 0; }
-  int over = gateway_answer(&a);
-  if (over && !ended) { answer_log(&a); answer_says(&a, outcome); }
-  if (!over && !ended && (ended = forbids())) over = gateway_end();      /* once: it may hold the page for half a second */
-  if (!over) return 0;
-  if (ended) wsprintfW(outcome, L"Ended: %s", ended);
-  mark_drop(s->name);
-  s->note = outcome;
-  return -1;
-}
 
 /* ---- WEATHER: weather.c's request to Open-Meteo, on a thread of its own, once permit.c has asked the unit to let it out. The place goes into the
  * request in tenths of a degree, some ten kilometres, and nowhere else ---- */
@@ -411,7 +359,6 @@ static Source source[SOURCES] = {
   [SETTINGS] = { L"settings", L"AppSettingLib.dll", settings_needs, 2000, SETTINGS_BYTES, settings_fields, ask_settings },
   [PROFILE] = { L"profile", 0, 0, 1000, 2 * PROFILE_FIELDS, no_fields, ask_profile },
   [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, no_fields, ask_position },
-  [GATEWAY] = { L"gateway", 0, 0, 100, 0, no_fields, ask_gateway },
   [WEATHER] = { L"weather", 0, 0, 100, 0, no_fields, ask_weather },
 };
 
@@ -419,8 +366,8 @@ static Source source[SOURCES] = {
  * one such end may be the car that was switched off */
 static int ends_most(const Source *s) { return s == source + POSITION || s == source + WEATHER ? 2 : 1; }
 
-/* source_ask_gateway or source_ask_weather begins it, not its turn */
-static int on_call(const Source *s) { return s == source + GATEWAY || s == source + WEATHER; }
+/* source_ask_weather begins it, not its turn */
+static int on_call(const Source *s) { return s == source + WEATHER; }
 
 /* What the profile's row asks for does not change while the car runs */
 static int profile_done(const Source *s) { return s->state == UNTRIED ? s->note != 0 : s->note != PARTIAL || profile_asks >= PROFILE_ASKS; }
@@ -429,7 +376,7 @@ static int profile_done(const Source *s) { return s->state == UNTRIED ? s->note 
 
 static int found(Source *s)                              /* all that it needs is there */
 {
-  if (!s->dll) return 1;                                 /* gateway.c, permit.c and weather.c look for their own, and so does ask_profile */
+  if (!s->dll) return 1;                                 /* permit.c and weather.c look for their own, and so does ask_profile */
   HANDLE dll = LoadLibraryW(s->dll);
   if (!dll) { ihu_log(L"[%s] %s: error %u", s->name, s->dll, GetLastError()); return 0; }
   for (Function *f = s->needs; f->name; f++)
@@ -524,21 +471,6 @@ int sources_tried(void)
   return 1;
 }
 
-void source_ask_gateway(void)
-{
-  Source *s = source + GATEWAY;
-  if (s->state == SKIPPED || s->state == WORKS) return;  /* left out, or not answered yet */
-  const wchar_t *why = forbids();
-  if (why) {
-    wsprintfW(outcome, L"Not asked: %s", why);
-    s->note = outcome;
-    ihu_log(L"[%s] %s", s->name, outcome);
-    return;
-  }
-  s->state = UNTRIED;
-  turn(s);
-}
-
 void source_ask_weather(void)
 {
   Source *s = source + WEATHER;
@@ -549,10 +481,9 @@ void source_ask_weather(void)
 
 void sources_end(void)
 {
-  Source *s = source + POSITION, *asked = source + GATEWAY;
+  Source *s = source + POSITION;
   marks_again();
   life_call(1);                                          /* until the end of the app: whichever of these does not come back */
-  if (asked->state == WORKS && gateway_end()) mark_drop(asked->name);
   if (weather.step == LEAVE || weather.step == OPENED || weather.step == REQUEST) {
     int over = weather_end();
     permit_end();

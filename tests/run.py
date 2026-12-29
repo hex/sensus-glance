@@ -606,43 +606,6 @@ def disk():
     return bad + more + lacks(log, '[live] Works', '[position] It comes') + [f'{m} is left' for m in marks('stuck-marks')]
 
 
-STANDS = '--drive=50.1,20.1,0,90'                               # the speed is known, and 0, some three seconds after the start
-
-
-def engine():
-    """a tap asks the engine once: the pressure is on the page and in the log, and the mark is on the disk before the connection and gone after it"""
-    log, bad, _ = app.unit('engine', f'{STANDS} --signal 6,askGateway --exit-after 10')
-    bad += lacks(log, 'main.qml gets gatewaySays Manifold pressure 101 kPa, absolute', 'sim: connections to the gateway: 1')
-    numbers = [t for t in lines_with(log, '[gateway]') if t.startswith('state ')]
-    if len(numbers) != 1 or not re.fullmatch(r'state 7, error 0, code 0x62, kPa 101, \d+ ms', numbers[0]): bad.append(f'the numbers in the log are {numbers}')
-    if not 0 <= log.find('sim: a mark is put: asking-gateway') < log.find('sim: the app connects to the gateway'): bad.append('no mark before the connection')
-    return bad + [f'{m} is left' for m in marks('engine')]
-
-
-def engine_blocked():
-    """the unit's firewall refuses the connection: the page and the log have its error, and the firewall is left as it is"""
-    log, bad, _ = app.unit('engine-blocked', f'{STANDS} --gateway blocked --signal 6,askGateway --exit-after 10')
-    bad += lacks(log, 'main.qml gets gatewaySays Blocked by the unit, error 10013', '[gateway] state 1, error 10013, code -, kPa -, ', 'sim: gateway closed=True firewall_attempted=False')
-    return bad + [f'{m} is left' for m in marks('engine-blocked')]
-
-
-def engine_parked():
-    """no connection while the car moves, and none while nobody knows whether it does"""
-    bad = []
-    for name, drive, why in ('engine-moving', '--drive=50.1,20.1,50,90', 'the car is moving'), ('engine-unknown', '', 'unknown if the car is parked'):
-        log, more, _ = app.unit(name, f'{drive} --signal 6,askGateway --exit-after 9')
-        bad += more + lacks(log, f'main.qml gets gatewaySays Not asked: {why}', f'[gateway] Not asked: {why}', 'sim: connections to the gateway: 0')
-    return bad
-
-
-def engine_ended():
-    """the app ended while the engine was asked: the next run leaves that out and says so, whoever taps"""
-    log, bad, _ = app.unit('engine-ended', f'{STANDS} --ends gateway --signal 6,askGateway --exit-after 12')
-    bad += lacks(log, 'sim: gateway ends the app') + unlike('the marks', marks('engine-ended'), ['asking-gateway'])
-    log, more, _ = app.unit('engine-ended', f'{STANDS} --signal 6,askGateway --exit-after 9')
-    return bad + more + lacks(log, '[gateway] Left out: the app ended while asking it', 'main.qml gets gatewaySays Left out: the app ended while asking it', 'sim: connections to the gateway: 0')
-
-
 def weather():
     """the weather is asked for once the pictures have stood, under a mark, with the unit's leave, which is given back. The page has it, and the hour by the sun"""
     log, bad, _ = app.unit('weather', f'{DRIVES} --weather answer --exit-after 18')
@@ -950,14 +913,14 @@ def page_sheet(p):
     shows('at first', Tyre1=none, Raw1=none, Range=none, Speed=none, Open=none, Mark='')
     p.shot('sheet-unknown')
     tell(p, tyre1=2600, tyre2=2575, tyre3=-1, tyre4=1000, tyreRaw1=104, tyreRaw2=103, tyreRaw3=255, tyreRaw4=40, range=750, speed=0, partsState=1,
-         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', gatewaySays='Manifold pressure 101 kPa, absolute', weatherSays='api.open-meteo.com not found, error 11001', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
+         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', weatherSays='api.open-meteo.com not found, error 11001', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
          beforeSays='The run before ended without a word: hidden, 1610 s after the unit started, 2026-12-28 14:02:31 UTC')
     shows('known', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Tyre4='1.00', Raw1='104', Raw3='255', Range='750', Speed='0', Open='First tap All is shut now, when all is shut')
-    shows('known', Live='Works', Position='It comes', Gateway='Manifold pressure 101 kPa, absolute', Weather='api.open-meteo.com not found, error 11001', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
+    shows('known', Live='Works', Position='It comes', Weather='api.open-meteo.com not found, error 11001', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
     p.shot('sheet-needs-shut')
     p.told.clear()
-    for name in ('allShut', 'askGateway', *('mark' + m for m in marks), *('look' + n for n in looks)): p.tap(name)
-    p.expect('told to the program', p.told, [('allShut',), ('askGateway',), *(('marked', m) for m in marks), *(('wantsLook', w) for w in looks.values())])
+    for name in ('allShut', *('mark' + m for m in marks), *('look' + n for n in looks)): p.tap(name)
+    p.expect('told to the program', p.told, [('allShut',), *(('marked', m) for m in marks), *(('wantsLook', w) for w in looks.values())])
     p.expect('the look, until the program sets it', p.get('mode'), 'comfort')
     tell(p, partsState=2, partsOpen=0b1000010001, markSays='Mark 6: Other, 14:12:05 UTC', shutSays='Not kept: the car does not give the doors')
     shows('open', Open='Door 1, Tailgate, Roof', Mark='Mark 6: Other, 14:12:05 UTC', Shut='Not kept: the car does not give the doors')
@@ -978,7 +941,7 @@ def page_tabs(p):
     until(p, 'parked again after the part before', lambda: not p.find('car').property('driving') and p.find('stage').property('up') == 1, 25)
     p.tap('openSheet')
     until(p, 'the sheet is up', lambda: p.find('sheet').property('y') == 0)
-    p.expect('in front without a baseline', (front('allShut'), front('askGateway')), (True, True))
+    p.expect('in front without a baseline', front('allShut'), True)
     p.tap('closeSheet')
     until(p, 'the sheet is gone', lambda: not front('sheet'))
     tell(p, scenery=0, partsState=0)
@@ -988,8 +951,8 @@ def page_tabs(p):
     until(p, 'the pictures come while it is open', lambda: p.find('stage').property('up') == 1)
     p.expect('what was read stays in front', (front('allShut'), front('fullPosition')), (True, True))
     p.told.clear()
-    for name in ('allShut', 'askGateway', *('mark' + m for m in marks)): p.tap(name)
-    p.expect('told to the program', p.told, [('allShut',), ('askGateway',), *(('marked', m) for m in marks)])
+    for name in ('allShut', *('mark' + m for m in marks)): p.tap(name)
+    p.expect('told to the program', p.told, [('allShut',), *(('marked', m) for m in marks)])
     fits(p, 'Diagnostics'); p.shot('sheet-diagnostics')
     press(p, 'tabAppearance')
     stills = ['run/comfort-day-still.png', 'run/dynamic-night-still.png', 'run/eco-dusk-still.png', 'run/offroad-day-still.png']
@@ -1021,7 +984,7 @@ def page_tile(p):
     """What can go wrong unnoticed in the diagnostics on the tile: a button that tells the program nothing, or another thing; a button where the unit takes the touches;
     a finger beside a button opens the full screen; a line has the state of another source; it stays in front, or can be opened, while the car drives."""
     marks = 'Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other'
-    says = dict(Live='liveSays', More='moreSays', Settings='settingsSays', Position='positionSays', Weather='weatherSays', Gateway='gatewaySays', Shut='shutSays', Mark='markSays')
+    says = dict(Live='liveSays', More='moreSays', Settings='settingsSays', Position='positionSays', Weather='weatherSays', Shut='shutSays', Mark='markSays')
     front = lambda name: p.find(name) is not None and p.find(name) in list(seen(p.root))
     tell(p, **NOTHING); tell(p, scenery=0, speed=0, partsState=1, range=430, **{v: f'{v} 1' for v in says.values()})
     p.place(*TILE)
@@ -1032,12 +995,12 @@ def page_tile(p):
     lines = {i.objectName(): i.property('value') for i in seen(p.root) if i.objectName() in ['tile' + k for k in says]}
     p.expect('the lines', lines, {f'tile{k}': f'{v} 1' for k, v in says.items()})
     p.told.clear()
-    for name in ('tileAllShut', 'tileAskGateway', *('tileMark' + m for m in marks)): press(p, name)
-    p.expect('told to the program', p.told, [('allShut',), ('askGateway',), *(('marked', m) for m in marks)])
+    for name in ('tileAllShut', *('tileMark' + m for m in marks)): press(p, name)
+    p.expect('told to the program', p.told, [('allShut',), *(('marked', m) for m in marks)])
     click(p, 144, 880)                                         # between Door and Window
     p.expect('told to the program by a finger beside the buttons', p.told[8:], [])
     controls = [i for i in seen(p.find('tileSheet')) if is_a(i, 'QQuickMouseArea') and i.property('name')]
-    p.expect('controls, and those of them that are in the banner', (len(controls), [i.property('name') for i in controls if i.mapToScene(i.boundingRect().topLeft()).y() < TILE[1]]), (9, []))
+    p.expect('controls, and those of them that are in the banner', (len(controls), [i.property('name') for i in controls if i.mapToScene(i.boundingRect().topLeft()).y() < TILE[1]]), (8, []))
     fits(p, 'the diagnostics on the tile'); p.shot('tile-sheet')
     p.tap('closeTileSheet')
     p.expect('in front after it was closed', front('tileSheet'), False)
@@ -1338,7 +1301,7 @@ def page():
     """qml/ in the PC's Qt 6. Each part says what it is for: what could go wrong there without anybody noticing"""
     p = app.page()
     if p.bad: return p.result()
-    p.hear('marked', 'allShut', 'askGateway', 'wantsLook', 'wantsPaint', 'wantsProfile', 'wantsRoad')
+    p.hear('marked', 'allShut', 'wantsLook', 'wantsPaint', 'wantsProfile', 'wantsRoad')
     im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
@@ -1348,8 +1311,7 @@ def page():
 
 # the parts that take a minute and more begin first, so that the others run beside them
 results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
-                        'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile,
-                        'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
+                        'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)

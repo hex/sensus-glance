@@ -6,11 +6,11 @@
 #include "motion.h"
 #include "sky.h"
 #include "weather.h"
-typedef enum { LIVE, MORE, SETTINGS, PROFILE, POSITION, GATEWAY, WEATHER, SOURCES } SourceId;
+typedef enum { LIVE, MORE, SETTINGS, PROFILE, POSITION, WEATHER, SOURCES } SourceId;
 typedef enum {
   UNTRIED,
   WORKS,
-  ABSENT,                                                /* not asked in this run, or no more: something of it is missing, the disk took no mark, or no answer came. GATEWAY: until the next tap */
+  ABSENT,                                                /* not asked in this run, or no more: something of it is missing, the disk took no mark, or no answer came */
   SKIPPED,                                               /* a run before ended while its mark was on the disk */
   ODD                                                    /* its block has not the known size: raw bytes only */
 } SourceState;
@@ -25,7 +25,6 @@ void sources_begin(void);                                /* once: leaves out tho
 int sources_beat(void);                                  /* asks one that is due. 1: a value or a state is another than before */
 void sources_ask_now(void);                              /* all that have answered before: what follows is of this moment */
 int sources_tried(void);                                 /* no first call of the car is still to come or under way */
-void source_ask_gateway(void);                           /* after a tap, and only then: one question to the engine, if the car is known to stand still */
 const BYTE *source_block(SourceId id);                   /* the bytes of its known block, or 0 */
 void source_raw(SourceId id, wchar_t to[RAW_TEXT]);      /* its raw numbers, each group after the place of its first byte */
 Speed source_speed(void);                                /* this and the next are from POSITION. The position itself stays in sources.c: nobody else gets it */

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Put WeatherSim before GatewaySim in CarSim's bases. self.own.weather selects a scene, self.utc() is the unit's time.
+"""Put WeatherSim before TileSim in CarSim's bases. self.own.weather selects a scene, self.utc() is the unit's time.
 Open-Meteo is played by Python's ssl in memory, without a socket. The program is the one that goes into the package, with its two roots: load() puts
 the name and the key of tests/certs/trusted.pem in the place of the second one, in the simulated memory only.
 For 'end', stop the app after the 'weather waiting' line.
@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 import ssl
 import struct
-import threading
 
 SCENES = ('answer', 'names', 'blocked', 'reset', 'wrong-name', 'expired', 'untrusted',
           '429', '500', 'chunked', 'short', 'large', 'silent', 'end')
@@ -100,7 +99,6 @@ class WeatherSim:
     weather_error = 0
     weather_lookups = 0
     weather_refused = False
-    weather_threads = threading.local()
 
     def load(self, d):
         for real, test in zip((root_bytes('dn2'), root_bytes('point')), test_root()):
@@ -110,15 +108,28 @@ class WeatherSim:
         super().load(d)
 
     def find(self, dll, name):
-        # The gateway shares the DLL, even while the two workers run together.
-        if dll == 'ws2.dll' and (name == 'gethostbyname' or getattr(self.weather_threads, 'active', False)):
-            return getattr(self, 'weather_' + name, None)
-        return super().find(dll, name)
+        return getattr(self, 'weather_' + name, None) if dll == 'ws2.dll' else super().find(dll, name)
 
-    def GetProcAddressW(self, mod, name, *_):
-        if self.mods.get(mod) == 'ws2.dll' and self.wstr(name) == 'gethostbyname':
-            self.weather_threads.active = True
-        return super().GetProcAddressW(mod, name, *_)
+    def WaitForSingleObject(self, handle, ms, *_):
+        thread = self.handles.get(handle)
+        if not hasattr(thread, 'is_alive'):
+            self.last_error = 6
+            return -1
+        # The guest thread needs the simulator lock before it can return.
+        end = self.now() + ms / 1000
+        while thread.is_alive():
+            remaining = end - self.now()
+            if remaining <= 0:
+                return 258
+            self.rest(min(remaining, 0.005))
+        return 0
+
+    def FreeLibrary(self, mod, *_):
+        if not self.mods.get(mod):
+            self.last_error = 6
+            return 0
+        self.mods[mod] = None  # LoadLibraryW numbers modules by the size of this table.
+        return 1
 
     def weather_WSAStartup(self, version, out, *_):
         self.scene_weather = getattr(self.own, 'weather', None) or 'answer'
@@ -137,7 +148,6 @@ class WeatherSim:
         return self.weather_error
 
     def weather_gethostbyname(self, name, *_):
-        self.weather_threads.active = True
         if self.cstr(name) != HOST.encode():
             self.problem('unexpected weather host')
         self.weather_lookups += 1

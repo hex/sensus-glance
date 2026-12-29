@@ -1,7 +1,6 @@
 # What main.qml tells the program: a signal of its root, and the C function in host/ that it calls (kit/tools/ihu-slots.py).
 marked(QString)     keep_mark
 allShut()           keep_shut
-askGateway()        ask_engine
 wantsLook(QString)  want_look
 wantsProfile(int,int) want_profile
 wantsPaint(int)     want_paint

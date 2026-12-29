@@ -20,7 +20,6 @@ Item {
     // to the program: host/page.def
     signal marked(string what)              // something is being opened, moved or switched at this moment
     signal allShut()                        // all doors and windows are shut now
-    signal askGateway()                     // ask the engine once, through the car's gateway
     signal wantsLook(string mode)           // one of the four words of mode
     signal wantsPaint(int choice)           // the place of a colour in finishes
     signal wantsProfile(int model, int trim)        // their places in the lists of Profile.qml
@@ -78,7 +77,6 @@ Item {
     property string moreSays
     property string settingsSays
     property string positionSays
-    property string gatewaySays             // the engine's answer, or why there is none
     property string weatherSays             // what became of the last question for the weather
     property string profileSays
     property string liveRaw                 // their raw numbers, each group after the place of its first byte

@@ -2,7 +2,7 @@
 """Put FirewallSim before PermitSim. own.firewall selects a scene.
 
 Failure cases:
-- No scene must leave the gateway's guard in charge. Never try before a weather denial.
+- Without a scene every call is a problem. Never try before a weather denial.
 - Missing library or export. No path, truncated path, foreign program, absent or empty blob.
 - Refused session, non-dynamic session, wrong key or weight, occupied sublayer.
 - Wrong layer, action, flags, weight, app, protocol or remote port. Missing, duplicate
@@ -49,10 +49,16 @@ class FirewallSim:
         return True
 
     def find(self, dll, name):
-        # Without a scene the gateway's guard must still see every call.
+        # Without a scene the calls below must still be seen.
         if dll == FIREWALL_DLL and self.firewall_scene():
             return getattr(self, 'firewall_' + name, None)
         return super().find(dll, name)
+
+    def n_FwpmEngineOpen0(self, *_):
+        self.problem('the app changes the firewall without a scene')
+        return 5
+
+    n_FwpmSubLayerAdd0 = n_FwpmFilterAdd0 = n_FwpmEngineClose0 = n_FwpmEngineOpen0
 
     def LoadLibraryW(self, name, *_):
         mod = super().LoadLibraryW(name, *_)

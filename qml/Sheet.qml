@@ -56,8 +56,6 @@ Rectangle {
                 Line { objectName: "fullSettings"; width: 500; maximumLineCount: 1; value: root.settingsSays }
                 Text { text: "Position"; color: "#b8b8b8"; font.pixelSize: 24 }
                 Line { objectName: "fullPosition"; width: 500; maximumLineCount: 1; value: root.positionSays }
-                Text { text: "Engine"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullGateway"; width: 500; maximumLineCount: 1; value: root.gatewaySays }
                 Text { text: "Weather"; color: "#b8b8b8"; font.pixelSize: 24 }
                 Line { objectName: "fullWeather"; width: 500; maximumLineCount: 1; value: root.weatherSays }
             }
@@ -108,12 +106,11 @@ Rectangle {
             Row {
                 x: 20; y: 752
                 spacing: 6
-                SheetButton { objectName: "askGateway"; width: 204; height: 90; label: "Ask the engine"; base: "#1f487f"; onTapped: root.askGateway() }
-                Line { visible: sheet.rich; width: 490; maximumLineCount: 3; value: root.beforeSays }
-                SheetButton { visible: !sheet.rich; objectName: "lookComfort"; width: 120; height: 90; pixels: 24; label: "Comfort"; base: root.mode === "comfort" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("comfort") }
-                SheetButton { visible: !sheet.rich; objectName: "lookEco"; width: 120; height: 90; pixels: 24; label: "Eco"; base: root.mode === "eco" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("eco") }
-                SheetButton { visible: !sheet.rich; objectName: "lookDynamic"; width: 120; height: 90; pixels: 24; label: "Polestar"; base: root.mode === "dynamic" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("dynamic") }
-                SheetButton { visible: !sheet.rich; objectName: "lookOffroad"; width: 120; height: 90; pixels: 24; label: "Off Road"; base: root.mode === "offroad" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("offroad") }
+                Line { visible: sheet.rich; width: 708; maximumLineCount: 3; value: root.beforeSays }
+                SheetButton { visible: !sheet.rich; objectName: "lookComfort"; width: 172; height: 90; pixels: 24; label: "Comfort"; base: root.mode === "comfort" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("comfort") }
+                SheetButton { visible: !sheet.rich; objectName: "lookEco"; width: 172; height: 90; pixels: 24; label: "Eco"; base: root.mode === "eco" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("eco") }
+                SheetButton { visible: !sheet.rich; objectName: "lookDynamic"; width: 172; height: 90; pixels: 24; label: "Polestar"; base: root.mode === "dynamic" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("dynamic") }
+                SheetButton { visible: !sheet.rich; objectName: "lookOffroad"; width: 172; height: 90; pixels: 24; label: "Off Road"; base: root.mode === "offroad" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("offroad") }
             }
         }
     }
