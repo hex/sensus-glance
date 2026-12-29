@@ -130,7 +130,7 @@ Item {
         Wheels { shown: drive.through > 0; opacity: drive.through; low: drive.low; at: drive.turned; blur: drive.blur; drops: [drive.bump * -0.6 * drive.rough3, drive.bump * -0.6 * drive.rough4, drive.bump * -drive.rough1, drive.bump * -drive.rough2] }
         Turn {
             opacity: 1 - drive.through; visible: opacity > 0; drop1: drive.bump * -drive.rough1; drop2: drive.bump * -drive.rough2; at: drive.turned; blur: drive.blur
-            light: drive.rough ? "mud-" + (drive.scene === "dusk" ? "dusk" : drive.night ? "night" : "day") : drive.scene === "snowday" ? "snow" : drive.night ? "night" : drive.scene === "dusk" ? drive.mode === "dynamic" ? "red" : "dusk" : "day"
+            light: drive.rough && !drive.snow ? "mud-" + (drive.scene === "dusk" ? "dusk" : drive.night ? "night" : "day") : drive.scene === "snowday" ? "snow" : drive.night ? "night" : drive.scene === "dusk" ? drive.mode === "dynamic" ? "red" : "dusk" : "day"
         }
         Spray {
             kind: drive.rain ? "wet" : drive.snow ? "snow" : drive.rough ? "dust" : ""; run: drive.metres * 1.05 % 24; opacity: Math.max(0, Math.min(1, (drive.pace - 2) / 18))
