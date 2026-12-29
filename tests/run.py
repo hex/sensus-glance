@@ -346,6 +346,10 @@ def road_wishes():
     log, more, _ = app.unit('road-parked', f'{ROLLS} --signal 12.4,wantsRoad,..\\comfort --signal 12.6,wantsRoad,Comfort-day --signal 12.8,wantsRoad,{long} --signal 13,wantsRoad,comfort-day --signal 16,wantsRoad, --exit-after 18')
     bad += more + unlike('the roads of a car that stops', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '']) + unlike('its marks', scenery_marks('road-parked'), [])
     bad += unlike('names that are none', log.count('[scenery] The page wants a road that has no road\'s name'), 3) + unlike('the roads that were unpacked', len(re.findall(r'\] \[road\]|\d \[road\]', log)), 1)
+    for name, over in ('road-parked-early', '--signal 14,wantsRoad,'), ('road-hidden-early', '--state 14,2'):      # while the first of its two sheets is written
+        package(name, comfort_day_as0=SHEET, comfort_day_b=SHEET)
+        log, more, _ = app.unit(name, f'{ROLLS} --slow-sheet 3 --signal 13,wantsRoad,comfort-day {over} --exit-after 18')
+        bad += more + unlike(f'{name}, the road', lines_with(log, '[road]'), ['comfort-day: stopped after 1 sheets']) + unlike('its name on the page', gets(log, 'roadFiles'), []) + unlike('its marks', scenery_marks(name), [])
     package('road-memory', comfort_day_b=SHEET)
     log, more, _ = app.unit('road-memory', f'{ROLLS} --memory 12.5,70 --memory 16,69 --signal 13,wantsRoad,comfort-day --exit-after 18')
     at = seconds(log, '[road] comfort-day: 1 sheets')

@@ -174,7 +174,8 @@ void scenery_shown(int shown)
 {
   if (shown) return;
   tile_set("placeWidth", 0);                             /* the kit leaves the page its last place, and sets it again when the tile comes back */
-  if (!stood(trial + ROAD)) road_back();                 /* the next look takes its mark away */
+  road_stop();                                           /* what it has unpacked so far is used again */
+  if (!stood(trial + ROAD)) road_back();                 /* the first look at which nothing is unpacked any more takes its mark away */
   if (step && !stood(trial + PICTURES)) { give(NOTHING); trial_end(trial + PICTURES); }
 }
 
@@ -183,7 +184,7 @@ void scenery_want(const wchar_t *road, int length)
   if (!road_name(road, length, &wanted)) ihu_log(L"[scenery] The page wants a road that has no road's name");
   refused = 0;
   if (!wanted.text[0] && !stood(trial + ROAD)) road_back();
-  if (!road_same(&wanted, &unpacked) && wanted.text[0]) road_stop();
+  if (!road_same(&wanted, &unpacked)) road_stop();
 }
 
 void scenery_end(void)
