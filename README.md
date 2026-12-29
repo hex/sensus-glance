@@ -56,7 +56,7 @@ A tap on the lower part of the tile or on its round button opens the full screen
 
 <img src="images/clip.webp" width="480" alt="A clip: the car is parked, the front left door opens and shuts, then the car drives off and the road moves">
 
-The round button at the top right of the full screen opens the sheet. **Overview** has the numbers in large type, **Appearance** the four looks for the drive, **Profile** the car itself, and **Diagnostics** the numbers as the car gives them, the state of each source, the marks for the log and **Ask the engine**. The upper round button of the tile is there until the car drives, which counts from 3 km/h, and again after it has stood for 20 seconds. It opens the lines, the marks and the two large buttons of **Diagnostics** without the full screen. Until the pictures are there the sheet is one page, with Diagnostics and a button for each look:
+The round button at the top right of the full screen opens the sheet. **Overview** has the numbers in large type, **Appearance** the four looks for the drive, **Diagnostics** the numbers as the car gives them, the state of each source of them, the marks for the log and **Ask the engine**, and **Profile** the car itself. The upper round button of the tile is there until the car drives, which counts from 3 km/h, and again after it has stood for 20 seconds. It opens the lines, the marks and the two large buttons of **Diagnostics** without the full screen. Until the pictures are there the sheet is one page, with Diagnostics and a button for each look:
 
 | Look | Its large number |
 |---|---|
@@ -73,7 +73,7 @@ The app keeps your choice. It does not follow the car's own drive mode, which it
 
 With pictures enabled, open the round button and tap **Profile**. Use the arrows to choose the model, trim and paint. Changing the model clears the trim. Model and trim are saved labels. Paint changes the existing XC40 picture.
 
-On supported units the app asks Sensus once per launch for ten configuration codes and reads the tenth character of the vehicle identification number (VIN) for the model year. A dash means no reading. Codes such as 0 and 255 are shown as received. We have no verified table to turn them into model or trim names. The app writes neither the VIN, the year nor the codes to disk or the log. Only the manual choices are saved in `data/profile` and `data/paint`. This has only been tested in the simulator.
+On supported units the app asks Sensus at its start for ten configuration codes and reads the tenth character of the vehicle identification number (VIN) for the model year. A dash means no reading. Codes are shown as received, 0 and 255 too. Only a 0 for the driver display counts as no reading: another app found that a unit says so until it knows better. While something is missing, the app asks again after a second, four times in all. We have no verified table to turn the codes into model or trim names. The app writes neither the VIN, the year nor the codes to disk or the log. Only the manual choices are saved in `data/profile` and `data/paint`. This has only been tested in the simulator.
 
 The pictures come step by step, so that a unit with little memory keeps a page that works:
 

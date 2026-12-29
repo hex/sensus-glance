@@ -149,28 +149,29 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
 
     def q_GetVINCurrent_APS_UserDataSetting(self, this, *_):
         if this not in self.objects: self.problem('model year asked without settings')
+        if self.now() < self.own.profile_late: return 0
         vin = this + 64
         self.wr(vin, self.own.vin.encode() + b'\0')
         return vin
 
-    def config(code):
+    def config(place):
         def read(self, this, *_):
             if this not in self.objects: self.problem('configuration asked without system settings')
             self.ends('profile')
-            print(f'sim: configuration read {code}', flush=True)
-            return 0xAB00 | code
+            print(f'sim: configuration read {place}', flush=True)
+            return 0xAB00 | (0 if place == 7 and self.now() < self.own.profile_late else self.own.codes[place])
         return read
 
-    q_GetVehicleType_APS_SharedMemoryCarConfigGetter = config(42)
-    q_GetEngine_APS_SharedMemoryCarConfigGetter = config(23)
-    q_GetPropulsionType_APS_SharedMemoryCarConfigGetter = config(3)
-    q_GetGearbox_APS_SharedMemoryCarConfigGetter = config(5)
+    q_GetVehicleType_APS_SharedMemoryCarConfigGetter = config(0)
+    q_GetEngine_APS_SharedMemoryCarConfigGetter = config(1)
+    q_GetPropulsionType_APS_SharedMemoryCarConfigGetter = config(2)
+    q_GetGearbox_APS_SharedMemoryCarConfigGetter = config(3)
     q_GetIHULevel_APS_SharedMemoryCarConfigGetter = config(4)
-    q_GetRadioAmpAndSpeakerSystem_APS_SharedMemoryCarConfigGetter = config(7)
-    q_GetSteeringWheelPosition_APS_SharedMemoryCarConfigGetter = config(1)
-    q_GetCombinedInstrument_APS_SharedMemoryCarConfigGetter = config(2)
-    q_GetHeadUpDisplay_APS_SharedMemoryCarConfigGetter = config(0)
-    q_GetTelematicModule_APS_SharedMemoryCarConfigGetter = config(255)
+    q_GetRadioAmpAndSpeakerSystem_APS_SharedMemoryCarConfigGetter = config(5)
+    q_GetSteeringWheelPosition_APS_SharedMemoryCarConfigGetter = config(6)
+    q_GetCombinedInstrument_APS_SharedMemoryCarConfigGetter = config(7)
+    q_GetHeadUpDisplay_APS_SharedMemoryCarConfigGetter = config(8)
+    q_GetTelematicModule_APS_SharedMemoryCarConfigGetter = config(9)
 
     def setting(self, this):
         if this not in self.objects: self.problem('a setting is asked of an object that was not made')
@@ -249,6 +250,8 @@ def options():
     ap.add_argument('--permit', choices=permit_sim.SCENES, default='given', help='what the unit says when it is asked to let the weather out')
     ap.add_argument('--firewall', choices=firewall_sim.SCENES, help='what comes of a rule in the unit\'s firewall, after --weather blocked. Without it any rule is a problem')
     ap.add_argument('--partial-profile', action='store_true', help='the unit has no function for the engine code and none for the VIN')
+    ap.add_argument('--codes', type=lambda s: [int(n) for n in s.split(',')], default=[42, 23, 3, 5, 4, 7, 1, 2, 0, 255], metavar='TEN', help="the car's codes for its equipment, in the order of ProfileField in host/sources.h")
+    ap.add_argument('--profile-late', type=float, default=0, metavar='SECONDS', help='so long the unit has no VIN yet and says 0 for the kind of its driver display')
     ap.add_argument('--vin', default='TESTONLY0L1234567', help="the car's VIN. Its tenth character stands for the model year")
     ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'gateway', 'weather'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')

@@ -197,7 +197,9 @@ void want_profile(int model, int trim)
 {
   if (model < 0 || model >= MODELS || trim < 0 || trim >= TRIMS) return;
   BYTE choice[2] = { model, trim };
-  tile_set("profileSaved", keep_write(L"profile", choice, sizeof choice));
+  int saved = keep_write(L"profile", choice, sizeof choice);
+  if (!saved) ihu_log(L"[profile] The choice is not kept: error %u", GetLastError());
+  tile_set("profileSaved", saved);
   tile_set("modelIndex", model);
   tile_set("trimIndex", trim);
 }

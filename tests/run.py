@@ -251,12 +251,15 @@ def shut():
     return bad + more + ['on a full disk it does not say Kept'] * (not re.search(r'main\.qml gets shutSays Kept at \d\d:\d\d:\d\d UTC', log)) + unlike('data/shut on a full disk', (app.data('shut-full') / 'shut').read_bytes(), real)
 
 
+CODES = 'vehicleType', 'engineCode', 'propulsionCode', 'gearboxCode', 'unitCode', 'audioCode', 'steeringCode', 'instrumentCode', 'hudCode', 'telematicsCode'      # as in --codes of car_sim.py
+
+
 def profile():
+    """the car's codes and its model year are on the page, each as itself, and what the unit does not have or does not know yet is not; the choices are kept, and the log says when they are not"""
     name = 'profile'
     log, bad, disk = app.unit(name, '--signal 2,wantsProfile,1,2 --signal 3,marked,Door --signal 4,allShut --exit-after 6')
-    bad += lacks(log, 'main.qml gets vehicleType 42', 'main.qml gets engineCode 23', 'main.qml gets modelYear 2020',
-                 'main.qml gets instrumentCode 2', 'main.qml gets hudCode 0', 'main.qml gets telematicsCode 255',
-                 'main.qml gets profileSays Works')
+    bad += unlike('the codes', [gets(log, c)[-1] for c in CODES], ['42', '23', '3', '5', '4', '7', '1', '2', '0', '255'])
+    bad += lacks(log, 'main.qml gets modelYear 2020', 'main.qml gets profileSays Works')
     bad += unlike('one configuration read per field', log.count('sim: configuration read '), 10)
     for token in ('TESTONLY', 'L1234567'):
         if token in log or any(token.encode(encoding) in f.read_bytes() for f in disk.rglob('*') if f.is_file()
@@ -267,6 +270,13 @@ def profile():
     bad += more + lacks(log, 'main.qml gets modelIndex 1', 'main.qml gets trimIndex 2', 'main.qml gets vehicleType 42',
                         'main.qml gets profileSays Partial reading')
     if 'main.qml gets modelYear 2020' in log or 'main.qml gets engineCode 23' in log: bad.append('invented partial profile')
+    log, more, _ = app.unit('profile-late', '--profile-late 2 --exit-after 8')
+    bad += more + unlike('what the unit knows later', [gets(log, w) for w in ('instrumentCode', 'modelYear', 'profileSays')], [['-1', '2'], ['-1', '2020'], ['Not asked yet', 'Partial reading', 'Works']])
+    log, more, _ = app.unit('profile-never', '--profile-late 100 --exit-after 10')
+    bad += more + unlike('what the unit never knows', [gets(log, w) for w in ('instrumentCode', 'modelYear', 'profileSays')], [['-1'], ['-1'], ['Not asked yet', 'Partial reading']])
+    bad += unlike('it is asked four times and no more', log.count('sim: configuration read '), 40)
+    log, more, _ = app.unit('profile-full', '--full-at 1 --signal 2,wantsProfile,1,2 --exit-after 4')
+    bad += more + unlike('a choice on a full disk', [gets(log, w) for w in ('profileSaved', 'modelIndex', 'trimIndex')], [['0'], ['1'], ['2']]) + app.has('profile-full', '[profile] The choice is not kept: error 112')
     log, more, _ = app.unit('profile-ended', '--ends profile --exit-after 5')
     bad += more + unlike('profile mark after interruption', marks('profile-ended'), ['asking-profile'])
     log, more, _ = app.unit('profile-ended', '--exit-after 5')
@@ -512,18 +522,19 @@ def placeless(text):
 
 def private():
     """the position is nowhere, in no form, while the speed that is worked out from it is right. The same drive from another place leaves the same lines.
-    So does another car: of its VIN only the model year is on the page, and nothing in the log and the files"""
+    So does another car: the model year by its VIN and the codes of its equipment are on the page, and nothing of either is in the log and the files"""
     lat, lon = random.uniform(35, 65) * random.choice((1, -1)), random.uniform(20, 170) * random.choice((1, -1))
     kmh, heading = random.randint(40, 130), random.uniform(0, 360)
     elsewhere = -math.copysign((abs(lat) - 20) % 30 + 35, lat), -math.copysign((abs(lon) + 55) % 150 + 20, lon)      # 15 and 75 degrees away, in the other halves of the world
     vin = lambda year: ''.join(random.choices('ABCDEFGHJKLMNPRSTUVWXYZ0123456789', k=9)) + year + ''.join(random.choices('ABCDEFGHJKLMNPRSTUVWXYZ0123456789', k=7))
     bad, lines = [], []
     for name, (lat, lon), car, year in ('private', (lat, lon), vin('L'), '2020'), ('private-elsewhere', elsewhere, vin('H'), '2017'):
-        log, more, root = app.unit(name, f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --vin {car} --signal 8,marked,Door --weather answer --exit-after 20')
-        bad += unlike('the model year', gets(log, 'modelYear'), ['-1', year])
+        codes = random.sample(range(1, 256), 10)
+        log, more, root = app.unit(name, f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --vin {car} --codes {",".join(map(str, codes))} --signal 8,marked,Door --weather answer --exit-after 20')
+        bad += unlike('the model year and the codes', [gets(log, w)[-1] for w in ('modelYear', *CODES)], [year, *map(str, codes)])
         pieces = [car[i:i + 5].encode(form) for i in range(len(car) - 4) for form in ('ascii', 'utf-16le')]
         for what, b in ('the output', log.encode()), *((f.name, f.read_bytes()) for f in root.rglob('*') if f.is_file()):
-            bad += [f'{what} shows the VIN: {t}' for t in pieces if t in b]
+            bad += [f'{what} shows the VIN: {t}' for t in pieces if t in b] + [f'{what} has the codes'] * (bytes(codes) in b)
         bad += lacks(log, '[weather] state 7, error 0, status 200, ')      # the simulator looks at the place in the request
         bad += more + unlike('what is said of the position', sorted(set(lines_with(log, '[position]') + lines_with(log, 'main.qml gets positionSays'))), ['Asked, nothing yet', 'It comes', 'Not asked yet'])
         speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
@@ -549,7 +560,7 @@ def private():
             else: found = [n for (n,) in struct.iter_unpack('<i', b[:len(b) // 4 * 4]) if inside(n, 3.6e6)]
             bad += [f'{f.name} shows the position: {t}' for t in found]
         if not (app.data(name) / 'alive').exists() or not list(root.rglob('Glance.log')): bad.append('there are no files to look through')
-        page = '\n'.join(ln for ln in log.splitlines() if 'main.qml gets' in ln and 'gets modelYear' not in ln)
+        page = '\n'.join(ln for ln in log.splitlines() if 'main.qml gets' in ln and not any(f'gets {w} ' in ln for w in ('modelYear', *CODES)))
         lines.append(set().union(*map(placeless, [page, *texts[1:]])))      # what the app wrote, without the simulator's own lines
     # a number in a form that nobody thought of is still another number from another place, or of another car
     return bad + [f'only from one of the two places: {t}' for t in sorted(lines[0] ^ lines[1])]
@@ -1293,15 +1304,17 @@ def page_fits(p):
 
 
 def page_profile(p):
-    """What can go wrong unnoticed: an arrow changes another choice than its own, or keeps a trim of the model before; a long name lies over its neighbour."""
+    """What can go wrong unnoticed: an arrow changes another choice than its own, or keeps a trim of the model before; a number stands beside the name of another one; a long name lies over its neighbour."""
     p.place(*FULL)
-    tell(p, scenery=1, speed=0, partsState=2, profileSays='Partial reading', modelYear=2020, vehicleType=42, instrumentCode=2)
+    tell(p, scenery=1, speed=0, partsState=2, profileSays='Partial reading', modelYear=2020, vehicleType=42, propulsionCode=3, gearboxCode=5, unitCode=4, audioCode=7, steeringCode=1, instrumentCode=2, hudCode=0, telematicsCode=255)
     p.tap('openSheet')
     until(p, 'profile sheet', lambda: p.find('sheet').property('y') == 0)
     press(p, 'tabProfile')
     until(p, 'profile loaded', lambda: p.find('vehicleProfile') is not None, 2)
     p.wait(300)
     fits(p, 'vehicle profile')
+    p.expect('the numbers', {i.parentItem().childItems()[0].property('text'): i.property('text') for i in seen(p.root) if i.objectName().startswith('profileValue')},
+             {'Model year': '2020', 'Vehicle type': '42', 'Engine': '\u2013', 'Propulsion': '3', 'Gearbox': '5', 'Head unit': '4', 'Audio': '7', 'Steering': '1', 'Driver display': '2', 'Head-up display': '0', 'Telematics': '255'})
     p.told.clear()
     press(p, 'nextModel')
     tell(p, modelIndex=1, trimIndex=1)

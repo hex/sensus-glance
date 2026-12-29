@@ -362,6 +362,11 @@ static BYTE model_year(HANDLE dll)
   return year;
 }
 
+/* Another app found that a unit says 0 for the kind of its driver display until it knows it. So 0 is no kind here, and what is missing is asked for again, a second later each time */
+enum { PROFILE_ASKS = 4 };
+static const wchar_t PARTIAL[] = L"Partial reading";
+static int profile_asks;
+
 #define CONFIG(name) L"?Get" L##name L"@APS_SharedMemoryCarConfigGetter@@QAAEXZ"
 static int ask_profile(Source *s, int first)
 {
@@ -375,13 +380,17 @@ static int ask_profile(Source *s, int first)
   void *(*make)(void *) = (void *)GetProcAddressW(dll, L"??0APS_SystemSetting@@QAA@XZ");
   void (*drop)(void *) = (void *)GetProcAddressW(dll, L"??1APS_SystemSetting@@UAA@XZ");
   int known = 0;
+  profile_asks++;
+  memset(s->raw, 0, sizeof s->raw);
   if (make && drop) {
     memset(room, 0, sizeof room);
     make(room);
     for (int i = 0; i < MODEL_YEAR; i++) {
       int (*read_code)(void *) = (void *)GetProcAddressW(dll, names[i]);
       if (!read_code) continue;
-      s->raw[i] = (BYTE)read_code(room);
+      BYTE code = (BYTE)read_code(room);
+      if (i == INSTRUMENT && !code) continue;
+      s->raw[i] = code;
       s->raw[PROFILE_FIELDS + i] = 1;                   /* zero and 255 may themselves be codes */
       known++;
     }
@@ -390,7 +399,7 @@ static int ask_profile(Source *s, int first)
   s->raw[MODEL_YEAR] = model_year(dll);
   if (s->raw[MODEL_YEAR]) { s->raw[PROFILE_FIELDS + MODEL_YEAR] = 1; known++; }
   if (!known) return -1;
-  if (known < PROFILE_FIELDS) s->note = L"Partial reading";
+  s->note = known < PROFILE_FIELDS ? PARTIAL : 0;
   return 2 * PROFILE_FIELDS;
 }
 #undef CONFIG
@@ -401,7 +410,7 @@ static Source source[SOURCES] = {
   [LIVE] = { L"live", L"QtVictoriaIF.dll", live_needs, 1000, LIVE_BYTES, live_fields, ask_signals },
   [MORE] = { L"more", L"QtVictoriaIF.dll", more_needs, 1000, MORE_BYTES, more_fields, ask_signals },
   [SETTINGS] = { L"settings", L"AppSettingLib.dll", settings_needs, 2000, SETTINGS_BYTES, settings_fields, ask_settings },
-  [PROFILE] = { L"profile", 0, 0, 0, 2 * PROFILE_FIELDS, no_fields, ask_profile },
+  [PROFILE] = { L"profile", 0, 0, 1000, 2 * PROFILE_FIELDS, no_fields, ask_profile },
   [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, no_fields, ask_position },
   [GATEWAY] = { L"gateway", 0, 0, 100, 0, no_fields, ask_gateway },
   [WEATHER] = { L"weather", 0, 0, 100, 0, no_fields, ask_weather },
@@ -414,11 +423,14 @@ static int ends_most(const Source *s) { return s == source + POSITION || s == so
 /* source_ask_gateway or source_ask_weather begins it, not its turn */
 static int on_call(const Source *s) { return s == source + GATEWAY || s == source + WEATHER; }
 
+/* What the profile's row asks for does not change while the car runs */
+static int profile_done(const Source *s) { return s->state == UNTRIED ? s->note != 0 : s->note != PARTIAL || profile_asks >= PROFILE_ASKS; }
+
 /* ---- asking ---- */
 
 static int found(Source *s)                              /* all that it needs is there */
 {
-  if (!s->dll) return 1;                                 /* sources with optional functions look for their own */
+  if (!s->dll) return 1;                                 /* gateway.c, permit.c and weather.c look for their own, and so does ask_profile */
   HANDLE dll = LoadLibraryW(s->dll);
   if (!dll) { ihu_log(L"[%s] %s: error %u", s->name, s->dll, GetLastError()); return 0; }
   for (Function *f = s->needs; f->name; f++)
@@ -488,7 +500,7 @@ int sources_beat(void)
   DWORD now = GetTickCount();
   if (now - again >= AGAIN_MS) { again = now; marks_again(); }
   for (Source *s = source; s < source + SOURCES; s++) {
-    if (s == source + PROFILE && (s->state != UNTRIED || s->note)) continue;
+    if (s == source + PROFILE && profile_done(s)) continue;
     if (s->state == ABSENT || s->state == SKIPPED || now - s->asked < s->every) continue;
     if (s->state == UNTRIED && on_call(s)) continue;
     s->asked = now;
