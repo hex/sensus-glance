@@ -12,8 +12,9 @@ Item {
     // All is shut again: the indicators answer. The picture of the open car was there until now.
     onSeenChanged: if (seen && stage.before === "above") wink.start()
 
-    property real lit: car.lamps ? 1 : 0       // the lamps as they come on: 0 to 1
-    Behavior on lit { NumberAnimation { duration: car.lamps ? 1300 : 650 } }
+    property real lampLevel: car.lamps ? 1 : 0       // the lamps as they come on: 0 to 1
+    property real lit: lampLevel * Math.max(0, Math.min(1, (stage.welcome - 0.4) / 0.49))
+    Behavior on lampLevel { NumberAnimation { duration: car.lamps ? 1300 : 650 } }
     function part(a, b) { var v = (lit - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; return 1 - (1 - v) * (1 - v) }
     property real seconds: 0
     NumberAnimation on seconds { from: 0; to: 3600; duration: 3600000; loops: Animation.Infinite; running: parked.seen && air.kind !== "clear" }
@@ -43,6 +44,15 @@ Item {
             NumberAnimation { target: blink; property: "opacity"; to: 0; duration: 90 } PauseAnimation { duration: 210 } }
     }
     Weather { id: air; kind: parked.scene.indexOf("rain") === 0 ? "rain" : parked.scene.indexOf("snow") === 0 ? "snow" : "clear"; seconds: parked.seconds }
+    // The car and landscape share a photograph. Reveal it from the sky down.
+    Rectangle {
+        anchors.fill: parent; visible: stage.welcome < 0.70
+        opacity: Math.min(1, Math.max(0, (0.70 - stage.welcome) * 2.2))
+        gradient: Gradient {
+            GradientStop { position: 0.13; color: "#000B0F14" }
+            GradientStop { position: 0.53; color: "#EB0B0F14" }
+        }
+    }
     Vignette { anchors.fill: parent; pale: look.light }
     // Only the daytime tile puts dark text across the mountain ridge.
     Picture { width: 420; height: 164; source: !root.full && parked.scene === "day" ? "img/parked-title.png" : "" }

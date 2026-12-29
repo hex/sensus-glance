@@ -7,7 +7,7 @@ Item {
     id: dash
     property bool shown: false
     property real away: shown ? 0 : 1
-    Behavior on away { NumberAnimation { duration: 620; easing.type: Easing.OutCubic } }
+    Behavior on away { NumberAnimation { duration: 310; easing.type: Easing.OutCubic } }
     width: 748; height: root.full ? 222 : 136
     y: parent.height - height * (1 - away); visible: away < 1
 
@@ -69,7 +69,7 @@ Item {
             property string unit: car.figure.unit
             width: 270; height: 100
             Say { id: name; x: 30; y: 92 - baselineOffset; size: 24; color: look.lowSoft; text: parent.label }
-            Say { id: number; anchors.left: name.right; anchors.leftMargin: 10; anchors.baseline: name.baseline; size: 40; lean: true; color: look.low; text: parent.shown }
+            Reading { id: number; anchors.left: name.right; anchors.leftMargin: 10; anchors.baseline: name.baseline; size: 40; lean: true; color: look.low; text: parent.shown }
             Say { anchors.left: number.right; anchors.leftMargin: 7; anchors.baseline: name.baseline; size: 24; color: look.lowSoft; text: parent.unit }
         }
         // The fuel of the moment: the number, and the last seconds as a trace that runs in from the end. What is above the average
@@ -78,7 +78,7 @@ Item {
             anchors.fill: parent
             visible: car.table.fuel.known
             Say { id: per; x: 718 - width; y: 92 - baselineOffset; size: 24; color: look.lowSoft; text: "l/100" }
-            Say { anchors.right: per.left; anchors.rightMargin: 7; anchors.baseline: per.baseline; size: 40; lean: true; color: look.low; text: car.table.fuel.shown }
+            Reading { anchors.right: per.left; anchors.rightMargin: 7; anchors.baseline: per.baseline; size: 40; lean: true; color: look.low; text: car.table.fuel.shown }
             Image { x: 482; y: 64; width: 30; height: 30; smooth: true; source: "img/i-fuel.png" }
             Item {
                 id: trace
@@ -97,16 +97,16 @@ Item {
                 Rectangle { visible: root.fuelAverage >= 0; y: 49 - 46 * Math.min(1, trace.usual / trace.most); width: 236; height: 2; color: "#FFD400"; opacity: 0.9 }
             }
         }
-        Repeater { model: car.mode === "dynamic" ? car.facts : []
+        Repeater { model: car.mode === "dynamic" && root.driveKeys ? root.driveKeys.split(",") : []
             Item {
                 property string label: car.table[modelData].label
                 property string shown: car.table[modelData].shown
                 property string unit: car.table[modelData].unit
                 objectName: "fact"
                 x: dash.place(index); y: 172; width: dash.room(modelData); height: 38
-                Rectangle { x: 4; y: 3; width: 4; height: 32; radius: 2; color: dash.tone(modelData) }
+                Rectangle { x: 4; y: 3; width: 4; height: 32; radius: 2; color: dash.tone(modelData); Behavior on color { ColorAnimation { duration: 270 } } }
                 Image { x: 20; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; smooth: true; source: "img/i-" + car.table[modelData].icon + ".png" }
-                Say { id: number; x: 56; anchors.verticalCenter: parent.verticalCenter; size: 32; lean: true; color: look.low; text: parent.shown }
+                Reading { id: number; x: 56; anchors.verticalCenter: parent.verticalCenter; size: 32; lean: true; color: look.low; text: parent.shown }
                 Say { anchors.left: number.right; anchors.leftMargin: 6; anchors.baseline: number.baseline; size: 24; color: look.lowSoft; text: parent.unit }
             }
         }

@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: MIT
+// Only the artwork shrinks. The touch target keeps its full size.
+import QtQuick 2.0
+
+MouseArea {
+    id: press
+    property Item artwork
+    property real rounding: 12
+    anchors.fill: parent
+    property real depth: pressed && containsMouse ? 1 : 0
+    Behavior on depth { NumberAnimation { duration: press.pressed ? 70 : 160; easing.type: Easing.OutCubic } }
+    onDepthChanged: if (artwork) artwork.scale = 1 - 0.05 * depth
+    Rectangle { anchors.fill: parent; radius: press.rounding; color: "white"; opacity: 0.13 * press.depth }
+}

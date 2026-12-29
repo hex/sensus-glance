@@ -11,10 +11,10 @@ Item {
     objectName: "figure"
     width: 748; height: size
     Say { id: name; anchors.right: number.left; anchors.rightMargin: 11; anchors.baseline: number.baseline; size: 26; color: look.lowSoft; text: figure.label }
-    Say {
+    Reading {
         id: number
         x: 374 - (width + of.width - name.width - 3) / 2; y: figure.size * 0.97 - baselineOffset
-        size: figure.size; strong: true; lean: car.mode === "dynamic"; color: look.low; text: figure.shown
+        size: figure.size; lean: car.mode === "dynamic"; color: look.low; text: figure.shown
     }
     Say { id: of; anchors.left: number.right; anchors.leftMargin: 8; anchors.baseline: number.baseline; size: 26; color: look.lowSoft; text: figure.unit }
 }

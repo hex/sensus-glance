@@ -87,6 +87,9 @@ Item {
     property int much: stage.up > 0.5 ? stage.rolls ? 2 : 1 : 0
     onMuchChanged: stands(much)
 
+    // Stable keys keep a value update from rebuilding the whole row.
+    property string parkedKeys: car.parkedFacts.join(",")
+    property string driveKeys: car.facts.join(",")
     Car { id: car }
     Look { id: look }
 
@@ -99,6 +102,14 @@ Item {
         property bool calm: car.driving && !car.wrong                       // nothing to say: the numbers have the top
 
         Rectangle { anchors.fill: parent; color: look.ground }
+        property real enter: car.wrong || car.driving ? 1 : Math.max(0, Math.min(1, (stage.welcome - 0.52) / 0.48))
+        property real expand: 0
+        property bool large: root.full > 0
+        onLargeChanged: {
+            if (large && car.parked && !car.wrong && stage.lit) expandView.restart()
+            else { expandView.stop(); expand = 0 }
+        }
+        NumberAnimation { id: expandView; target: page; property: "expand"; from: 1; to: 0; duration: 290; easing.type: Easing.OutCubic }
         Stage { id: stage; anchors.fill: parent }
 
         // the light or the shadow behind the headline
@@ -115,6 +126,8 @@ Item {
         Say {
             objectName: "title"
             visible: !page.calm
+            opacity: 0.6 + 0.4 * page.enter
+            transform: Translate { y: 7 * (1 - page.enter) + 8 * page.expand }
             x: 38; y: root.full ? 28 : 20; width: root.full ? 570 : 480
             size: 46; strong: true; color: car.wrong ? look.warn : look.ink
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 32
@@ -123,6 +136,8 @@ Item {
         Say {
             objectName: "second"
             visible: !page.calm
+            opacity: 0.6 + 0.4 * page.enter
+            transform: Translate { y: 7 * (1 - page.enter) + 8 * page.expand }
             x: 39; y: root.full ? 86 : 74; width: 560
             size: 27; color: car.wrong && car.second !== car.stands ? look.ink : look.soft
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 24
@@ -138,16 +153,19 @@ Item {
             Row {
                 x: 38; y: 474; spacing: 14
                 visible: !car.driving
-                Repeater { model: car.parkedFacts; Fact {
+                opacity: 0.55 + 0.45 * page.enter
+                Repeater { model: root.parkedKeys ? root.parkedKeys.split(",") : []; Fact {
                     width: 176; key: modelData
                     wrong: key === "tyres" && car.low.length > 0
                     label: wrong ? car.corners[car.lowest] : car.table[key].label
                     visible: !(wrong && car.low.length === 1 && page.pointed)
                 } }
             }
-            Repeater { model: car.facts.slice(0, 1); Fact { visible: car.driving; x: 30; y: page.race ? 482 : 474; key: modelData } }
+            Repeater { model: root.driveKeys ? [root.driveKeys.split(",")[0]] : []; Fact { visible: car.driving; x: 30; y: page.race ? 482 : 474; key: modelData } }
             Figure { visible: car.driving; y: 474; size: 58 }
-            MouseArea { y: 179; width: 748; height: 397; onClicked: root.wantsFullScreen() }
+            MouseArea { id: tileTap; y: 179; width: 748; height: 397; onClicked: root.wantsFullScreen() }
+            Rectangle { anchors.fill: tileTap; color: "white"; opacity: tileTap.pressed && tileTap.containsMouse ? 0.07 : 0
+                Behavior on opacity { NumberAnimation { duration: tileTap.pressed ? 70 : 160 } } }
             Knob { objectName: "fullScreen"; x: 632; y: page.race ? 478 : 466; icon: "more"; pale: false; onTapped: root.wantsFullScreen() }
         }
         property bool pointed: stage.kind === "low" && stage.lit            // the picture itself has the pressure of the low tyre
@@ -161,16 +179,39 @@ Item {
                 id: standing
                 property bool apart: false                                  // the four pressures instead of the lowest
                 property bool corners: car.lowest >= 0 && (apart || car.low.length > 0)
+                property bool canInspect: root.full && car.parked && !car.wrong && !sheet.shown && stage.kind === "parked" && stage.lit
+                onCanInspectChanged: if (!canInspect) wheel.corner = -1
+                onVisibleChanged: if (!visible) apart = false
+                enabled: !car.driving
                 anchors.fill: parent
+                WheelNote { id: wheel }
                 opacity: car.driving ? 0 : 1; visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: 400 } }
                 Row {
                     x: 38; y: 748; spacing: 11
-                    Repeater { model: standing.corners ? [] : car.parkedFacts; Fact { key: modelData; onTapped: if (key === "tyres") standing.apart = true } }
+                    opacity: 0.55 + 0.45 * page.enter
+                    transform: Translate { y: 11 * (1 - page.enter) + 12 * page.expand }
+                    Repeater { model: standing.corners || !root.parkedKeys ? [] : root.parkedKeys.split(","); Fact {
+                        key: modelData; interactive: key === "tyres"
+                        onTapped: { wheel.corner = -1; standing.apart = true }
+                    } }
                     Repeater { model: standing.corners ? 4 : 0; Fact {
+                        id: tyre
                         label: car.corners[index]; shown: car.pressure(index); unit: "bar"; wrong: car.tyres[index].low
                         visible: !(wrong && car.low.length === 1 && page.pointed)
-                        onTapped: standing.apart = false
+                        interactive: !car.low.length
+                        property real lift: 0
+                        transform: Translate { y: lift }
+                        Component.onCompleted: if (standing.apart && !car.wrong) enter.start()
+                        SequentialAnimation { id: enter
+                            PropertyAction { property: "lift"; target: tyre; value: 12 }
+                            PauseAnimation { duration: index * 35 }
+                            NumberAnimation { property: "lift"; target: tyre; to: 0; duration: 185; easing.type: Easing.OutCubic }
+                        }
+                        onTapped: {
+                            if (standing.canInspect && car.tyres[index].known) wheel.show(index)
+                            standing.apart = false
+                        }
                     } }
                 }
             }
@@ -182,7 +223,11 @@ Item {
                 Say { visible: page.ringed; x: 66 - width; y: 622; size: 24; color: look.lowSoft; text: "0" }
                 Say { visible: page.ringed; x: 682; y: 622; size: 24; color: look.lowSoft; text: car.figure.most }
                 Figure { y: 650 }
-                Row { x: 38; y: 760; spacing: 11; Repeater { model: car.facts; Fact { key: modelData } } }
+                Row { x: 38; y: 760; spacing: 11; Repeater { model: root.driveKeys ? root.driveKeys.split(",") : []; Fact { key: modelData } } }
+            }
+            Rectangle {
+                anchors.fill: parent; color: "#000000"; opacity: (1 - sheet.away) * 0.48; visible: sheet.visible
+                MouseArea { anchors.fill: parent }
             }
             Sheet { id: sheet }
         }

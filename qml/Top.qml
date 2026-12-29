@@ -8,6 +8,6 @@ Item {
     width: 748; height: 110
     Say { id: speed; objectName: "speed"; x: 38; y: 84 - baselineOffset; size: 62; strong: true; text: car.shownSpeed }
     Say { anchors.left: speed.right; anchors.leftMargin: 8; anchors.baseline: speed.baseline; size: 28; strong: true; text: "km/h" }
-    Say { id: range; objectName: "range"; x: ends.edge - width; y: 84 - baselineOffset; size: 62; strong: true; text: car.shownRange }
+    Reading { id: range; objectName: "range"; x: ends.edge - width; y: 84 - baselineOffset; size: 62; color: look.ink; text: car.shownRange }
     Image { anchors.right: range.left; anchors.rightMargin: 12; y: 45; width: 38; height: 38; smooth: true; source: "img/i-range" + look.mark + ".png" }
 }
