@@ -46,6 +46,10 @@ Item {
     property string mode: "comfort"         // comfort, eco, dynamic, offroad: the look
     property string hour                    // day, dusk, night
     property string weather                 // clear, rain, snow
+    property int moonHeight: -1000          // degrees above the horizon; -1000: nobody knows where it stands, as for the next three
+    property int moonDirection: -1000       // degrees, 0 is north
+    property int moonPhase: -1000           // degrees: 0 new, 180 full
+    property int moonTilt: -1000            // degrees that its north leans to the left
     property int scenery: 0                 // 0: no pictures; 1: still ones; 2: the moving road too
     property string roadFiles               // where the sheets of wantsRoad's road are unpacked, ending in its name; "" until they are
     property int partsState: 0              // 0: the car does not give them; 1: it is not known yet how they look when shut; 2: partsOpen is right

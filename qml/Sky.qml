@@ -12,9 +12,7 @@ Item {
     property bool strip: false                 // of that picture only the last strip of the sky is seen, beside the headline
     property bool dusk: scene === "dusk"
     property bool night: scene === "night"
-    // The moon: height and direction in degrees, phase (0 new, 180 full), and how far its north leans to the left. Nobody tells the page yet:
-    // it hangs on the car's position, which stays in the program.
-    property var moon: null
+    property var moon: root.moonHeight === -1000 ? null : ({ height: root.moonHeight, direction: root.moonDirection, phase: root.moonPhase, tilt: root.moonTilt })
     property real side: { if (!moon) return 0; var a = (moon.direction - root.heading - (parked ? 136 : 0)) % 360; return a > 180 ? a - 360 : a < -180 ? a + 360 : a }
     property real moonX: 374 + side / 70 * 280
     Behavior on moonX { NumberAnimation { duration: 700; easing.type: Easing.InOutQuad } }

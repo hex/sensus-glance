@@ -106,6 +106,7 @@ static const wchar_t WAITING[] = L"Asked, nothing yet", EMPTY[] = L"It comes, bu
 
 static struct { int busy, fresh; Fix last; } post;       /* from that thread to Qt's */
 static Motion motion;
+static struct { unsigned time; DWORD came; } satellites;                /* the time in the last position, UTC since 1970: the unit's clock may be set to another zone */
 
 static void nothing(void) {}
 static void fix_comes(void *self, Fix fix)               /* 24 bytes by value */
@@ -155,6 +156,9 @@ static int ask_position(Source *s, int first)
   if (fresh && there) {
     Place p = { fix.longitude, fix.latitude, fix.hour * 3600 + fix.minute * 60 + fix.second };
     motion_add(&motion, p, GetTickCount());
+    Clock c = { .year = 2000 + fix.year, .month = fix.month, .day = fix.day, .hour = fix.hour, .minute = fix.minute, .second = fix.second };
+    satellites.time = clock_count(&c);
+    satellites.came = GetTickCount();
   }
   const wchar_t *note = s->note;
   if (note != COMES && fresh) note = there ? COMES : EMPTY;
@@ -235,6 +239,14 @@ static struct {
 
 static int tenths(int angle) { return (angle + (angle < 0 ? -TENTH : TENTH) / 2) / TENTH; }
 
+int source_moon(Moon *to)
+{
+  if (!satellites.time) return 0;                        /* so there is a place too */
+  const Place *p = motion.at + motion.count - 1;
+  *to = moon_at(satellites.time + (GetTickCount() - satellites.came) / 1000, tenths(p->latitude), tenths(p->longitude));
+  return 1;
+}
+
 static void weather_says(const WeatherAnswer *a, wchar_t to[SAYS_TEXT])
 {
   switch (a->state) {
@@ -245,7 +257,7 @@ static void weather_says(const WeatherAnswer *a, wchar_t to[SAYS_TEXT])
     case WEATHER_TLS_REFUSED: wsprintfW(to, L"No safe connection, error %u", a->error); break;
     case WEATHER_HTTP_ERROR: wsprintfW(to, L"Refused, status %d", a->status); break;
     case WEATHER_NOT_UNDERSTOOD: wsprintfW(to, L"Answer not understood, error %u", a->error); break;
-    case WEATHER_ANSWERED: wsprintfW(to, L"It comes"); break;
+    case WEATHER_ANSWERED: wsprintfW(to, L"Data by Open-Meteo.com, CC BY 4.0"); break;      /* its licence asks for these words */
   }
 }
 

@@ -65,6 +65,7 @@ The app asks [Open-Meteo](https://open-meteo.com/) for the weather where the car
 **How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. It adds no rule to the unit's firewall: if that blocks the connection, the weather stays unknown. Whether the unit lets it through has not been tried in a car.
 
 The page shows no weather that is more than two hours old. Until there is one, and without one, the light on the page follows the car's own day and night.
+The app works out by itself where the moon stands and its phase, from the position and the time of the satellites.
 
 | The Weather line | Means | State |
 |---|---|---|
@@ -75,7 +76,7 @@ The page shows no weather that is more than two hours old. Until there is one, a
 | `No safe connection, error 54` | the server did not prove who it is, or the unit's clock is wrong. The number is BearSSL's | 4 |
 | `Refused, status 429` | the service answered, but with no weather | 5 |
 | `Answer not understood, error 0` | cut short, too long or of another form | 6 |
-| `It comes` | the weather is there | 7 |
+| `Data by Open-Meteo.com, CC BY 4.0` | the weather is there | 7 |
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

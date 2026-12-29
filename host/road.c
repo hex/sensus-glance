@@ -107,7 +107,7 @@ static int unpack_sheet(const WIN32_FIND_DATAW *file, int *there)
   if (n >= NAME_MOST || file->nFileSizeHigh || file->nFileSizeLow > JPEG_MOST) { ihu_log(L"[road] a sheet of %s is too large", job.text); return 0; }
   memcpy(name, file->cFileName, n * sizeof *name);
   name[n] = 0;
-  wsprintfW(path, L"%sqml\\road\\%s", tile_dir(), file->cFileName);
+  wsprintfW(path, L"%sqml\\run\\%s", tile_dir(), file->cFileName);
   BYTE *jpeg = ihu_read_file(path, &bytes);
   if (!jpeg) { ihu_log(L"[road] %s cannot be read: error %u", name, GetLastError()); return 0; }
   DWORD print = print_of(jpeg, bytes);
@@ -153,7 +153,7 @@ static DWORD unpack(void *unused)
   int sheets = 0, there = 0, ok = 1, stopped = 0;
   (void)unused;
   make_room();
-  wsprintfW(path, L"%sqml\\road\\%s-*.jpg", tile_dir(), job.text);
+  wsprintfW(path, L"%sqml\\run\\%s-*.jpg", tile_dir(), job.text);
   HANDLE h = FindFirstFileW(path, &fd);
   if (h != INVALID_HANDLE_VALUE) {
     do {

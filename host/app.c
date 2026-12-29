@@ -49,7 +49,7 @@ static const char *look_load(void)
 /* ---- the page. A number it cannot know is NONE there ---- */
 
 enum { NONE = -1 };
-enum { NO_DEGREES = -100 };                              /* outside, when it is not known */
+enum { NO_DEGREES = -100, NO_MOON = -1000 };             /* outside, and the four of the moon, when they are not known */
 enum { PARTS_NONE, PARTS_NEED_SHUT, PARTS_KNOWN };       /* main.qml's partsState */
 
 static void tell(const char *name, const wchar_t *text) { tile_set_text(name, text, (int)ihu_wcslen(text)); }
@@ -61,7 +61,7 @@ static void show_look(const char *look)
   tell("mode", word);
 }
 
-/* By the sun, where the weather is known; else as the car has it */
+/* The hour is by the sun, where the weather is known; else as the car has it */
 static void show_sky(Hour by_car)
 {
   static const wchar_t *const HOUR[] = { [HOUR_UNKNOWN] = L"", [HOUR_DAY] = L"day", [HOUR_NIGHT] = L"night", [HOUR_DUSK] = L"dusk" };
@@ -71,6 +71,12 @@ static void show_sky(Hour by_car)
   tell("hour", HOUR[w ? sky_hour(w, now) : by_car]);
   tell("weather", w ? SKY[w->sky] : L"");
   tile_set("outside", w ? w->temperature : NO_DEGREES);
+  Moon moon;
+  if (!source_moon(&moon)) moon = (Moon){ NO_MOON, NO_MOON, NO_MOON, NO_MOON };
+  tile_set("moonHeight", moon.height);
+  tile_set("moonDirection", moon.direction);
+  tile_set("moonPhase", moon.phase);
+  tile_set("moonTilt", moon.tilt);
 }
 
 static void show(void)

@@ -13,7 +13,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
   - `sources.c`: the only file that calls the car's functions in the unit's DLLs, and the only one that starts `gateway.c`, `permit.c` and `weather.c`. One table, a row for each source, each with one state.
   - `gateway.c`: a network connection inside the car, on a thread of its own: to its gateway, 198.18.32.1 port 13400, with one question to the engine, the absolute manifold pressure.
   - `permit.c`, `weather.c`: the app's only connection to the internet: the unit's leave for `https://api.open-meteo.com:443/`, then one request over TLS 1.2 (`third_party/bearssl`), checked against the two roots in `weather_roots.h`. `weather_answer.c` reads the answer.
-  - `decode.c`, `motion.c`, `sky.c`: raw bytes to values, positions to a speed and a heading, the sun to an hour. No Windows in them, nor in `weather_answer.c`.
+  - `decode.c`, `motion.c`, `sky.c`, `moon.c`: raw bytes to values, positions to a speed and a heading, the sun to an hour, and where the moon stands. No Windows in them, nor in `weather_answer.c`.
   - `scenery.c`, `road.c`, `jpeg.c`: how much of the pictures the page may show, one step after the other, each under a mark until it has stood; and a road's sheets, unpacked into bitmaps.
   - `mark.c`, `keep.c`: the marks and the small files in `data\`.
   - `life.c`: the second thread, which writes down that the app lives (`data\alive`), and ends the app when a call of the car has not come back after 30 s.
@@ -28,7 +28,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - The gateway is asked by a tap only, one connection and one question each time, and only while `source_speed()` is known and 0; otherwise a running check is ended. Nothing repeats it, or asks anything else or another address. Ask the maintainer before any of that changes.
 - The weather is asked for only while the page is on the screen, every 30 minutes, 5 after a failure, and only from `api.open-meteo.com`, the one address that `permit.c` names to the unit. Ask the maintainer before another address, or anything about the car, goes out.
 - No rule of the unit's firewall is added or changed. Ask the maintainer first.
-- The position stays inside `sources.c`: not in the log, a mark, a file, or the page. Other apps can read the log. The one exception is the request for the weather, which has it in tenths of a degree.
+- The position stays inside `sources.c`: not in the log, a mark, a file, or the page. Other apps can read the log. Two exceptions: the request for the weather has it in tenths of a degree, and the page gets the moon's place in whole degrees, which must not go into the log.
 - The page shows an unknown value as a dash, never as 0 or as the last one known.
 - lysviewv2.0, car-data, car-to-ha and SPAppstore may be read for facts only: their licences do not fit this app's MIT.
 

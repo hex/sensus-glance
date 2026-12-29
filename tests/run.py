@@ -119,10 +119,10 @@ def sky():
             + unlike('midnight, and the second day at sunrise, noon and sunset', at(1798588800, 1798615033, 1798628400, 1798642836), [HOUR_NIGHT, HOUR_DUSK, HOUR_DAY, HOUR_DUSK]))
 
 
-def weather_parse():
-    """host/weather_answer.c, built for this computer: tests/weather_answer.c says what may come"""
-    exe = app.out / 'weather_answer'
-    p = subprocess.run(['clang', '-Wall', '-Werror', f'-I{HERE.parent / "host"}', '-o', str(exe), str(HERE / 'weather_answer.c'), str(HERE.parent / 'host/weather_answer.c')], capture_output=True, text=True)
+def own_test(name):
+    """tests/<name>.c with host/<name>.c, built for this computer: it says itself what may go wrong"""
+    exe = app.out / name
+    p = subprocess.run(['clang', '-Wall', '-Werror', f'-I{HERE.parent / "host"}', '-o', str(exe), str(HERE / f'{name}.c'), str(HERE.parent / f'host/{name}.c'), '-lm'], capture_output=True, text=True)
     if not p.returncode: p = subprocess.run([str(exe)], capture_output=True, text=True)
     return [p.stderr] if p.returncode else []
 
@@ -437,7 +437,7 @@ def killed():
 
 def placeless(text):
     """the lines of a run without what the clock and the speed put into them, and without those that only a slow computer gets"""
-    clock = r'^ *\d+\.\d{3} |^\[\d+\] |\d{4}-\d\d-\d\d|\d\d:\d\d:\d\d UTC|\d+ s after the unit started|\d+ ms$|(?<=gets speed )-?\d+|(?<=gets heading )-?\d+'
+    clock = r'^ *\d+\.\d{3} |^\[\d+\] |\d{4}-\d\d-\d\d|\d\d:\d\d:\d\d UTC|\d+ s after the unit started|\d+ ms$|(?<=gets speed )-?\d+|gets moon(?:Height|Direction|Tilt) -?\d+|(?<=gets heading )-?\d+'
     return {re.sub(clock, '#', ln) for ln in text.splitlines() if not re.search(r'\] asking took \d+ ms$', ln)}
 
 
@@ -557,8 +557,9 @@ def weather():
     """the weather is asked for once the pictures have stood, under a mark, with the unit's leave, which is given back. The page has it, and the hour by the sun"""
     log, bad, _ = app.unit('weather', f'{DRIVES} --weather answer --exit-after 18')
     bad += order(log, '[scenery] The pictures: 10 s on the screen', 'sim: a mark is put: asking-weather', 'sim: permit started (given)', "[weather] the unit's leave: given, 0", 'sim: weather lookup 1',
-                 '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays It comes')
-    return bad + unlike('the weather', [gets(log, n) for n in WEATHER], [['', 'snow'], ['-100', '-3'], ['', 'day', 'dusk']]) + unlike('the marks', marks('weather'), [])
+                 '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays Data by Open-Meteo.com, CC BY 4.0')
+    return bad + unlike('the weather', [gets(log, n) for n in WEATHER], [['', 'snow'], ['-100', '-3'], ['', 'day', 'dusk']]) + unlike('the marks', marks('weather'), []) \
+        + unlike('the moon at the start of 2027', [gets(log, f'moon{n}') for n in ('Height', 'Direction', 'Phase', 'Tilt')], [['-1000', '-6'], ['-1000', '106'], ['-1000', '284'], ['-1000', '-39']])      # by the same method in another program
 
 
 def weather_none():
@@ -654,7 +655,8 @@ ICONS = {f'img/{n}{end}.png' for n in ('mark', 'more', 'close') for end in ('', 
 MODES, SCENES = ('comfort', 'eco', 'dynamic', 'offroad'), ('day', 'dusk', 'night', 'rainday', 'rainnight', 'snowday', 'snownight')
 SHEETS = ('a', 'b', 'as0', 'as1', 'bs0', 'bs1')                 # of one road
 NOTHING = dict(tyre1=-1, tyre2=-1, tyre3=-1, tyre4=-1, tyreRaw1=-1, tyreRaw2=-1, tyreRaw3=-1, tyreRaw4=-1, range=-1, speed=-1, fuelNow=-1, fuelAverage=-1, heading=-1,
-               outside=-100, turbo=-1000, coolant=-1000, gearbox=-1000, lamps=-1, mode='comfort', hour='', weather='', partsState=0, partsOpen=0)
+               outside=-100, turbo=-1000, coolant=-1000, gearbox=-1000, lamps=-1, mode='comfort', hour='', weather='', partsState=0, partsOpen=0,
+               moonHeight=-1000, moonDirection=-1000, moonPhase=-1000, moonTilt=-1000)
 FULL, TILE, HIDDEN = (10, 56, 748, 856, 1), (8, 499, 748, 397, 0), (10, 56, 0, 856, 1)
 
 
@@ -959,7 +961,7 @@ def page_pictures(p):
     up(p, 'on the screen again', ['car/offroad-night.png'], watch)
 
     # the sky has a moon as soon as somebody says where it is
-    p.find('sky').setProperty('moon', dict(height=40.0, direction=60.0, phase=150.0, tilt=0.0))
+    tell(p, moonHeight=40, moonDirection=60, moonPhase=150, moonTilt=0)
     until(p, 'the moon', lambda: 'sky/moon.png' in held(p), 5, watch)
     print(f'      most in memory: {most[0] / 1e6:.0f} MB, with {most[1]}')
     if most[0] > 135e6: p.bad.append(f'{most[0] / 1e6:.0f} MB in memory at once: {most[1]}')
@@ -1035,7 +1037,7 @@ def page():
 
 
 # the parts that take a minute and more begin first, so that the others run beside them
-results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': weather_parse, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
+results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
                         'position': position, 'disk': disk, 'shut': shut, 'look': look,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())
