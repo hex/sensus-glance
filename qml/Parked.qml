@@ -15,14 +15,11 @@ Item {
     property real lit: car.lamps ? 1 : 0       // the lamps as they come on: 0 to 1
     Behavior on lit { NumberAnimation { duration: car.lamps ? 1300 : 650 } }
     function part(a, b) { var v = (lit - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; return 1 - (1 - v) * (1 - v) }
-    property real breath: 1
-    SequentialAnimation on breath { loops: Animation.Infinite; running: parked.seen; NumberAnimation { to: 1.028; duration: 9000; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 9000; easing.type: Easing.InOutSine } }
     property real seconds: 0
     NumberAnimation on seconds { from: 0; to: 3600; duration: 3600000; loops: Animation.Infinite; running: parked.seen && air.kind !== "clear" }
 
     Item {
         width: 748; height: 935; y: root.full ? -44 : -236
-        transform: Scale { origin.x: 410; origin.y: 520; xScale: parked.breath; yScale: parked.breath }
         Picture { id: picture; anchors.fill: parent; source: "img/p-" + parked.scene + ".png" }
         Calm { scene: parked.scene; running: parked.seen }
         Sky { parked: true; strip: !root.full; scene: parked.scene }
