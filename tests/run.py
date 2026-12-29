@@ -290,12 +290,16 @@ def package(name, **sheets):
     for sheet, b in sheets.items(): (run / f'{sheet.replace("_", "-")}.jpg').write_bytes(b)
 
 
+CORNERS = """import sys
+from PySide6.QtGui import QImage
+im = QImage(sys.argv[1]); w, h = im.width(), im.height()
+print(w, h, *(im.pixelColor(x, y).name() for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)) if w))"""
+
+
 def corners(path):
-    """a picture's size and the colours of its corners, as Qt reads it"""
-    from PySide6.QtGui import QImage
-    im = QImage(str(path))
-    w, h = im.width(), im.height()
-    return (w, h), [(c.red(), c.green(), c.blue()) for c in (im.pixelColor(x, y) for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)))] if w else []
+    """a picture's size and the colours of its corners, as Qt reads it: in a process of its own, for this one's Qt belongs to page() and the first thread"""
+    w, h, *colours = subprocess.run([sys.executable, '-c', CORNERS, str(path)], capture_output=True, text=True, check=True).stdout.split()
+    return (int(w), int(h)), [tuple(bytes.fromhex(c[1:])) for c in colours]
 
 
 def shows(path, size, *colours):
