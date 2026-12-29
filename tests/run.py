@@ -14,7 +14,9 @@ import shutil
 import struct
 import subprocess
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +30,22 @@ import ihu_trouble  # noqa: E402
 
 for part in (ihu_app, ihu_logs, ihu_loop, ihu_trouble): part.SIM = HERE / 'car_sim.py'      # the kit's checks run with a car too
 app = ihu_app.App(sys.argv[1], sys.argv[2], sys.argv[3:])
+
+
+AT_ONCE = threading.Semaphore(16)                                # runs of the simulator: they mostly wait for its clock, but each needs memory
+one_run = app.unit
+
+
+def unit(*args, **more):
+    with AT_ONCE: return one_run(*args, **more)
+
+
+app.unit = unit
+
+
+def side_by_side(*runs):
+    """these functions at once -> all that is wrong. None may use a run's name of another one: runs of one name share a disk"""
+    with ThreadPoolExecutor(len(runs)) as pool: return [b for bad in pool.map(lambda run: run(), runs) for b in bad]
 
 
 def unlike(what, got, want): return [] if got == want else [f'{what}: {got!r}, not {want!r}']
@@ -347,44 +365,61 @@ def scenery():
     """each step of the scenery stands under a mark until the page has had it on the screen for 10 s. The pictures wait for the first answers of the car.
     Two runs in a row that end under a mark leave that step out of the next: one may be the car that was switched off. A run that ends while the tile is hidden, or is closed, is none"""
     shown = '--state 0.3,3'
-    log, bad, _ = app.unit('scenery', f'{DRIVES} {shown} --exit-after 14')
-    bad += order(log, '[position] It comes', 'sim: a mark is put: asking-pictures', 'main.qml gets scenery 1', '[scenery] The pictures: 10 s on the screen, ', 'main.qml gets scenery 2')
-    stood = seconds(log, '[scenery] The pictures: 10 s on') - seconds(log, '[scenery] Up to step 1: memory in use 50 % of 1024 MB')
-    bad += [f'the pictures stood after {stood:.1f} s'] * (not 9.7 < stood < 11.5) + unlike('the marks', scenery_marks('scenery'), [])
-    # the page needs 8 s to load them: they have stood for some 4 s when the run ends
-    log, more, _ = app.unit('scenery-slow', f'{DRIVES} {shown} --loads 8 --exit-after 14')
-    bad += more + unlike('the scenery while it loads', gets(log, 'scenery'), ['1']) + unlike('the marks', scenery_marks('scenery-slow'), ['asking-pictures'])
-    # ends while they are shown, and before 10 s
-    log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 6')
-    bad += more + unlike('the scenery', gets(log, 'scenery'), ['1']) + unlike('the marks after that end', scenery_marks('scenery-ended'), ['asking-pictures'])
-    log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 6')
-    bad += more + unlike('the scenery after one end', gets(log, 'scenery'), ['1'])
-    for _ in range(2):
-        log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 4')
-        bad += more + unlike('the scenery after two ends', gets(log, 'scenery'), []) + lacks(log, '[scenery] The pictures: left out, two runs ended within the first 10 s of it on the screen')
-    (app.data('scenery-ended') / 'asking-pictures').write_bytes(b'0.0.9')
-    log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --close-at 4')
-    bad += more + unlike('the scenery after an update', gets(log, 'scenery'), ['1']) + unlike('the marks of an app that was closed', scenery_marks('scenery-ended'), [])
-    # hidden after some 3 s: the page gives all of it back, no mark stands, and the time that it is hidden is not counted
-    log, more, _ = app.unit('scenery-hidden', f'{DRIVES} {shown} --state 5,2 --exit-after 20')
-    bad += more + unlike('the scenery of a page that is hidden', gets(log, 'scenery'), ['1', '0']) + unlike('its width', gets(log, 'placeWidth'), ['748', '0']) + unlike('its marks', scenery_marks('scenery-hidden'), [])
-    log, more, _ = app.unit('scenery-hidden', f'{DRIVES} {shown} --state 6,2 --state 8,3 --exit-after 17')
-    return bad + more + unlike('the scenery of a page that comes back', gets(log, 'scenery'), ['1', '0', '1', '2']) + unlike('its width', gets(log, 'placeWidth'), ['748', '0', '748'])
+    def stands():
+        log, bad, _ = app.unit('scenery', f'{DRIVES} {shown} --exit-after 14')
+        bad += order(log, '[position] It comes', 'sim: a mark is put: asking-pictures', 'main.qml gets scenery 1', '[scenery] The pictures: 10 s on the screen, ', 'main.qml gets scenery 2')
+        stood = seconds(log, '[scenery] The pictures: 10 s on') - seconds(log, '[scenery] Up to step 1: memory in use 50 % of 1024 MB')
+        bad += [f'the pictures stood after {stood:.1f} s'] * (not 9.7 < stood < 11.5) + unlike('the marks', scenery_marks('scenery'), [])
+        return bad
+
+    def slow():
+        # the page needs 8 s to load them: they have stood for some 4 s when the run ends
+        log, more, _ = app.unit('scenery-slow', f'{DRIVES} {shown} --loads 8 --exit-after 14')
+        return more + unlike('the scenery while it loads', gets(log, 'scenery'), ['1']) + unlike('the marks', scenery_marks('scenery-slow'), ['asking-pictures'])
+
+    def ended():
+        # ends while they are shown, and before 10 s
+        log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 6')
+        bad = more + unlike('the scenery', gets(log, 'scenery'), ['1']) + unlike('the marks after that end', scenery_marks('scenery-ended'), ['asking-pictures'])
+        log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 6')
+        bad += more + unlike('the scenery after one end', gets(log, 'scenery'), ['1'])
+        for _ in range(2):
+            log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 4')
+            bad += more + unlike('the scenery after two ends', gets(log, 'scenery'), []) + lacks(log, '[scenery] The pictures: left out, two runs ended within the first 10 s of it on the screen')
+        (app.data('scenery-ended') / 'asking-pictures').write_bytes(b'0.0.9')
+        log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --close-at 4')
+        return bad + more + unlike('the scenery after an update', gets(log, 'scenery'), ['1']) + unlike('the marks of an app that was closed', scenery_marks('scenery-ended'), [])
+
+    def hidden():
+        # hidden after some 3 s: the page gives all of it back, no mark stands, and the time that it is hidden is not counted
+        log, more, _ = app.unit('scenery-hidden', f'{DRIVES} {shown} --state 5,2 --exit-after 20')
+        bad = more + unlike('the scenery of a page that is hidden', gets(log, 'scenery'), ['1', '0']) + unlike('its width', gets(log, 'placeWidth'), ['748', '0']) + unlike('its marks', scenery_marks('scenery-hidden'), [])
+        log, more, _ = app.unit('scenery-hidden', f'{DRIVES} {shown} --state 6,2 --state 8,3 --exit-after 17')
+        return bad + more + unlike('the scenery of a page that comes back', gets(log, 'scenery'), ['1', '0', '1', '2']) + unlike('its width', gets(log, 'placeWidth'), ['748', '0', '748'])
+
+    return side_by_side(stands, slow, ended, hidden)
 
 
 def scenery_memory():
     """no step up from 70 % of the memory in use, a step back from 85 %, and none up again in the minute after that. A second step
     back comes only when the first has had three seconds to free what it can"""
-    log, bad, _ = app.unit('scenery-memory', f'{DRIVES} --state 0.3,3 --memory 0,70 --memory 4,69 --memory 7,84 --memory 17,69 --memory 20,85 --memory 22,50 --memory 81,84 --memory 85,85 --exit-after 93')
-    told = [(float(t), n) for t, n in re.findall(r'^ *(\d+\.\d+) \[scenery\] (?:Up to|Back to) step (\d)', log, re.M)]
-    bad += unlike('the steps', [n for _, n in told], ['1', '2', '1', '2', '1', '0'])
-    if len(told) == 6: bad += [f'step {n} came at {t} s, not from {a} to {b}' for (t, n), (a, b) in zip(told, ((4, 5), (17, 18), (20, 21), (80, 81), (85, 86), (88, 89.5))) if not a <= t <= b]
-    bad += lacks(log, '[scenery] Step 1 waits: memory in use 70 % of 1024 MB', '[scenery] Back to step 1: memory in use 85 % of 1024 MB') + unlike('the scenery', gets(log, 'scenery'), ['1', '2', '1', '2', '1', '0'])
-    # the pictures go back before they have stood: they are on trial no more
-    log, more, _ = app.unit('scenery-back', f'{DRIVES} --state 0.3,3 --memory 0,50 --memory 5,85 --exit-after 9')
-    bad += more + unlike('the scenery', gets(log, 'scenery'), ['1', '0']) + unlike('the marks after a step back', scenery_marks('scenery-back'), [])
-    log, more, _ = app.unit('scenery-full-disk', f'{DRIVES} --state 0.3,3 --fail full --exit-after 5')
-    return bad + more + unlike('the scenery on a disk that takes no mark', gets(log, 'scenery'), []) + unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: ').count('asking-pictures'), 1)
+    def steps():
+        log, bad, _ = app.unit('scenery-memory', f'{DRIVES} --state 0.3,3 --memory 0,70 --memory 4,69 --memory 7,84 --memory 17,69 --memory 20,85 --memory 22,50 --memory 81,84 --memory 85,85 --exit-after 93')
+        told = [(float(t), n) for t, n in re.findall(r'^ *(\d+\.\d+) \[scenery\] (?:Up to|Back to) step (\d)', log, re.M)]
+        bad += unlike('the steps', [n for _, n in told], ['1', '2', '1', '2', '1', '0'])
+        if len(told) == 6: bad += [f'step {n} came at {t} s, not from {a} to {b}' for (t, n), (a, b) in zip(told, ((4, 5), (17, 18), (20, 21), (80, 81), (85, 86), (88, 89.5))) if not a <= t <= b]
+        return bad + lacks(log, '[scenery] Step 1 waits: memory in use 70 % of 1024 MB', '[scenery] Back to step 1: memory in use 85 % of 1024 MB') + unlike('the scenery', gets(log, 'scenery'), ['1', '2', '1', '2', '1', '0'])
+
+    def back():
+        # the pictures go back before they have stood: they are on trial no more
+        log, more, _ = app.unit('scenery-back', f'{DRIVES} --state 0.3,3 --memory 0,50 --memory 5,85 --exit-after 9')
+        return more + unlike('the scenery', gets(log, 'scenery'), ['1', '0']) + unlike('the marks after a step back', scenery_marks('scenery-back'), [])
+
+    def full_disk():
+        log, more, _ = app.unit('scenery-full-disk', f'{DRIVES} --state 0.3,3 --fail full --exit-after 5')
+        return more + unlike('the scenery on a disk that takes no mark', gets(log, 'scenery'), []) + unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: ').count('asking-pictures'), 1)
+
+    return side_by_side(steps, back, full_disk)
 
 
 def package(name, **sheets):
@@ -443,23 +478,34 @@ def road():
 
 def road_wishes():
     """the page gets the road that it wants last, and never the name of one whose files are gone. One that it no longer wants is no longer on trial"""
-    package('road-wishes', comfort_day_as0=SHEET, comfort_day_b=SHEET, eco_day_b=OTHER)
-    log, bad, _ = app.unit('road-wishes', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --signal 13.6,wantsRoad,eco-day --signal 14.2,wantsRoad,comfort-day --signal 18,wantsRoad,eco-day --exit-after 21')
-    bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day']) + order(log, '[road] comfort-day: stopped after 1 sheets', '[road] comfort-day: 2 sheets, 1 of them were there')
-    bad += unlike('the files', sorted(f.name for f in (app.data('road-wishes') / 'road').iterdir()), ['eco-day-b.bmp'])
-    package('road-parked', comfort_day_b=SHEET)
-    long = 'comfort-' * 5
-    log, more, _ = app.unit('road-parked', f'{ROLLS} --signal 12.4,wantsRoad,..\\comfort --signal 12.6,wantsRoad,Comfort-day --signal 12.8,wantsRoad,{long} --signal 13,wantsRoad,comfort-day --signal 16,wantsRoad, --exit-after 18')
-    bad += more + unlike('the roads of a car that stops', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '']) + unlike('its marks', scenery_marks('road-parked'), [])
-    bad += unlike('names that are none', log.count('[scenery] The page wants a road that has no road\'s name'), 3) + unlike('the roads that were unpacked', len(re.findall(r'\] \[road\]|\d \[road\]', log)), 1)
-    for name, over in ('road-parked-early', '--signal 14,wantsRoad,'), ('road-hidden-early', '--state 14,2'):      # while the first of its two sheets is written
-        package(name, comfort_day_as0=SHEET, comfort_day_b=SHEET)
-        log, more, _ = app.unit(name, f'{ROLLS} --slow-sheet 3 --signal 13,wantsRoad,comfort-day {over} --exit-after 18')
-        bad += more + unlike(f'{name}, the road', lines_with(log, '[road]'), ['comfort-day: stopped after 1 sheets']) + unlike('its name on the page', gets(log, 'roadFiles'), []) + unlike('its marks', scenery_marks(name), [])
-    package('road-memory', comfort_day_b=SHEET)
-    log, more, _ = app.unit('road-memory', f'{ROLLS} --memory 12.5,70 --memory 16,69 --signal 13,wantsRoad,comfort-day --exit-after 18')
-    at = seconds(log, '[road] comfort-day: 1 sheets')
-    return bad + more + [f'with 70 % of the memory in use the road came at {at} s, not after 16'] * (not 16 <= at <= 17.5)
+    def last():
+        package('road-wishes', comfort_day_as0=SHEET, comfort_day_b=SHEET, eco_day_b=OTHER)
+        log, bad, _ = app.unit('road-wishes', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --signal 13.6,wantsRoad,eco-day --signal 14.2,wantsRoad,comfort-day --signal 18,wantsRoad,eco-day --exit-after 21')
+        bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day']) + order(log, '[road] comfort-day: stopped after 1 sheets', '[road] comfort-day: 2 sheets, 1 of them were there')
+        return bad + unlike('the files', sorted(f.name for f in (app.data('road-wishes') / 'road').iterdir()), ['eco-day-b.bmp'])
+
+    def parked():
+        package('road-parked', comfort_day_b=SHEET)
+        long = 'comfort-' * 5
+        log, more, _ = app.unit('road-parked', f'{ROLLS} --signal 12.4,wantsRoad,..\\comfort --signal 12.6,wantsRoad,Comfort-day --signal 12.8,wantsRoad,{long} --signal 13,wantsRoad,comfort-day --signal 16,wantsRoad, --exit-after 18')
+        bad = more + unlike('the roads of a car that stops', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '']) + unlike('its marks', scenery_marks('road-parked'), [])
+        return bad + unlike('names that are none', log.count('[scenery] The page wants a road that has no road\'s name'), 3) + unlike('the roads that were unpacked', len(re.findall(r'\] \[road\]|\d \[road\]', log)), 1)
+
+    def early():
+        bad = []
+        for name, over in ('road-parked-early', '--signal 14,wantsRoad,'), ('road-hidden-early', '--state 14,2'):      # while the first of its two sheets is written
+            package(name, comfort_day_as0=SHEET, comfort_day_b=SHEET)
+            log, more, _ = app.unit(name, f'{ROLLS} --slow-sheet 3 --signal 13,wantsRoad,comfort-day {over} --exit-after 18')
+            bad += more + unlike(f'{name}, the road', lines_with(log, '[road]'), ['comfort-day: stopped after 1 sheets']) + unlike('its name on the page', gets(log, 'roadFiles'), []) + unlike('its marks', scenery_marks(name), [])
+        return bad
+
+    def memory():
+        package('road-memory', comfort_day_b=SHEET)
+        log, more, _ = app.unit('road-memory', f'{ROLLS} --memory 12.5,70 --memory 16,69 --signal 13,wantsRoad,comfort-day --exit-after 18')
+        at = seconds(log, '[road] comfort-day: 1 sheets')
+        return more + [f'with 70 % of the memory in use the road came at {at} s, not after 16'] * (not 16 <= at <= 17.5)
+
+    return side_by_side(last, parked, early, memory)
 
 
 def road_broken():
@@ -581,18 +627,25 @@ def position():
 def hung():
     """a call of the car that never comes back: after 30 s the app ends itself, the stick has the reason, and the next run leaves that source out.
     Qt's thread standing still for as long with no call open is the unit's doing, and the app goes on"""
-    log, bad, root = app.unit('hung', '--slow 0,100 --exit-after 40')
-    bad = [b for b in bad if b != 'exit code 3'] + ['the app did not end itself'] * ('exit code 3' not in bad)
-    stick = ''.join(f.read_text() for f in (root / 'UH1').glob('Glance.log'))
-    bad += lacks(stick, '[alive] A call of the car has not come back for 30 s: the app ends') + unlike('the mark', marks('hung'), ['asking-live'])
-    log, more, _ = app.unit('hung', '--exit-after 4')
-    bad += more + lacks(log, '[live] Left out: the app ended while asking it', '[more] Works')
-    log, more, _ = app.unit('hung-end', '--close-at 3 --slow-end 100 --exit-after 45')
-    bad += [b for b in more if b != 'exit code 3'] + ['the app that was closed did not end itself'] * ('exit code 3' not in more) + lacks(log, '[alive] A call of the car has not come back for 30 s: the app ends')
-    log, more, _ = app.unit('hung-not', '--stalls 3,35 --exit-after 42')
-    said = [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t]
-    if len(said) != 2 or said[0] != "The window's thread has been still for 3 s" or not re.fullmatch(r"The window's thread goes on, after 3[56] s", said[1]): more.append(f'the window was held: {said}')
-    return bad + more + lacks(log, '--exit-after reached')
+    def asked():
+        log, bad, root = app.unit('hung', '--slow 0,100 --exit-after 40')
+        bad = [b for b in bad if b != 'exit code 3'] + ['the app did not end itself'] * ('exit code 3' not in bad)
+        stick = ''.join(f.read_text() for f in (root / 'UH1').glob('Glance.log'))
+        bad += lacks(stick, '[alive] A call of the car has not come back for 30 s: the app ends') + unlike('the mark', marks('hung'), ['asking-live'])
+        log, more, _ = app.unit('hung', '--exit-after 4')
+        return bad + more + lacks(log, '[live] Left out: the app ended while asking it', '[more] Works')
+
+    def closed():
+        log, more, _ = app.unit('hung-end', '--close-at 3 --slow-end 100 --exit-after 45')
+        return [b for b in more if b != 'exit code 3'] + ['the app that was closed did not end itself'] * ('exit code 3' not in more) + lacks(log, '[alive] A call of the car has not come back for 30 s: the app ends')
+
+    def held():
+        log, more, _ = app.unit('hung-not', '--stalls 3,35 --exit-after 42')
+        said = [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t]
+        if len(said) != 2 or said[0] != "The window's thread has been still for 3 s" or not re.fullmatch(r"The window's thread goes on, after 3[56] s", said[1]): more.append(f'the window was held: {said}')
+        return more + lacks(log, '--exit-after reached')
+
+    return side_by_side(asked, closed, held)
 
 
 def disk():
@@ -617,34 +670,49 @@ def weather():
 
 def weather_none():
     """whatever keeps the weather away is said, the page has none of it, and neither the mark nor the unit's leave stays. No leave is no reason not to try"""
-    bad = []
-    for scene, permit, leave, says in (('blocked --firewall missing', 'refused', 'refused, 5', 'Blocked by the unit, error 10013'), ('wrong-name', 'silent', 'no word in 2 s, 1', 'No safe connection, error 56'),
-                                       ('expired', 'busy', 'another app is asking, 0', 'No safe connection, error 54'), ('untrusted', 'missing', 'cannot be asked for, 127', 'No safe connection, error 62'),
-                                       ('429', 'given', 'given, 0', 'Refused, status 429')):
+    def kept_away(scene, permit, leave, says):
         name = f'weather-{scene.split()[0]}'
         log, more, _ = app.unit(name, f'{DRIVES} --weather {scene} --permit {permit} --exit-after 19')
-        bad += more + order(log, f"[weather] the unit's leave: {leave}\n", f'main.qml gets weatherSays {says}\n') + unlike(f'{scene}: the weather', [gets(log, n) for n in WEATHER], [[''], ['-100'], ['', 'night']]) + unlike(f'{scene}: the marks', marks(name), [])
-    log, more, _ = app.unit('weather-closed', f'{DRIVES} --weather silent --close-at 15')
-    bad += more + lacks(log, 'sim: weather waiting', 'sim: permit returned', 'sim: weather closed') + unlike('the marks of an app that is closed while it asks', marks('weather-closed'), [])
-    # hidden before the unit has said whether it lets the request out: nothing goes out until the page is on the screen again
-    log, more, _ = app.unit('weather-hidden', f'{DRIVES} --state 0.3,3 --weather answer --permit silent --state 13.2,2 --state 18,3 --exit-after 23')
-    bad += more + order(log, 'sim: a mark is put: asking-weather', 'main.qml gets placeWidth 0', 'main.qml gets weatherSays Not asked: the page was shut\n', 'main.qml gets placeWidth 748', 'sim: weather lookup 1', '[weather] state 7, ') + unlike('the marks of a page that was hidden', marks('weather-hidden'), [])
-    log, more, _ = app.unit('weather-nowhere', '--weather answer --exit-after 15')
-    return bad + more + unlike('lookups without a position', log.count('sim: weather lookup'), 0) + lacks(log, 'main.qml gets weatherSays Not asked yet')
+        return more + order(log, f"[weather] the unit's leave: {leave}\n", f'main.qml gets weatherSays {says}\n') + unlike(f'{scene}: the weather', [gets(log, n) for n in WEATHER], [[''], ['-100'], ['', 'night']]) + unlike(f'{scene}: the marks', marks(name), [])
+
+    scenes = (('blocked --firewall missing', 'refused', 'refused, 5', 'Blocked by the unit, error 10013'), ('wrong-name', 'silent', 'no word in 2 s, 1', 'No safe connection, error 56'),
+              ('expired', 'busy', 'another app is asking, 0', 'No safe connection, error 54'), ('untrusted', 'missing', 'cannot be asked for, 127', 'No safe connection, error 62'),
+              ('429', 'given', 'given, 0', 'Refused, status 429'))
+
+    def closed():
+        log, more, _ = app.unit('weather-closed', f'{DRIVES} --weather silent --close-at 15')
+        return more + lacks(log, 'sim: weather waiting', 'sim: permit returned', 'sim: weather closed') + unlike('the marks of an app that is closed while it asks', marks('weather-closed'), [])
+
+    def hidden():
+        # hidden before the unit has said whether it lets the request out: nothing goes out until the page is on the screen again
+        log, more, _ = app.unit('weather-hidden', f'{DRIVES} --state 0.3,3 --weather answer --permit silent --state 13.2,2 --state 18,3 --exit-after 23')
+        return more + order(log, 'sim: a mark is put: asking-weather', 'main.qml gets placeWidth 0', 'main.qml gets weatherSays Not asked: the page was shut\n', 'main.qml gets placeWidth 748', 'sim: weather lookup 1', '[weather] state 7, ') + unlike('the marks of a page that was hidden', marks('weather-hidden'), [])
+
+    def nowhere():
+        log, more, _ = app.unit('weather-nowhere', '--weather answer --exit-after 15')
+        return more + unlike('lookups without a position', log.count('sim: weather lookup'), 0) + lacks(log, 'main.qml gets weatherSays Not asked yet')
+
+    return side_by_side(*(lambda s=s: kept_away(*s) for s in scenes), closed, hidden, nowhere)
 
 
 def weather_firewall():
     """a refused connection opens the unit's firewall for this app, once in a run, and the weather is asked for again. The rule goes when the app is closed. The simulator checks the rule itself"""
-    log, bad, _ = app.unit('weather-firewall', f'{DRIVES} --weather blocked --firewall open --close-at 24')
-    bad += order(log, 'sim: a mark is put: asking-weather', "[weather] the unit's leave: given, 0", 'sim: weather lookup 1', 'sim: weather firewall open', "[weather] the unit's firewall: open for this app\n", 'sim: weather lookup 2',
-                 '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays Data by Open-Meteo.com, CC BY 4.0', 'sim: weather firewall closed') + unlike('the marks', marks('weather-firewall'), [])
-    for scene, says, lookups in (('blocked', 'open for this app', 2), ('second', 'refused, UDP 53, 5', 1), ('exists', 'refused, sublayer, 2150760457', 1)):
+    def opened():
+        log, bad, _ = app.unit('weather-firewall', f'{DRIVES} --weather blocked --firewall open --close-at 24')
+        return bad + order(log, 'sim: a mark is put: asking-weather', "[weather] the unit's leave: given, 0", 'sim: weather lookup 1', 'sim: weather firewall open', "[weather] the unit's firewall: open for this app\n", 'sim: weather lookup 2',
+                     '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays Data by Open-Meteo.com, CC BY 4.0', 'sim: weather firewall closed') + unlike('the marks', marks('weather-firewall'), [])
+
+    def scene_says(scene, says, lookups):
         name = f'weather-firewall-{scene}'
         log, more, _ = app.unit(name, f'{DRIVES} --weather blocked --firewall {scene} --close-at 24')
-        bad += more + order(log, f"[weather] the unit's firewall: {says}\n", 'main.qml gets weatherSays Blocked by the unit, error 10013\n') + unlike(f'{scene}: the lookups', log.count('sim: weather lookup'), lookups) + unlike(f'{scene}: the marks', marks(name), [])
-    # five minutes later the connection is refused again, and the firewall is left alone
-    log, more, _ = app.unit('weather-firewall-once', f'{DRIVES} --fixes 8 --weather blocked --firewall second --pause 20,320 --close-at 345')
-    return bad + more + unlike('the lookups five minutes later', log.count('sim: weather lookup'), 2) + unlike('how often the firewall was asked', log.count("[weather] the unit's firewall: "), 1)
+        return more + order(log, f"[weather] the unit's firewall: {says}\n", 'main.qml gets weatherSays Blocked by the unit, error 10013\n') + unlike(f'{scene}: the lookups', log.count('sim: weather lookup'), lookups) + unlike(f'{scene}: the marks', marks(name), [])
+
+    def once():
+        # five minutes later the connection is refused again, and the firewall is left alone
+        log, more, _ = app.unit('weather-firewall-once', f'{DRIVES} --fixes 8 --weather blocked --firewall second --pause 20,320 --close-at 345')
+        return more + unlike('the lookups five minutes later', log.count('sim: weather lookup'), 2) + unlike('how often the firewall was asked', log.count("[weather] the unit's firewall: "), 1)
+
+    return side_by_side(opened, lambda: scene_says('blocked', 'open for this app', 2), lambda: scene_says('second', 'refused, UDP 53, 5', 1), lambda: scene_says('exists', 'refused, sublayer, 2150760457', 1), once)
 
 
 def weather_ended():
@@ -659,13 +727,19 @@ def weather_ended():
 
 def weather_again():
     """five minutes after one that failed it is asked for again, not before. What is older than two hours is shown no more"""
-    bad = []
-    for later, lookups in (280, 1), (320, 2):
-        name = f'weather-after-{later}'
-        log, more, _ = app.unit(name, f'{DRIVES} --fixes 8 --weather names --pause 16,{later} --exit-after {19 + later}')
-        bad += more + unlike(f'the lookups {later} s later', log.count('sim: weather lookup'), lookups)
-    log, more, _ = app.unit('weather-old', f'{DRIVES} --fixes 8 --weather answer --pause 17,7300 --exit-after 7321')
-    return bad + more + unlike('the weather of a car that slept', [gets(log, n) for n in WEATHER[:2]], [['', 'snow', '', 'snow'], ['-100', '-3', '-100', '-3']])
+    def failed():
+        bad = []
+        for later, lookups in (280, 1), (320, 2):
+            name = f'weather-after-{later}'
+            log, more, _ = app.unit(name, f'{DRIVES} --fixes 8 --weather names --pause 16,{later} --exit-after {19 + later}')
+            bad += more + unlike(f'the lookups {later} s later', log.count('sim: weather lookup'), lookups)
+        return bad
+
+    def old():
+        log, more, _ = app.unit('weather-old', f'{DRIVES} --fixes 8 --weather answer --pause 17,7300 --exit-after 7321')
+        return more + unlike('the weather of a car that slept', [gets(log, n) for n in WEATHER[:2]], [['', 'snow', '', 'snow'], ['-100', '-3', '-100', '-3']])
+
+    return side_by_side(failed, old)
 
 
 QML_RULES = (                                                   # what it is, and how it looks; the last two look into texts too
@@ -1297,7 +1371,7 @@ def page_profile(p):
     until(p, 'profile closed', lambda: not p.find('sheet').isVisible())
 
 
-def page():
+def page(*parts):
     """qml/ in the PC's Qt 6. Each part says what it is for: what could go wrong there without anybody noticing"""
     p = app.page()
     if p.bad: return p.result()
@@ -1305,13 +1379,28 @@ def page():
     im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
-    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn, page_profile, page_tile, page_touch: part(p)
+    for part in parts: part(p)
     return p.result()
 
 
-# the parts that take a minute and more begin first, so that the others run beside them
-results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
-                        'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile})
-results.update(app.usual())
-if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
+PAGES = {'page-drives': (page_words, page_drives, page_sheet, page_tabs), 'page-fits': (page_fits,), 'page-pictures': (page_pictures,), 'page-tile': (page_torn, page_profile, page_tile, page_touch)}
+
+
+def page_apart(name):
+    """that part of PAGES in a program of its own: Qt wants the first thread of one"""
+    p = subprocess.run([sys.executable, __file__, str(app.pkg), str(app.out / name), 'page', name], capture_output=True, text=True, timeout=600)
+    said = [ln for ln in p.stdout.splitlines() if ln.startswith(('PASS', 'FAIL'))]
+    return [] if p.returncode == 0 and said == [f'PASS  {name}'] else [p.stdout + p.stderr]
+
+
+JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
+                        'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile}
+alone = [n for n in PAGES if n in app.only]
+if alone: app.report({n: page(*PAGES[n]) for n in alone})           # as page_apart calls it, or by hand
+JOBS.update({n: lambda n=n: page_apart(n) for n in PAGES if not app.only or 'page' in app.only})
+JOBS = {n: job for n, job in JOBS.items() if not app.only or n in app.only or n in PAGES}
+with ThreadPoolExecutor(len(JOBS) + 1) as pool:
+    usual = pool.submit(app.usual)
+    waiting = {n: pool.submit(job) for n, job in JOBS.items()}
+    results = {n: w.result() for n, w in waiting.items()} | usual.result()
 app.report(results)
