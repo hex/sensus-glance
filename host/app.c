@@ -2,6 +2,7 @@
  * Car Data's side of the program: the moments that the kit's tile.cpp calls (kit/host/tile.h), and what the page is told. */
 #include "clock.h"
 #include "decode.h"
+#include "keep.h"
 #include "life.h"
 #include "log.h"
 #include "sources.h"
@@ -11,36 +12,19 @@
 
 static BYTE shut[PARTS];
 static int shut_known;
-static void shut_path(wchar_t to[320]) { wsprintfW(to, L"%sdata\\shut", tile_base()); }
 
 static void shut_load(void)
 {
-  wchar_t path[320];
-  DWORD got = 0;
-  shut_path(path);
-  HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-  if (f == INVALID_HANDLE_VALUE) return;
-  shut_known = GetFileSize(f, 0) == PARTS && ReadFile(f, shut, PARTS, &got, 0) && got == PARTS;
-  if (!shut_known) ihu_log(L"[shut] data\\shut has not %d bytes: left out", PARTS);
-  CloseHandle(f);
+  int bytes = keep_read(L"shut", shut, PARTS);
+  shut_known = bytes == PARTS;
+  if (bytes >= 0 && !shut_known) ihu_log(L"[shut] data\\shut has not %d bytes: left out", PARTS);
 }
 
 static int shut_save(const BYTE *more)                   /* 0: it could not be kept */
 {
-  wchar_t path[320];
-  DWORD put = 0;
-  shut_path(path);
-  HANDLE f = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);      /* in place: over a baseline that is there it needs no room on a full disk */
-  if (f != INVALID_HANDLE_VALUE && GetFileSize(f, 0) > PARTS) {      /* not this app's file. Emptied first: shut_load takes PARTS bytes and no more */
-    CloseHandle(f);
-    f = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-  }
-  if (f == INVALID_HANDLE_VALUE) return 0;
-  int ok = WriteFile(f, more, PARTS, &put, 0) && put == PARTS;
-  FlushFileBuffers(f);
-  CloseHandle(f);
-  if (ok) { memcpy(shut, more, PARTS); shut_known = 1; }
-  return ok;
+  if (!keep_write(L"shut", more, PARTS)) return 0;
+  memcpy(shut, more, PARTS);
+  return shut_known = 1;
 }
 
 /* ---- the page. A number it cannot know is NONE there ---- */

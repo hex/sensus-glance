@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "life.h"
 #include "clock.h"
+#include "keep.h"
 #include "log.h"
 #include "tile.h"
 
@@ -17,7 +18,6 @@ static struct {
 
 static void lock(void) { while (__atomic_exchange_n(&life.busy, 1, __ATOMIC_ACQUIRE)) Sleep(1); }
 static void unlock(void) { __atomic_store_n(&life.busy, 0, __ATOMIC_RELEASE); }
-static void path_of(wchar_t to[320]) { wsprintfW(to, L"%sdata\\alive", tile_base()); }
 
 /* CE may begin its clock up to three minutes before zero */
 static DWORD uptime(void) { DWORD t = GetTickCount(); return t >= (DWORD)-180000 ? 0 : t / 1000; }
@@ -30,19 +30,6 @@ static void describe(const Life *l, wchar_t to[BEFORE_TEXT])
             l->at.year, l->at.month, l->at.day, l->at.hour, l->at.minute, l->at.second);
 }
 
-static int save(const Life *l)
-{
-  wchar_t path[320];
-  DWORD put = 0;
-  path_of(path);
-  HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);      /* in place: needs no room on a full disk */
-  if (f == INVALID_HANDLE_VALUE) return 0;
-  int ok = WriteFile(f, l, sizeof *l, &put, 0) && put == sizeof *l;
-  FlushFileBuffers(f);
-  CloseHandle(f);
-  return ok;
-}
-
 /* From either thread. After the last word there is no other */
 static void tell(int ended)
 {
@@ -51,7 +38,7 @@ static void tell(int ended)
   if (life.begun && !life.over) {
     Life l = { LIFE_KIND, __atomic_load_n(&life.state, __ATOMIC_RELAXED), ended, uptime(), clock_now() };
     life.over = ended;
-    if (!save(&l) && !life.trouble++) ihu_log(L"[alive] data\\alive cannot be written: error %u", GetLastError());
+    if (!keep_write(L"alive", &l, sizeof l) && !life.trouble++) ihu_log(L"[alive] data\\alive cannot be written: error %u", GetLastError());
     describe(&l, text);
     if (!ended) ihu_log(L"[alive] %s", text);
   }
@@ -93,13 +80,9 @@ static DWORD watch(void *arg)
 
 void life_begin(wchar_t before[BEFORE_TEXT])
 {
-  wchar_t path[320], text[BEFORE_TEXT];
+  wchar_t text[BEFORE_TEXT];
   Life l;
-  DWORD got = 0;
-  path_of(path);
-  HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-  int known = f != INVALID_HANDLE_VALUE && GetFileSize(f, 0) == sizeof l && ReadFile(f, &l, sizeof l, &got, 0) && got == sizeof l && l.kind == LIFE_KIND;
-  if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+  int known = keep_read(L"alive", &l, sizeof l) == sizeof l && l.kind == LIFE_KIND;
   if (known) describe(&l, text);
   if (!known) wsprintfW(before, L"No run before this one is known");
   else if (l.ended) wsprintfW(before, L"The run before ended in good order: %s", text);       /* with the time: two such runs in a row are told apart by it */
