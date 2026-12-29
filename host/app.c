@@ -5,6 +5,7 @@
 #include "keep.h"
 #include "life.h"
 #include "log.h"
+#include "scenery.h"
 #include "sources.h"
 #include "tile.h"
 
@@ -153,6 +154,7 @@ void on_start(void)
   shut_load();
   show_look(look_load());
   sources_begin();
+  scenery_begin();
   show();
 }
 
@@ -161,7 +163,11 @@ void on_beat(void)
   life_beat();
   if (sources_beat()) show();
   show_way();
+  Speed s = source_speed();
+  scenery_beat(s.known && s.kmh);
 }
 
+void on_shown(int shown) { scenery_shown(shown); }
+void on_frame(void) { scenery_frame(); }
 void on_placed(const TilePlace *place) { life_state(place->state); }
-void on_end(void) { life_end(); sources_end(); }
+void on_end(void) { life_end(); scenery_end(); sources_end(); }

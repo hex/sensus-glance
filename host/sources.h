@@ -16,6 +16,7 @@ enum { RAW_TEXT = 220, SAYS_TEXT = 80 };
 void sources_begin(void);                                /* once: leaves out those whose mark a run before has left */
 int sources_beat(void);                                  /* asks one that is due. 1: a value or a state is another than before */
 void sources_ask_now(void);                              /* all that have answered before: what follows is of this moment */
+int sources_tried(void);                                 /* no first call of the car is still to come or under way */
 void source_ask_gateway(void);                           /* after a tap, and only then: one question to the engine, if the car is known to stand still */
 const BYTE *source_block(SourceId id);                   /* the bytes of its known block, or 0 */
 void source_raw(SourceId id, wchar_t to[RAW_TEXT]);      /* its raw numbers, each group after the place of its first byte */

@@ -114,7 +114,9 @@ def gets(log, name):
 def lacks(log, *texts): return [f'no {t!r} in the log' for t in texts if t not in log]
 
 
-def marks(name): return [f.name for f in app.data(name).glob('asking-*')]
+SCENERY_MARKS = 'asking-pictures', 'asking-road'
+def marks(name): return [f.name for f in app.data(name).glob('asking-*') if f.name not in SCENERY_MARKS]      # of the car's sources
+def scenery_marks(name): return sorted(f.name for f in app.data(name).glob('asking-*') if f.name in SCENERY_MARKS)
 
 
 def skipped():
@@ -224,6 +226,142 @@ def look():
         *got, more = kept(name, before, args)
         bad += more + unlike(f'{name} {args}', tuple(got), want)
     return bad + app.has('look-none', '[look] eco is not kept: error 112')
+
+
+DRIVES = '--drive=50.1,20.1,50,90'                              # the position comes after a second: from then on the ladder of the scenery may begin
+
+
+def order(log, *texts):
+    """each of them is in the log, after the one before"""
+    at = 0
+    for t in texts:
+        i = log.find(t, at)
+        if i < 0: return [f'no {t!r} in the log' + ', or not in its place' * (t in log)]
+        at = i + len(t)
+    return []
+
+
+def seconds(log, text):
+    """when the app wrote a line with this text, by the simulator's clock; -1: never"""
+    m = re.search(rf'^ *(\d+\.\d+) .*{re.escape(text)}', log, re.M)
+    return float(m[1]) if m else -1
+
+
+def scenery():
+    """each step of the scenery stands under a mark until the page has had it on the screen for 10 s. The pictures wait for the first answers of the car.
+    A run that ends under a mark leaves that step out of the next runs, but not one that ends while the tile is hidden, or is closed"""
+    shown = '--state 0.3,3'
+    log, bad, _ = app.unit('scenery', f'{DRIVES} {shown} --exit-after 14')
+    bad += order(log, '[position] It comes', 'sim: a mark is put: asking-pictures', 'main.qml gets scenery 1', '[scenery] The pictures: 10 s on the screen, ', 'main.qml gets scenery 2')
+    stood = seconds(log, '[scenery] The pictures: 10 s on') - seconds(log, '[scenery] Up to step 1: memory in use 50 % of 1024 MB')
+    bad += [f'the pictures stood after {stood:.1f} s'] * (not 9.7 < stood < 11.5) + unlike('the marks', scenery_marks('scenery'), [])
+    # ends while they are shown, and before 10 s
+    log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 6')
+    bad += more + unlike('the scenery', gets(log, 'scenery'), ['1']) + unlike('the marks after that end', scenery_marks('scenery-ended'), ['asking-pictures'])
+    for _ in range(2):
+        log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 4')
+        bad += more + unlike('the scenery after that end', gets(log, 'scenery'), []) + lacks(log, '[scenery] The pictures: left out, the app ended while they were new on the screen')
+    (app.data('scenery-ended') / 'asking-pictures').write_bytes(b'0.0.9')
+    log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --close-at 4')
+    bad += more + unlike('the scenery after an update', gets(log, 'scenery'), ['1']) + unlike('the marks of an app that was closed', scenery_marks('scenery-ended'), [])
+    # hidden after some 3 s: the page gives all of it back, no mark stands, and the time that it is hidden is not counted
+    log, more, _ = app.unit('scenery-hidden', f'{DRIVES} {shown} --state 5,2 --exit-after 20')
+    bad += more + unlike('the scenery of a page that is hidden', gets(log, 'scenery'), ['1', '0']) + unlike('its width', gets(log, 'placeWidth'), ['748', '0']) + unlike('its marks', scenery_marks('scenery-hidden'), [])
+    log, more, _ = app.unit('scenery-hidden', f'{DRIVES} {shown} --state 6,2 --state 8,3 --exit-after 17')
+    return bad + more + unlike('the scenery of a page that comes back', gets(log, 'scenery'), ['1', '0', '1', '2']) + unlike('its width', gets(log, 'placeWidth'), ['748', '0', '748'])
+
+
+def scenery_memory():
+    """no step up from 70 % of the memory in use, a step back from 85 %, and none up again in the minute after that. A second step
+    back comes only when the first has had three seconds to free what it can"""
+    log, bad, _ = app.unit('scenery-memory', f'{DRIVES} --state 0.3,3 --memory 0,70 --memory 4,69 --memory 7,84 --memory 17,69 --memory 20,85 --memory 22,50 --memory 81,84 --memory 85,85 --exit-after 93')
+    told = [(float(t), n) for t, n in re.findall(r'^ *(\d+\.\d+) \[scenery\] (?:Up to|Back to) step (\d)', log, re.M)]
+    bad += unlike('the steps', [n for _, n in told], ['1', '2', '1', '2', '1', '0'])
+    if len(told) == 6: bad += [f'step {n} came at {t} s, not from {a} to {b}' for (t, n), (a, b) in zip(told, ((4, 5), (17, 18), (20, 21), (80, 81), (85, 86), (88, 89.5))) if not a <= t <= b]
+    bad += lacks(log, '[scenery] Step 1 waits: memory in use 70 % of 1024 MB', '[scenery] Back to step 1: memory in use 85 % of 1024 MB') + unlike('the scenery', gets(log, 'scenery'), ['1', '2', '1', '2', '1', '0'])
+    log, more, _ = app.unit('scenery-full-disk', f'{DRIVES} --state 0.3,3 --fail full --exit-after 5')
+    return bad + more + unlike('the scenery on a disk that takes no mark', gets(log, 'scenery'), []) + unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: ').count('asking-pictures'), 1)
+
+
+def package(name, **sheets):
+    """puts JPEG sheets into the package on the unit's disk: comfort_day_b=bytes is comfort-day-b.jpg"""
+    run = app.data(name).parent / 'app/qml/run'
+    run.mkdir(parents=True, exist_ok=True)
+    for sheet, b in sheets.items(): (run / f'{sheet.replace("_", "-")}.jpg').write_bytes(b)
+
+
+def corners(path):
+    """a picture's size and the colours of its corners, as Qt reads it"""
+    from PySide6.QtGui import QImage
+    im = QImage(str(path))
+    w, h = im.width(), im.height()
+    return (w, h), [(c.red(), c.green(), c.blue()) for c in (im.pixelColor(x, y) for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)))] if w else []
+
+
+def shows(path, size, *colours):
+    """JPEG changes a colour a little"""
+    got, points = corners(path)
+    near = len(points) == 4 and all(abs(a - b) <= 4 for p, q in zip(points, colours) for a, b in zip(p, q))
+    return [] if got == size and near else [f'{path.name} is {got} with the corners {points}, not {size} with {colours}']
+
+
+SHEET, OTHER = ((HERE / f'sheets/{n}.jpg').read_bytes() for n in ('corners', 'plain'))      # 34 x 20 in four colours, and 10 x 6 in one
+IN_CORNERS, IN_ONE = ((34, 20), (208, 32, 16), (32, 176, 64), (16, 48, 192), (224, 224, 224)), ((10, 6), *[(224, 144, 32)] * 4)      # as they were drawn
+ROADS = '/HDD3/Qt/0x0000009A/data/road/'
+ROLLS = f'{DRIVES} --state 0.3,3'                               # the page may ask for a road some 12 s after the start
+
+
+def road():
+    """the road that the page wants is unpacked into bitmaps that Qt reads, on trial until it has been on the screen for 10 s. What is whole and of the
+    same JPEG is used again, what is not is made anew, and another road takes its place. A run that ends under its mark leaves the road out, not the pictures"""
+    disk = app.data('road') / 'road'
+    files = lambda: sorted(f.name for f in disk.iterdir())
+    package('road', comfort_day_as0=SHEET, comfort_day_b=OTHER, comfort_dayrain_b=OTHER, eco_day_b=OTHER)
+    disk.mkdir(parents=True)
+    for name in 'part', 'comfort-dusk-b.bmp', 'comfort-day-as0.bmp': (disk / name).write_bytes(b'BM' + bytes(100))      # half of a sheet, another road, and what is no bitmap
+    log, bad, _ = app.unit('road', f'{ROLLS} --frames 10 --signal 13,wantsRoad,comfort-day --exit-after 27')
+    bad += order(log, 'main.qml gets scenery 2', 'sim: a mark is put: asking-road', '[road] comfort-day: 2 sheets, 0 of them were there', f'main.qml gets roadFiles {ROADS}comfort-day\n', '[scenery] The moving road: 10 s on the screen')
+    rate = re.findall(r'\[scenery\] (\d+) frames a second while the road moves', log)
+    bad += unlike('the files', files(), ['comfort-day-as0.bmp', 'comfort-day-b.bmp']) + unlike('the marks', scenery_marks('road'), []) + ([] if len(rate) == 1 and 8 <= int(rate[0]) <= 11 else [f'frames a second: {rate}, not 10'])
+    bad += shows(disk / 'comfort-day-as0.bmp', *IN_CORNERS) + shows(disk / 'comfort-day-b.bmp', *IN_ONE)
+    package('road', comfort_day_b=SHEET)                       # an update has another picture under the same name
+    log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
+    bad += more + lacks(log, '[road] comfort-day: 2 sheets, 1 of them were there') + shows(disk / 'comfort-day-b.bmp', *IN_CORNERS) + unlike('the marks of a run that ended', scenery_marks('road'), ['asking-road'])
+    log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
+    return bad + more + lacks(log, '[scenery] The moving road: left out, the app ended while they were new on the screen') + unlike('the scenery after that end', gets(log, 'scenery'), ['1']) + unlike('its road', gets(log, 'roadFiles'), [])
+
+
+def road_wishes():
+    """the page gets the road that it wants last, and never the name of one whose files are gone. One that it no longer wants is no longer on trial"""
+    package('road-wishes', comfort_day_b=SHEET, eco_day_b=OTHER)
+    log, bad, _ = app.unit('road-wishes', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --signal 13.6,wantsRoad,eco-day --signal 14.2,wantsRoad,comfort-day --signal 18,wantsRoad,eco-day --exit-after 21')
+    bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day'])
+    bad += unlike('the files', sorted(f.name for f in (app.data('road-wishes') / 'road').iterdir()), ['eco-day-b.bmp'])
+    package('road-parked', comfort_day_b=SHEET)
+    long = 'comfort-' * 5
+    log, more, _ = app.unit('road-parked', f'{ROLLS} --signal 12.4,wantsRoad,..\\comfort --signal 12.6,wantsRoad,Comfort-day --signal 12.8,wantsRoad,{long} --signal 13,wantsRoad,comfort-day --signal 16,wantsRoad, --exit-after 18')
+    bad += more + unlike('the roads of a car that stops', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '']) + unlike('its marks', scenery_marks('road-parked'), [])
+    bad += unlike('names that are none', log.count('[scenery] The page wants a road that has no road\'s name'), 3) + unlike('the roads that were unpacked', len(re.findall(r'\] \[road\]|\d \[road\]', log)), 1)
+    package('road-memory', comfort_day_b=SHEET)
+    log, more, _ = app.unit('road-memory', f'{ROLLS} --memory 12.5,70 --memory 16,69 --signal 13,wantsRoad,comfort-day --exit-after 18')
+    at = seconds(log, '[road] comfort-day: 1 sheets')
+    return bad + more + [f'with 70 % of the memory in use the road came at {at} s, not after 16'] * (not 16 <= at <= 17.5)
+
+
+def road_broken():
+    """a sheet that is no whole JPEG, or larger than 2048 points, or not in the package, and a disk that is full: the page gets no road, nothing of it
+    stays on the disk, it is tried once for each wish, and the app goes on"""
+    at = SHEET.index(b'\xff\xc0') + 5                         # the height, then the width, in the frame's head
+    package('road-broken', comfort_day_b=SHEET[:400], eco_day_b=SHEET[:at] + struct.pack('>2H', 2049, 34) + SHEET[at + 4:], dynamic_day_b=b'no picture at all' * 9)
+    log, bad, _ = app.unit('road-broken', f'{ROLLS} --signal 13,wantsRoad,comfort-day --signal 14,wantsRoad,eco-day --signal 15,wantsRoad,dynamic-day --signal 16,wantsRoad,offroad-day --exit-after 18')
+    said = [t for t in lines_with(log, '[road]')]
+    none = 'is no JPEG of at most 2048 points a side, or the memory is not there'
+    want = [t for r in ('comfort-day', 'eco-day', 'dynamic-day') for t in (f'{r}-b {none}', f'{r}: it cannot be had, after 0 sheets')] + ['offroad-day: it cannot be had, after 0 sheets']
+    bad += unlike('what is said of them', said, want) + unlike('the roads', gets(log, 'roadFiles'), []) + unlike('the marks', scenery_marks('road-broken'), []) + lacks(log, '--exit-after reached')
+    package('road-full', comfort_day_b=SHEET)
+    log, more, _ = app.unit('road-full', f'{ROLLS} --slow-sheet 2 --full-at 14 --signal 13,wantsRoad,comfort-day --exit-after 18')
+    bad += more + unlike('what is said on a full disk', lines_with(log, '[road]'), ['comfort-day-b cannot be written: error 112', 'comfort-day: it cannot be had, after 0 sheets'])
+    return bad + unlike('the files', list((app.data('road-full') / 'road').iterdir()), []) + unlike('the roads on a full disk', gets(log, 'roadFiles'), []) + lacks(log, '--exit-after reached')
 
 
 def lines_with(log, tag):
@@ -434,7 +572,7 @@ def page():
 
 
 # the parts that take a minute and more begin first, so that the others run beside them
-results = app.together({'gap': gap, 'hung': hung, 'skipped': skipped, 'private': private, 'decode': decode, 'heading': heading, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
+results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'decode': decode, 'heading': heading, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
                         'position': position, 'disk': disk, 'shut': shut, 'look': look,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())

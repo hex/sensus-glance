@@ -62,11 +62,13 @@ class CarSim(GatewaySim, T.TileSim):
 
     slowed = False
     def WriteFile(self, h, buf, n, put, *a):
-        """--slow-write: the disk takes long over data\\alive once. Both threads go on meanwhile. --full-at: no file on the disk grows any more"""
+        """--slow-write: the disk takes long over data\\alive once. Both threads go on meanwhile. --slow-sheet: over the first sheet of a road.
+        --full-at: no file on the disk grows any more"""
         f = self.handles[h]
         name = str(getattr(f, 'name', ''))
-        if self.own.slow_write and not self.slowed and self.now() >= self.own.slow_write[0] and name.endswith('alive'):
-            self.slowed, end = True, self.now() + self.own.slow_write[1]
+        slow = self.own.slow_write if name.endswith('alive') else (0, self.own.slow_sheet) if name.endswith('part') and self.own.slow_sheet else None
+        if slow and not self.slowed and self.now() >= slow[0]:
+            self.slowed, end = True, self.now() + slow[1]
             while self.now() < end: self.rest(0.01)
         if self.own.full_at is not None and self.now() >= self.own.full_at and 'HDD3' in name and f.tell() + n > os.fstat(f.fileno()).st_size:
             if put: self.w32(put, 0)
@@ -139,8 +141,9 @@ class CarSim(GatewaySim, T.TileSim):
         day = (31, 12, 26) if n < 2 else (1, 1, 27)
         return struct.pack('<2i3H6B4B', round(lon * 3600000), round(lat * 3600000), 111, 222, 333, *day[::-1], s // 3600, s // 60 % 60, s % 60, 9, 0, 0, 0)
 
-    stalled = False
+    stalled, frame_at = False, 0
     def qt_next(self, *a):
+        if self.own.frames and self.visible and self.now() >= self.frame_at: self.update_wanted, self.frame_at = True, max(self.frame_at + 1 / self.own.frames, self.now() - 0.5)
         if self.own.stalls and not self.stalled and self.now() >= self.own.stalls[0]:      # --stalls: no events, and no call of the car is open
             self.stalled, end = True, self.now() + self.own.stalls[1]
             while self.now() < end: self.rest(0.01)
@@ -175,6 +178,8 @@ def options():
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')
     ap.add_argument('--slow-write', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the first write of data\\alive after T takes as long')
+    ap.add_argument('--slow-sheet', type=float, metavar='SECONDS', help='the first write of a sheet of a road takes as long')
+    ap.add_argument('--frames', type=float, metavar='N', help='something on the page moves: Qt draws N frames a second')
     ap.add_argument('--stalls', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help="the unit gives Qt's thread nothing to do for so long; the second thread goes on")
     ap.add_argument('--pause', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the unit holds the program: all its clocks jump')
     ap.add_argument('--marks-stay', type=float, default=0, metavar='SECONDS', help='so long the disk refuses to delete a mark')

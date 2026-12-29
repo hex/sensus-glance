@@ -3,3 +3,4 @@ marked(QString)     keep_mark
 allShut()           keep_shut
 askGateway()        ask_engine
 wantsLook(QString)  want_look
+wantsRoad(QString)  scenery_want

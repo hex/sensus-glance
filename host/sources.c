@@ -316,6 +316,13 @@ void sources_ask_now(void)
   }
 }
 
+int sources_tried(void)
+{
+  if (!unit_car_calls()) return 1;
+  for (Source *s = source; s < source + SOURCES; s++) if (s->note == WAITING || (s->state == UNTRIED && s != source + GATEWAY)) return 0;
+  return 1;
+}
+
 void source_ask_gateway(void)
 {
   Source *s = source + GATEWAY;
