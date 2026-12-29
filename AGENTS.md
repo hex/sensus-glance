@@ -3,6 +3,8 @@
 A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768x1024 portrait. PackageID `0x0000009A`: never change it.
 **Read `kit/AGENTS.md` first**: the kit (`kit/`, a pinned submodule of sensus-kit) has the view program, the build, the simulator, and the rules that keep a unit working. They hold here.
 
+**The branch `look` is never published**: not pushed, not packaged for others, not merged into a branch that is. It has pictures of a Volvo in it.
+
 ## Layout
 
 - `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` comes from `kit/qml`; a file of the same name here would replace it. The top of the file describes its root properties, which `host/app.c` sets, and its signals.
