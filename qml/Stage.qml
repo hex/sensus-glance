@@ -20,6 +20,7 @@ Item {
     property real up: 0                        // 0: dark
     property bool sound: scenery.item !== null && scenery.item.sound       // its picture is there, and not only the plain ground
     property bool lit: up > 0.5 && sound                                  // words may count on it
+    property bool rolls: kind === "road" && scenery.item !== null && (scenery.item.rolls || scenery.item.torn)       // nothing of the moving road is still to be loaded
 
     onWantedChanged: {
         load.stop(); rise.stop(); fall.stop()

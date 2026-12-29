@@ -57,7 +57,7 @@ Item {
     property real last: 0
     NumberAnimation on beat { from: 0; to: 1; duration: 1000; loops: Animation.Infinite; running: drive.seen && (drive.pace > 0 || drive.rain || drive.snow) }
     onBeatChanged: {
-        var now = Date.now(), t = Math.min(0.25, (now - last) / 1000), way = t * pace
+        var now = Date.now(), t = Math.max(0, Math.min(0.25, (now - last) / 1000)), way = t * pace     // the unit may set its clock back
         last = now; seconds += t; metres += way; gone = (gone + way) % 60; turned = (turned + way * 28.94) % 16
         for (var rest = t; rest > 0; rest -= 0.008) ride(Math.min(rest, 0.008))
     }

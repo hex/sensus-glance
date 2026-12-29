@@ -90,7 +90,7 @@ void permit_ask(void)
   unit = stream.instance();
   if (!unit) { release(); return; }
 
-  /* One small, process-lifetime object per registration, ordinarily one per run. */
+  /* One small, process-lifetime object per request for the weather: 16 bytes, at most every five minutes. */
   Listener *next = ihu_alloc(sizeof *next);
   if (!next) { answer.raw = 8; release(); return; }
   next->table = table;

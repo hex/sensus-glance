@@ -23,6 +23,7 @@ Item {
     signal askGateway()                     // ask the engine once, through the car's gateway
     signal wantsLook(string mode)           // one of the four words of mode
     signal wantsRoad(string name)           // its sheets, such as "comfort-day"; "" when no road is needed
+    signal stands(int much)                 // of the scenery, on the screen: 0 nothing, 1 the pictures, 2 the moving road too
 
     // from the program: host/app.c. A number of -1 is not known
     property int tyre1: -1                  // thousandths of a bar
@@ -83,6 +84,8 @@ Item {
 
     property string road: scenery > 1 && placeWidth > 0 && car.driving ? car.mode + "-" + car.scene : ""
     onRoadChanged: wantsRoad(road)
+    property int much: stage.up > 0.5 ? stage.rolls ? 2 : 1 : 0
+    onMuchChanged: stands(much)
 
     Car { id: car }
     Look { id: look }

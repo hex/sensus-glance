@@ -13,7 +13,7 @@ This version is there to answer four questions about one car: which values does 
 ## Install
 
 This branch has pictures of a Volvo in it and is not published, so no repository and no release has the app with this page. `make dist` makes the package, a zip of about 170 MB.
-[Homebrew](https://github.com/aaayd/SPAppstore) on the unit installs from a stick (**Repositories**, **Install from USB**, while parked), but takes only a `.vbf` there. Its own `tools/deploy-vbf.py` makes one out of a package's folder. Nobody has tried that with this app yet.
+[Homebrew](https://github.com/aaayd/SPAppstore) on the unit installs from a stick (**Repositories**, **Install from USB**, while parked), but takes only a `.vbf` there. Its own `tools/deploy-vbf.py` makes one out of a package's folder, for this app one of 186 MB. Homebrew wants three times that as free space on the unit. Nobody has tried that in a car yet.
 [What changed in each version](CHANGELOG.md).
 
 ## The parked session, about 10 minutes
@@ -88,7 +88,7 @@ It never asks by itself, and never again without another tap. It does not change
 The app asks [Open-Meteo](https://open-meteo.com/) for the weather where the car is, so that the page can show the sky and the light that are really outside, and the temperature.
 **What goes out:** the position in tenths of a degree, which is about ten kilometres, and nothing else about you or the car. No key and no name. As with any connection, the request shows the internet address it comes from.
 **When:** only while the app is on the screen, for the first time some ten seconds after its pictures, then every 30 minutes, or 5 minutes after a failure. Without a position it does not ask.
-**How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. If the unit's firewall blocks it all the same (error 10013), the app adds a rule there, once in a run, and asks again. The rule is for this app only, for HTTPS (TCP 443) and the lookup of names (UDP 53), and it goes when the app ends. If that does not help either, the weather stays unknown. Nobody has tried any of this in a car.
+**How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. If the unit's firewall blocks the lookup of the name or the connection all the same (error 10013), the app adds a rule there, once in a run, and asks again. The rule is for this app only, for HTTPS (TCP 443) and the lookup of names (UDP 53), and it goes when the app ends. If that does not help either, the weather stays unknown. Nobody has tried any of this in a car.
 
 The page shows no weather that is more than two hours old. Day, dusk and night on the page go by the sun, and dusk is the half hour before and after sunrise and sunset. Their times come with the weather. While there is none, the app works out the hour by itself, from the position and the time of the satellites. Without a position the page shows dusk, or night when the car says that it is night.
 The app also works out where the moon stands and its phase, in the same way.
@@ -108,7 +108,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 
 ## The log
 
-`CarData.log` on the stick is the last run, `CarData-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed. A tap on **Ask the engine** while the car moves is written down as that.
+`CarData.log` on the stick is the last run, `CarData-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed that the app works out from it. The `[live]` numbers have the car's own average speed. A tap on **Ask the engine** while the car moves is written down as that.
 
 | Line | Means |
 |---|---|
@@ -146,7 +146,7 @@ The position is asked for once, and the unit then sends it when it has one, so i
 
 **The weather** has a mark for the first request of a run, until that request is over. If two runs in a row end meanwhile, the next runs have no weather.
 
-**The pictures** and **the moving road** have a mark each, until they have been on the screen for ten seconds. If two runs in a row end before that, the next runs go without them, until you install another version.
+**The pictures** and **the moving road** have a mark each, until they have been on the screen for ten seconds. The time that the page needs to load them does not count. If two runs in a row end before that, the next runs go without them, until you install another version.
 
 What the marks do not catch:
 
@@ -155,7 +155,7 @@ What the marks do not catch:
 
 ## Not known yet
 
-- Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so.
+- Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so. It takes a 3.1 for a 3.2.
 - Whether the car's gateway lets a head unit ask the engine, and whether the unit's firewall lets an app reach it.
 - Whether the unit lets the app reach the internet after it was asked to, and if not, whether the app's own rule in the firewall helps.
 - Which tyre, door and window is which, and in which unit the range is.

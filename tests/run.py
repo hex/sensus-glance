@@ -288,6 +288,9 @@ def scenery():
     bad += order(log, '[position] It comes', 'sim: a mark is put: asking-pictures', 'main.qml gets scenery 1', '[scenery] The pictures: 10 s on the screen, ', 'main.qml gets scenery 2')
     stood = seconds(log, '[scenery] The pictures: 10 s on') - seconds(log, '[scenery] Up to step 1: memory in use 50 % of 1024 MB')
     bad += [f'the pictures stood after {stood:.1f} s'] * (not 9.7 < stood < 11.5) + unlike('the marks', scenery_marks('scenery'), [])
+    # the page needs 8 s to load them: they have stood for some 4 s when the run ends
+    log, more, _ = app.unit('scenery-slow', f'{DRIVES} {shown} --loads 8 --exit-after 14')
+    bad += more + unlike('the scenery while it loads', gets(log, 'scenery'), ['1']) + unlike('the marks', scenery_marks('scenery-slow'), ['asking-pictures'])
     # ends while they are shown, and before 10 s
     log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 6')
     bad += more + unlike('the scenery', gets(log, 'scenery'), ['1']) + unlike('the marks after that end', scenery_marks('scenery-ended'), ['asking-pictures'])
@@ -314,6 +317,9 @@ def scenery_memory():
     bad += unlike('the steps', [n for _, n in told], ['1', '2', '1', '2', '1', '0'])
     if len(told) == 6: bad += [f'step {n} came at {t} s, not from {a} to {b}' for (t, n), (a, b) in zip(told, ((4, 5), (17, 18), (20, 21), (80, 81), (85, 86), (88, 89.5))) if not a <= t <= b]
     bad += lacks(log, '[scenery] Step 1 waits: memory in use 70 % of 1024 MB', '[scenery] Back to step 1: memory in use 85 % of 1024 MB') + unlike('the scenery', gets(log, 'scenery'), ['1', '2', '1', '2', '1', '0'])
+    # the pictures go back before they have stood: they are on trial no more
+    log, more, _ = app.unit('scenery-back', f'{DRIVES} --state 0.3,3 --memory 0,50 --memory 5,85 --exit-after 9')
+    bad += more + unlike('the scenery', gets(log, 'scenery'), ['1', '0']) + unlike('the marks after a step back', scenery_marks('scenery-back'), [])
     log, more, _ = app.unit('scenery-full-disk', f'{DRIVES} --state 0.3,3 --fail full --exit-after 5')
     return bad + more + unlike('the scenery on a disk that takes no mark', gets(log, 'scenery'), []) + unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: ').count('asking-pictures'), 1)
 
@@ -511,6 +517,8 @@ def hung():
     bad += lacks(stick, '[alive] A call of the car has not come back for 30 s: the app ends') + unlike('the mark', marks('hung'), ['asking-live'])
     log, more, _ = app.unit('hung', '--exit-after 4')
     bad += more + lacks(log, '[live] Left out: the app ended while asking it', '[more] Works')
+    log, more, _ = app.unit('hung-end', '--close-at 3 --slow-end 100 --exit-after 45')
+    bad += [b for b in more if b != 'exit code 3'] + ['the app that was closed did not end itself'] * ('exit code 3' not in more) + lacks(log, '[alive] A call of the car has not come back for 30 s: the app ends')
     log, more, _ = app.unit('hung-not', '--stalls 3,35 --exit-after 42')
     said = [t for t in lines_with(log, '[alive]') if 'after the unit started' not in t]
     if len(said) != 2 or said[0] != "The window's thread has been still for 3 s" or not re.fullmatch(r"The window's thread goes on, after 3[56] s", said[1]): more.append(f'the window was held: {said}')
@@ -537,7 +545,7 @@ def engine():
     bad += lacks(log, 'main.qml gets gatewaySays Manifold pressure 101 kPa, absolute', 'sim: connections to the gateway: 1')
     numbers = [t for t in lines_with(log, '[gateway]') if t.startswith('state ')]
     if len(numbers) != 1 or not re.fullmatch(r'state 7, error 0, code 0x62, kPa 101, \d+ ms', numbers[0]): bad.append(f'the numbers in the log are {numbers}')
-    if not 0 <= log.find('sim: a mark is put: asking-gateway') < log.find('sim: gateway sent'): bad.append('no mark before the connection')
+    if not 0 <= log.find('sim: a mark is put: asking-gateway') < log.find('sim: the app connects to the gateway'): bad.append('no mark before the connection')
     return bad + [f'{m} is left' for m in marks('engine')]
 
 
@@ -585,6 +593,9 @@ def weather_none():
         bad += more + order(log, f"[weather] the unit's leave: {leave}\n", f'main.qml gets weatherSays {says}\n') + unlike(f'{scene}: the weather', [gets(log, n) for n in WEATHER], [[''], ['-100'], ['', 'night']]) + unlike(f'{scene}: the marks', marks(name), [])
     log, more, _ = app.unit('weather-closed', f'{DRIVES} --weather silent --close-at 15')
     bad += more + lacks(log, 'sim: weather waiting', 'sim: permit returned', 'sim: weather closed') + unlike('the marks of an app that is closed while it asks', marks('weather-closed'), [])
+    # hidden before the unit has said whether it lets the request out: nothing goes out until the page is on the screen again
+    log, more, _ = app.unit('weather-hidden', f'{DRIVES} --state 0.3,3 --weather answer --permit silent --state 13.2,2 --state 18,3 --exit-after 23')
+    bad += more + order(log, 'sim: a mark is put: asking-weather', 'main.qml gets placeWidth 0', 'main.qml gets weatherSays Not asked: the page was shut\n', 'main.qml gets placeWidth 748', 'sim: weather lookup 1', '[weather] state 7, ') + unlike('the marks of a page that was hidden', marks('weather-hidden'), [])
     log, more, _ = app.unit('weather-nowhere', '--weather answer --exit-after 15')
     return bad + more + unlike('lookups without a position', log.count('sim: weather lookup'), 0) + lacks(log, 'main.qml gets weatherSays Not asked yet')
 
@@ -904,6 +915,8 @@ def page_pictures(p):
         if len(scenes) > 1: p.bad.append(f'at once: {scenes}')
         roads = {n.rsplit('-', 1)[0] for n in now if n.endswith('.bmp')}
         if len(roads) > 1 or roads and scenes and {f'car/{r}.png' for r in roads} != scenes: p.bad.append(f'the road {roads} with {scenes}')
+    stands = []
+    p.root.stands.connect(stands.append)
     tell(p, **NOTHING); tell(p, speed=0, scenery=0); p.place(*FULL)
     until(p, 'parked again after the part before', lambda: not p.find('car').property('driving'), 25)
     p.expect('pictures before any are allowed', big(held(p)), {})
@@ -945,6 +958,7 @@ def page_pictures(p):
     for mode in 'comfort', 'eco', 'dynamic', 'eco': tell(p, mode=mode, hour='', weather=''); p.wait(90)
     up(p, 'after quick changes', ['car/eco-dusk.png'], watch)
     p.told.clear()
+    p.expect('the program knows that the pictures are there', stands[-1:], [1])
 
     # ---- the moving road ----
     p.expect('the road, while only still pictures are allowed', p.told, [])
@@ -964,6 +978,12 @@ def page_pictures(p):
     p.wait(2000)
     p.expect('metres in 2 s at 50 km/h, more than 5', p.find('driving').property('metres') - at > 5, True)
     p.shot('rolls-comfort-day')
+    p.expect('the program knows that the road is there', stands[-1:], [2])
+    scene = p.find('driving')
+    at = scene.property('metres')
+    scene.setProperty('last', scene.property('last') + 3600e3)          # as after the unit has set its clock back by an hour
+    p.wait(300)
+    p.expect('metres after the clock was set back, not less', scene.property('metres') >= at, True)
     tell(p, tyre3=2000, tyreRaw3=80)
     until(p, 'the car can be looked through', lambda: 'wheel/hot.png' in held(p) and all(held(p).values()), 20, watch)
     comes(p, 'the pressure on the road', lambda: text_of(p, 'lowPressure'), '2.0')
@@ -985,6 +1005,7 @@ def page_pictures(p):
     p.place(*HIDDEN)
     p.wait(100)
     p.expect('held behind another app', big(held(p)), {})
+    p.expect('the program knows that they are gone', stands[-1:], [0])
     p.expect('the road behind another app', p.told[-1], ('wantsRoad', ''))
     p.place(*FULL)
     up(p, 'on the screen again', ['car/offroad-night.png'], watch)

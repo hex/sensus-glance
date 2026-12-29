@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * The page gets the pictures first, and once they have stood, the road: 10 s on the screen in this run. Until then a mark on the disk says that they
- * are on trial (mark.h), from before the page has them. It goes too when the page gives them back, because it is hidden or the car has stopped: an app
- * that ends then did not end of them. Whoever finds at the start that two runs in a row have ended under a mark leaves that
+ * are on trial (mark.h), from before the page has them. The page says when they are there: the time that it loads them does not count. The mark goes too
+ * when the page gives them back, because it is hidden, the car has stopped or the memory is short: an app that ends then did not end of them. Whoever finds at the start that two runs in a row have ended under a mark leaves that
  * step out for as long as this version is installed; one such end may be the car that was switched off.
  * The road is on trial from its unpacking on, not from step 2 on: that step only lets the page ask for one. */
 #include "scenery.h"
@@ -28,6 +28,7 @@ static DWORD changed_at;                                 /* then the page got it
 
 static RoadName wanted, given, unpacked;                 /* by the page; to the page; what road.c was asked for last */
 static int refused;                                      /* wanted could not be had: not tried again before the page asks again */
+static int on_screen;                                    /* what of it the page has there: a step. It needs some time to load what it was given */
 static int frames, counted;                              /* since the last look; in moving_ms */
 static DWORD moving_ms;
 
@@ -89,6 +90,7 @@ static void road_back(void)
 static void back(Memory m)
 {
   if (step == ROAD) { road_back(); road_stop(); }
+  else trial_end(trial + PICTURES);
   give(step - 1);
   backed = 1;
   ihu_log(L"[scenery] Back to step %d: " IN_USE, step, m.percent, m.megabytes);
@@ -155,8 +157,8 @@ int scenery_beat(int moves)
   frames = 0;
   int settled = now - changed_at >= SETTLE_MS;
   if (step && settled && m.percent >= BACK_FROM) back(m);
-  if (shown && step) on_the_screen(trial + PICTURES, passed, m);
-  int road = shown && given.text[0] && road_same(&given, &wanted);
+  if (shown && step && on_screen >= PICTURES) on_the_screen(trial + PICTURES, passed, m);
+  int road = shown && given.text[0] && road_same(&given, &wanted) && on_screen == ROAD;
   if (road) on_the_screen(trial + ROAD, passed, m);
   if (shown && settled) up(m);
   road_look(shown, m);
@@ -189,6 +191,8 @@ void scenery_want(const wchar_t *road, int length)
   if (!wanted.text[0] && !stood(trial + ROAD)) road_back();
   if (!road_same(&wanted, &unpacked)) road_stop();
 }
+
+void scenery_stands(int much) { on_screen = much; }
 
 void scenery_end(void)
 {

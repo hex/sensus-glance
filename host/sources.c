@@ -285,6 +285,7 @@ static int weather_rests(Source *s, unsigned seconds, const wchar_t *says)
 
 static int weather_request(Source *s)
 {
+  if (!tile_shown()) return weather_rests(s, 0, L"Not asked: the page was shut");
   const Place *p = motion.at + motion.count - 1;
   if (!weather_ask(tenths(p->latitude), tenths(p->longitude))) return weather_rests(s, RETRY_S, L"Not asked: the lookup before it has not ended");
   weather.step = REQUEST;
@@ -387,7 +388,9 @@ static SourceState first(Source *s)
   if (!unit_car_calls()) { s->note = L"Not asked: this is not an IHU 3.2"; return UNTRIED; }
   s->note = 0;
   if (!mark_put(s->name)) { s->note = L"Not asked: the disk takes no mark"; return ABSENT; }       /* once: every try writes to the disk */
+  life_call(1);                                          /* to load the unit's library is one too */
   int n = found(s) ? ask(s, 1) : -1;
+  life_call(0);
   if (s->note != WAITING) mark_drop(s->name);
   if (n < 0) return ABSENT;
   s->bytes = n;
@@ -481,6 +484,7 @@ void sources_end(void)
 {
   Source *s = source + POSITION, *asked = source + GATEWAY;
   marks_again();
+  life_call(1);                                          /* until the end of the app: whichever of these does not come back */
   if (asked->state == WORKS && gateway_end()) mark_drop(asked->name);
   if (weather.step == LEAVE || weather.step == OPENED || weather.step == REQUEST) {
     int over = weather_end();

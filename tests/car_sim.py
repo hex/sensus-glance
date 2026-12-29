@@ -53,7 +53,19 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
 
     def q_setProperty_QObject(self, o, name, v, *_):
         if v not in self.texts: print(f'sim: main.qml gets {self.cstr(name).decode()} {struct.unpack("<i", self.rd(v, 4))[0]}', flush=True)
-        return super().q_setProperty_QObject(o, name, v)
+        done = super().q_setProperty_QObject(o, name, v)
+        self.stage(self.cstr(name).decode(), v)
+        return done
+
+    # ---- main.qml's stage: what the page was given stands on the screen --loads seconds later, and what it loses goes at once ----
+    has, much = {'scenery': 0, 'placeWidth': 0, 'roadFiles': 0}, 0
+    def stage(self, name, v):
+        if name not in self.has: return
+        self.has = {**self.has, name: len(self.texts[v]) if v in self.texts else struct.unpack('<i', self.rd(v, 4))[0]}
+        much = 0 if not (self.has['scenery'] and self.has['placeWidth']) else 2 if self.has['scenery'] > 1 and self.has['roadFiles'] else 1
+        if much == self.much: return
+        at, self.much = self.now() + self.own.loads * (much > self.much), much
+        self.signals = sorted([s for s in self.signals if s[1] != 'stands'] + [(at, 'stands', str(much))], key=lambda s: s[0])
 
     def CreateFileW(self, name, access, *a):
         mark = self.wstr(name).rsplit('\\', 1)[-1]
@@ -100,7 +112,11 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
     def hold(self):
         """--slow: one answer of the car that takes long. The second thread goes on meanwhile"""
         if not self.own.slow or self.held or self.now() < self.own.slow[0]: return
-        self.held, end = True, self.now() + self.own.slow[1]
+        self.held = True
+        self.take(self.own.slow[1])
+
+    def take(self, seconds):
+        end = self.now() + seconds
         while self.now() < end:
             if self.exit_code is not None: raise T.S.GuestExit(self.exit_code)      # the second thread has ended the program
             self.rest(0.01)
@@ -129,7 +145,7 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
 
 
     # ---- the gateway: --gateway ----
-    def n_connect(self, *a): self.ends('gateway'); return super().n_connect(*a)
+    def n_connect(self, *a): print('sim: the app connects to the gateway', flush=True); self.ends('gateway'); return super().n_connect(*a)
     def run(self):
         rc = super().run()
         print(f'sim: connections to the gateway: {self.gateway_connections}')
@@ -140,6 +156,8 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
     # ---- the position: --drive. A fix for each whole second of the satellites' clock, which comes some time later ----
     wanted, thunk, fix_n, fix_at = False, 0, 0, 0
     def q_RequestGNSSData_QVICIFLocation(self, this, on, *_): self.wanted = on & 0xFF == 1; self.fix_at = self.now() + self.own.first_fix; return super().q_RequestGNSSData_QVICIFLocation(this, on)
+
+    def q_SetOffEventCallback_QVICIFLocation(self, *a): self.take(self.own.slow_end); return super().q_SetOffEventCallback_QVICIFLocation(*a)
 
     def fix(self, n):
         """24 bytes: where the car is n seconds after the start, on WGS 84, and the time, two seconds before midnight at first"""
@@ -190,6 +208,8 @@ def options():
     ap.add_argument('--firewall', choices=firewall_sim.SCENES, help='what comes of a rule in the unit\'s firewall, after --weather blocked. Without it any rule is a problem')
     ap.add_argument('--ends', choices=(*RAW, 'position', 'gateway', 'weather'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
+    ap.add_argument('--slow-end', type=float, default=0, metavar='SECONDS', help='the car takes as long until nobody waits for the position any more')
+    ap.add_argument('--loads', type=float, default=0.3, metavar='SECONDS', help='the page needs as long to load the pictures it was given')
     ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')
     ap.add_argument('--slow-write', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the first write of data\\alive after T takes as long')
     ap.add_argument('--slow-sheet', type=float, metavar='SECONDS', help='the first write of a sheet of a road takes as long')
