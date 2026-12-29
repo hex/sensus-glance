@@ -1050,6 +1050,7 @@ def page_touch(p):
     until(p, 'parked again after the part before', lambda: not p.find('car').property('driving'), 25)
     felt('the button of the tile', lambda: p.tap('fullScreen'), 'fullScreen pressed', 'fullScreen tapped')
     felt('the tile beside it', at(300, 700), 'tile pressed', 'tile tapped')
+    felt('what is not ours, beside the tile', at(300, 100), 'nothing, outside the tile')
     felt('the upper button of the tile', lambda: p.tap('openTileSheet'), 'openTileSheet pressed', 'openTileSheet tapped')
     felt('what it opens, beside the buttons', at(700, 700), 'tileSheet pressed')
     p.tap('closeTileSheet')
@@ -1326,7 +1327,7 @@ def page():
     im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
-    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn, page_tile, page_touch, page_profile: part(p)
+    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn, page_profile, page_tile, page_touch: part(p)
     return p.result()
 
 

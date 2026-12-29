@@ -116,8 +116,11 @@ Item {
     Car { id: car }
     Look { id: look }
 
-    // Below everything: only a finger that nothing else takes comes here, and it is not taken here either
-    MouseArea { anchors.fill: parent; onPressed: { root.felt("nothing at " + Math.round(mouse.x) + "," + Math.round(mouse.y)); mouse.accepted = false } }
+    // Below everything: only a finger that nothing else takes comes here, and it is not taken here either.
+    // Beside the tile are other apps, and others can read the log: it does not say where a finger was there
+    MouseArea { id: rest; anchors.fill: parent
+        function ours(x, y) { return root.full || x >= root.placeX && x < root.placeX + root.placeWidth && y >= root.placeY - root.banner && y < root.placeY + root.placeHeight }
+        onPressed: { root.felt(rest.ours(mouse.x, mouse.y) ? "nothing at " + Math.round(mouse.x) + "," + Math.round(mouse.y) : "nothing, outside the tile"); mouse.accepted = false } }
 
     Item {
         id: page
