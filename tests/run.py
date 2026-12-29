@@ -746,6 +746,18 @@ def touch(p, label):
     p.bad.append(f'no number is named {label}')
 
 
+def press(p, name):
+    """taps what can be seen with that name, also what a Repeater has made, which find() does not reach"""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    for i in seen(p.root):
+        if i.objectName() == name:
+            QTest.mouseClick(p.view, Qt.LeftButton, Qt.NoModifier, i.mapToScene(i.boundingRect().center()).toPoint())
+            p.app.processEvents()
+            return
+    p.bad.append(f'nothing that can be seen is named {name}')
+
+
 def page_words(p):
     """What can go wrong unnoticed: "All closed" or "Parked" when nobody knows that; a tyre without a value that reads as low, or a low one that is passed over;
     a value of 0 or below taken for an unknown one; a wrong corner; a row for what no source gives, or for what the ring has already; the first number of a mode missing from the tile."""
@@ -886,17 +898,17 @@ def page_tabs(p):
     for name in ('allShut', 'askGateway', *('mark' + m for m in marks)): p.tap(name)
     p.expect('told to the program', p.told, [('allShut',), ('askGateway',), *(('marked', m) for m in marks)])
     fits(p, 'Diagnostics'); p.shot('sheet-diagnostics')
-    p.tap('tabAppearance')
+    press(p, 'tabAppearance')
     stills = ['run/comfort-day-still.png', 'run/dynamic-night-still.png', 'run/eco-dusk-still.png', 'run/offroad-day-still.png']
     until(p, 'the four roads', lambda: roads() == stills and all(held(p).values()))
     p.expect('Diagnostics behind Appearance', front('allShut'), False)
     p.told.clear()
-    for look in MODES: p.tap('choose' + look)
+    for look in MODES: press(p, 'choose' + look)
     p.expect('told to the program by the cards', p.told, [('wantsLook', m) for m in MODES])
     p.expect('the look, until the program sets it', p.get('mode'), 'comfort')
     p.wait(300)
     fits(p, 'Appearance'); p.shot('sheet-appearance')
-    p.tap('tabOverview')
+    press(p, 'tabOverview')
     until(p, 'the four roads are gone', lambda: roads() == [])
     p.wait(300)
     values = [i for i in seen(p.find('sheet')) if not is_a(i, 'QQuickText') and i.property('text') is not None]
@@ -1031,7 +1043,7 @@ def page_pictures(p):
     p.wait(2000)
     p.expect('metres in 2 s at 50 km/h, more than 5', p.find('driving').property('metres') - at > 5, True)
     p.shot('rolls-comfort-day')
-    p.tap('openSheet'); p.wait(500); p.tap('tabAppearance')           # the most that can be in memory: a road that rolls behind the four cards
+    p.tap('openSheet'); p.wait(500); press(p, 'tabAppearance')        # the most that can be in memory: a road that rolls behind the four cards
     until(p, 'the four roads over the one that rolls', lambda: 'run/eco-dusk-still.png' in held(p) and all(held(p).values()), 20, watch)
     p.tap('closeSheet')
     until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)), 5, watch)

@@ -10,7 +10,8 @@ Rectangle {
     property int tab: 0
     property real away: shown ? 0 : 1
     Behavior on away { NumberAnimation { duration: sheet.shown ? 310 : 235; easing.type: Easing.OutCubic } }
-    onShownChanged: if (shown) tab = root.partsState === 1 ? 2 : 0
+    // Diagnostics is all there is until the pictures come: it stays in front when they do.
+    onShownChanged: if (shown) tab = !rich || root.partsState === 1 ? 2 : 0
     onTabChanged: if (shown) arrive.restart()
     width: 748; height: 856
     y: height * away; visible: away < 1
