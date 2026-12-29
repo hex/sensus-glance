@@ -74,124 +74,111 @@ Item {
         return names.length ? names.join(", ") : "All shut"
     }
 
-    Rectangle {
+
+    // ---- the page ----
+
+    property string road: scenery > 1 && placeWidth > 0 && car.driving ? car.mode + "-" + car.scene : ""
+    onRoadChanged: wantsRoad(road)
+
+    Car { id: car }
+    Look { id: look }
+
+    Item {
+        id: page
         x: root.placeX; y: root.placeY - root.banner
-        width: root.placeWidth; height: root.banner
-        visible: root.banner > 0
-        color: "#181818"
-        Image { id: logo; x: 28; anchors.bottom: parent.bottom; anchors.bottomMargin: 14; source: "logo.png" }
-        Text {
-            anchors.left: logo.right; anchors.leftMargin: 20; anchors.verticalCenter: logo.verticalCenter
-            text: "Car Data"; color: "#ffffff"; font.pixelSize: 44
-        }
-    }
-
-    Rectangle {
-        x: root.placeX; y: root.placeY
-        width: root.placeWidth; height: root.placeHeight
-        color: "#181818"
+        width: root.placeWidth; height: root.placeHeight + root.banner       // the tile: 748 x 576, of which the unit takes the touches down to 179; the full screen: 748 x 856
         clip: true
+        property bool race: car.driving && car.mode === "dynamic"
+        property bool calm: car.driving && !car.wrong                       // nothing to say: the numbers have the top
 
-        // the tile: 748 x 397
+        Rectangle { anchors.fill: parent; color: look.ground }
+        Stage { id: stage; anchors.fill: parent }
+
+        // the light or the shadow behind the headline
+        Rectangle {
+            id: shade
+            width: 748; height: root.full ? 190 : 150
+            opacity: !stage.sound || page.race && !page.calm || stage.kind === "above" && !look.light ? 0 : stage.up
+            property var tones: look.light ? root.full ? ["#59DDEBF7", "#28DDEBF7", "#00DDEBF7"] : ["#2EDDEBF7", "#12DDEBF7", "#00DDEBF7"]
+                : stage.scene === "rainday" ? ["#B3182028", "#50182028", "#00101820"] : look.bright ? ["#A6121E2C", "#6E121E2C", "#00101820"] : ["#73040A14", "#33040A14", "#00101820"]
+            gradient: Gradient { GradientStop { position: 0; color: shade.tones[0] } GradientStop { position: 0.55; color: shade.tones[1] } GradientStop { position: 1; color: shade.tones[2] } }
+        }
+
+        Top { visible: page.calm }
+        Say {
+            objectName: "title"
+            visible: !page.calm
+            x: 38; y: root.full ? 28 : 20; width: root.full ? 570 : 480
+            size: 46; strong: true; color: car.wrong ? look.warn : look.ink
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 32
+            text: car.title
+        }
+        Say {
+            objectName: "second"
+            visible: !page.calm
+            x: 39; y: root.full ? 86 : 74; width: 560
+            size: 27; color: car.wrong && car.second !== car.stands ? look.ink : look.soft
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 24
+            text: car.second
+        }
+
+        Dash { shown: page.race }
+
+        // the tile
         Item {
             anchors.fill: parent
             visible: !root.full
-
             Row {
-                x: 20; y: 12
-                Value { objectName: "tileTyre1"; width: 177; name: "Tyre 1, bar"; pixels: 64; value: root.bar(root.tyre1) }
-                Value { objectName: "tileTyre2"; width: 177; name: "Tyre 2, bar"; pixels: 64; value: root.bar(root.tyre2) }
-                Value { objectName: "tileTyre3"; width: 177; name: "Tyre 3, bar"; pixels: 64; value: root.bar(root.tyre3) }
-                Value { objectName: "tileTyre4"; width: 177; name: "Tyre 4, bar"; pixels: 64; value: root.bar(root.tyre4) }
+                x: 38; y: 474; spacing: 14
+                visible: !car.driving
+                Repeater { model: car.parkedFacts; Fact {
+                    width: 176; key: modelData
+                    wrong: key === "tyres" && car.low.length > 0
+                    label: wrong ? car.corners[car.lowest] : car.table[key].label
+                    visible: !(wrong && car.low.length === 1 && page.pointed)
+                } }
             }
-            Value { objectName: "tileRange"; x: 20; y: 136; width: 177; name: "Range"; pixels: 64; value: root.number(root.range) }
-            Value {
-                objectName: "tileOpen"
-                x: 197; y: 136; width: 531
-                name: "Open"; pixels: 38; lines: 2
-                value: root.openParts(root.partsState, root.partsOpen, "First tap All is shut now, on the full screen")
-            }
-            Button {
-                objectName: "fullScreen"
-                x: 428; y: 281
-                width: 300; height: 96
-                label: "Full screen"
-                onTapped: root.wantsFullScreen()
-            }
+            Repeater { model: car.facts.slice(0, 1); Fact { visible: car.driving; x: 30; y: page.race ? 482 : 474; key: modelData } }
+            Figure { visible: car.driving; y: 474; size: 58 }
+            MouseArea { y: 179; width: 748; height: 397; onClicked: root.wantsFullScreen() }
+            Knob { objectName: "fullScreen"; x: 632; y: page.race ? 478 : 466; icon: "more"; onTapped: root.wantsFullScreen() }
         }
+        property bool pointed: stage.kind === "low" && stage.lit            // the picture itself has the pressure of the low tyre
 
-        // the full screen: 748 x 856
+        // the full screen
         Item {
             anchors.fill: parent
             visible: root.full
-
-            Line { objectName: "fullBefore"; x: 20; y: 4; width: 708; value: root.beforeSays }
-            Grid {
-                x: 20; y: 71
-                columns: 2; columnSpacing: 20
-                Text { text: "Live values"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullLive"; width: 500; maximumLineCount: 1; value: root.liveSays }
-                Text { text: "Doors, windows"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullMore"; width: 500; maximumLineCount: 1; value: root.moreSays }
-                Text { text: "Tyres, fuel"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullSettings"; width: 500; maximumLineCount: 1; value: root.settingsSays }
-                Text { text: "Position"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullPosition"; width: 500; maximumLineCount: 1; value: root.positionSays }
-                Text { text: "Engine"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullGateway"; width: 500; maximumLineCount: 1; value: root.gatewaySays }
+            Knob { objectName: "openSheet"; x: 632; y: 24; icon: "mark"; onTapped: sheet.shown = true }
+            Item {
+                id: standing
+                property bool apart: false                                  // the four pressures instead of the lowest
+                property bool corners: car.lowest >= 0 && (apart || car.low.length > 0)
+                anchors.fill: parent
+                opacity: car.driving ? 0 : 1; visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 400 } }
+                Row {
+                    x: 38; y: 748; spacing: 11
+                    Repeater { model: standing.corners ? [] : car.parkedFacts; Fact { key: modelData; onTapped: if (key === "tyres") standing.apart = true } }
+                    Repeater { model: standing.corners ? 4 : 0; Fact {
+                        label: car.corners[index]; shown: car.pressure(index); unit: "bar"; wrong: car.tyres[index].low
+                        visible: !(wrong && car.low.length === 1 && page.pointed)
+                        onTapped: standing.apart = false
+                    } }
+                }
             }
-            Row {
-                x: 20; y: 237
-                Value { objectName: "fullTyre1"; width: 125; name: "Tyre 1, bar"; value: root.bar(root.tyre1) }
-                Value { objectName: "fullRaw1"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw1) }
-                Value { objectName: "fullTyre2"; width: 125; name: "Tyre 2, bar"; value: root.bar(root.tyre2) }
-                Value { objectName: "fullRaw2"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw2) }
-                Value { objectName: "fullTyre3"; width: 125; name: "Tyre 3, bar"; value: root.bar(root.tyre3) }
-                Value { objectName: "fullRaw3"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw3) }
-                Value { objectName: "fullTyre4"; width: 125; name: "Tyre 4, bar"; value: root.bar(root.tyre4) }
-                Value { objectName: "fullRaw4"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw4) }
+            Item {
+                anchors.fill: parent
+                opacity: car.driving && !page.race ? 1 : 0; visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 400 } }
+                // the ends of the ring
+                Say { visible: page.ringed; x: 66 - width; y: 622; size: 24; color: look.lowSoft; text: "0" }
+                Say { visible: page.ringed; x: 682; y: 622; size: 24; color: look.lowSoft; text: car.figure.most }
+                Figure { y: 650 }
+                Row { x: 38; y: 760; spacing: 11; Repeater { model: car.facts; Fact { key: modelData } } }
             }
-            Value { objectName: "fullRange"; x: 20; y: 330; width: 120; name: "Range"; value: root.number(root.range) }
-            Value { objectName: "fullSpeed"; x: 140; y: 330; width: 160; name: "Speed, km/h"; value: root.number(root.speed) }
-            Value {
-                objectName: "fullOpen"
-                x: 300; y: 330; width: 428
-                name: "Open"; pixels: 24; lines: 2
-                value: root.openParts(root.partsState, root.partsOpen, "First tap All is shut now, when all is shut")
-            }
-            Column {
-                x: 20; y: 424
-                Line { objectName: "fullLiveRaw"; width: 708; value: root.liveRaw }
-                Line { objectName: "fullMoreRaw"; width: 708; value: root.moreRaw }
-            }
-            Button {
-                objectName: "allShut"
-                x: 20; y: 556
-                width: 230; height: 90
-                label: "All is shut now"
-                base: "#1f7f48"
-                onTapped: root.allShut()
-            }
-            Line { objectName: "fullShut"; x: 266; y: 556; width: 462; maximumLineCount: 1; value: root.shutSays }
-            Line { objectName: "fullMark"; x: 266; y: 606; width: 462; maximumLineCount: 1; font.pixelSize: 28; value: root.markSays }
-            Grid {
-                x: 20; y: 654
-                columns: 4; spacing: 8
-                Button { objectName: "markDoor"; width: 171; height: 90; label: "Door"; onTapped: root.marked(label) }
-                Button { objectName: "markWindow"; width: 171; height: 90; label: "Window"; onTapped: root.marked(label) }
-                Button { objectName: "markTailgate"; width: 171; height: 90; label: "Tailgate"; onTapped: root.marked(label) }
-                Button { objectName: "markGear"; width: 171; height: 90; label: "Gear"; onTapped: root.marked(label) }
-                Button { objectName: "markLights"; width: 171; height: 90; label: "Lights"; onTapped: root.marked(label) }
-                Button { objectName: "markOther"; width: 171; height: 90; label: "Other"; onTapped: root.marked(label) }
-            }
-            Button {
-                objectName: "askGateway"
-                x: 378; y: 752                      // beside the last two marks
-                width: 350; height: 90
-                label: "Ask the engine"
-                base: "#1f487f"
-                onTapped: root.askGateway()
-            }
+            Sheet { id: sheet }
         }
+        property bool ringed: stage.kind === "road" && stage.lit && car.figure.known && car.figure.most !== ""
     }
 }

@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MIT
+// The picture behind everything: the parked car, the tyre that is low, the car from above, or the road. The unit has little memory, so there is
+// one of them at a time: it goes dark, the pictures of the one are let go, those of the next are loaded, and when all of them are there it comes up.
+// A picture that cannot be loaded leaves the plain ground.
+import QtQuick 2.0
+
+Item {
+    id: stage
+    objectName: "stage"
+
+    // What should be there: its kind, the scene, and for the road the look, for a tyre its corner. "" is nothing at all.
+    property string wanted: root.scenery < 1 || root.placeWidth < 1 ? "" : car.driving ? "road " + car.scene + " " + car.mode
+        : car.low.length ? "low dusk " + car.low[0] : car.open.length ? "above " + car.scene : "parked " + car.scene
+    property string has                        // what is there, in the same words
+    property string before                     // the kind that was there before it
+    property var words: has.split(" ")
+    property string kind: words[0]
+    property string scene: words[1] || ""
+    property string mode: kind === "road" ? words[2] : ""
+    property real up: 0                        // 0: dark
+    property bool sound: scenery.item !== null && scenery.item.sound       // its picture is there, and not only the plain ground
+    property bool lit: up > 0.5 && sound                                  // words may count on it
+
+    onWantedChanged: {
+        load.stop(); rise.stop(); fall.stop()
+        if (wanted === "") { up = 0; clear() }                             // at once: a hidden window may run no animation
+        else if (wanted === has) load.start()
+        else if (up > 0) fall.start()
+        else { clear(); gap.restart() }
+    }
+    function clear() { gap.stop(); scenery.source = ""; if (has) before = kind; has = "" }
+    function fill() {                          // the scene keeps what it is given here for as long as it lives
+        var w = wanted.split(" ")
+        has = wanted
+        if (w[0] === "road") scenery.setSource("Driving.qml", { scene: w[1], mode: w[2] })
+        else if (w[0] === "low") scenery.setSource("Low.qml", { corner: Number(w[2]) })
+        else scenery.setSource(w[0] === "above" ? "Above.qml" : "Parked.qml", { scene: w[1] })
+        load.start()
+    }
+    // whether a picture in there is loading, or could not be loaded
+    function any(item, status) {
+        if (!item) return false
+        if (item.status === status) return true
+        for (var i = 0; i < item.children.length; i++) if (any(item.children[i], status)) return true
+        return false
+    }
+
+    Loader { id: scenery; anchors.fill: parent; opacity: stage.up; visible: opacity > 0 }
+    SequentialAnimation { id: fall
+        NumberAnimation { target: stage; property: "up"; to: 0; duration: 250 }
+        ScriptAction { script: { stage.clear(); gap.restart() } } }
+    Timer { id: gap; interval: 60; onTriggered: stage.fill() }             // time for Qt to let the pictures go
+    Timer { id: load; interval: 50; repeat: true; onTriggered: if (!stage.any(scenery.item, Image.Loading)) { stop(); rise.start() } }
+    NumberAnimation { id: rise; target: stage; property: "up"; to: 1; duration: 500 }
+}
