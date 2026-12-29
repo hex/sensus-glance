@@ -11,6 +11,7 @@
 #include "gateway.h"
 #include "life.h"
 #include "log.h"
+#include "mark.h"
 #include "tile.h"
 
 enum { ROOM = 1024, RAW_MOST = 48, SLOW_MS = 100, WAIT_MS = 30000, AGAIN_MS = 1000 };
@@ -27,7 +28,6 @@ typedef struct Source {
   SourceState state;
   const wchar_t *note;                                   /* instead of the usual words for its state */
   DWORD asked;
-  int stays;                                             /* its mark should be gone, and the disk has not deleted it yet */
   int bytes;
   BYTE raw[RAW_MOST];
 } Source;
@@ -124,7 +124,6 @@ static Function position_needs[] = { { L"?GetInstance@QVICIFLocation@@SAPAV1@XZ"
                                      { L"?SetOffEventCallback@QVICIFLocation@@QAA_NXZ" }, { 0 } };
 static const Field no_fields[] = { { 0 } };              /* it has no raw numbers to tell */
 
-static void mark_drop(Source *s);
 static void listen_no_more(const Source *s) { ((int (*)(void *))s->needs[4].at)(((void *(*)(void))s->needs[0].at)()); }
 
 static int ask_position(Source *s, int first)
@@ -156,11 +155,11 @@ static int ask_position(Source *s, int first)
   }
   const wchar_t *note = s->note;
   if (note != COMES && fresh) note = there ? COMES : EMPTY;
-  if (s->note == WAITING && note != WAITING) mark_drop(s);       /* where it would end the app is in its first call back */
+  if (s->note == WAITING && note != WAITING) mark_drop(s->name);       /* where it would end the app is in its first call back */
   s->note = note;
   if (note != WAITING || GetTickCount() - began < WAIT_MS) return 0;
   listen_no_more(s);                                     /* a first call back with no mark on the disk could end the app in every run */
-  mark_drop(s);
+  mark_drop(s->name);
   s->note = NOTHING;
   return -1;
 }
@@ -212,7 +211,7 @@ static int ask_gateway(Source *s, int first)
   if (!over && !ended && (ended = forbids())) over = gateway_end();      /* once: it may hold the page for half a second */
   if (!over) return 0;
   if (ended) wsprintfW(outcome, L"Ended: %s", ended);
-  mark_drop(s);
+  mark_drop(s->name);
   s->note = outcome;
   return -1;
 }
@@ -226,59 +225,6 @@ static Source source[SOURCES] = {
   [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, no_fields, ask_position },
   [GATEWAY] = { L"gateway", 0, 0, 100, 0, no_fields, ask_gateway },
 };
-
-/* ---- the mark of a first call ---- */
-
-enum { VERSION_MOST = 32 };
-static void mark_path(const Source *s, wchar_t to[320]) { wsprintfW(to, L"%sdata\\asking-%s", tile_base(), s->name); }
-
-static DWORD version_bytes(char to[VERSION_MOST])
-{
-  const wchar_t *v = tile_version();
-  DWORD n = 0;
-  for (; v[n] && n < VERSION_MOST; n++) to[n] = (char)v[n];
-  return n;
-}
-
-static int marked(const Source *s)                       /* by a run of this version */
-{
-  wchar_t path[320];
-  char mine[VERSION_MOST], there[VERSION_MOST];
-  DWORD n = version_bytes(mine), got = 0;
-  mark_path(s, path);
-  HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-  if (f == INVALID_HANDLE_VALUE) return 0;
-  if (!ReadFile(f, there, sizeof there, &got, 0)) got = 0;
-  CloseHandle(f);
-  return got == n && !memcmp(mine, there, n);
-}
-
-static int mark_put(Source *s)
-{
-  wchar_t path[320];
-  char mine[VERSION_MOST];
-  DWORD n = version_bytes(mine), put = 0;
-  mark_path(s, path);
-  HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL | 0x80000000 /* FILE_FLAG_WRITE_THROUGH */, 0);
-  if (f == INVALID_HANDLE_VALUE) return 0;
-  int ok = WriteFile(f, mine, n, &put, 0) && put == n;
-  FlushFileBuffers(f);                                   /* the unit itself may be gone in a moment */
-  CloseHandle(f);
-  if (!ok) DeleteFileW(path);                            /* half a mark tells the next run nothing */
-  else s->stays = 0;                                     /* one that was still to be deleted is this one now */
-  return ok;
-}
-
-/* A mark that stays would leave its source out of the next run, so one that the disk does not delete is tried again: marks_again */
-static void mark_drop(Source *s)
-{
-  wchar_t path[320];
-  int stayed = s->stays;
-  mark_path(s, path);
-  s->stays = !DeleteFileW(path);
-  if (s->stays && !stayed) ihu_log(L"[%s] its mark is not deleted yet, and while it is there the next run leaves this source out: error %u", s->name, GetLastError());
-  if (stayed && !s->stays) ihu_log(L"[%s] its mark is deleted now", s->name);
-}
 
 /* ---- asking ---- */
 
@@ -308,9 +254,9 @@ static SourceState first(Source *s)
 {
   if (!unit_car_calls()) { s->note = L"Not asked: this is not an IHU 3.2"; return UNTRIED; }
   s->note = 0;
-  if (!mark_put(s)) { s->note = L"Not asked: the disk takes no mark"; return ABSENT; }       /* once: every try writes to the disk */
+  if (!mark_put(s->name)) { s->note = L"Not asked: the disk takes no mark"; return ABSENT; }       /* once: every try writes to the disk */
   int n = found(s) ? ask(s, 1) : -1;
-  if (s->note != WAITING) mark_drop(s);
+  if (s->note != WAITING) mark_drop(s->name);
   if (n < 0) return ABSENT;
   s->bytes = n;
   return n == s->known ? WORKS : ODD;
@@ -339,16 +285,11 @@ void sources_begin(void)
 {
   for (Source *s = source; s < source + SOURCES; s++) {
     wchar_t says[SAYS_TEXT];
-    if (!marked(s)) continue;
+    if (!mark_there(s->name)) continue;
     s->state = SKIPPED;
     source_says(s - source, says);
     ihu_log(L"[%s] %s", s->name, says);
   }
-}
-
-static void marks_again(void)
-{
-  for (Source *s = source; s < source + SOURCES; s++) if (s->stays) mark_drop(s);
 }
 
 int sources_beat(void)
@@ -393,10 +334,10 @@ void sources_end(void)
 {
   Source *s = source + POSITION, *asked = source + GATEWAY;
   marks_again();
-  if (asked->state == WORKS && gateway_end()) mark_drop(asked);
+  if (asked->state == WORKS && gateway_end()) mark_drop(asked->name);
   if (s->state != WORKS) return;
   listen_no_more(s);
-  if (s->note == WAITING) mark_drop(s);
+  if (s->note == WAITING) mark_drop(s->name);
 }
 
 /* ---- telling ---- */
