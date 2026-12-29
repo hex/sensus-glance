@@ -28,6 +28,21 @@ Item {
         anchors.fill: parent
         transform: [ Rotation { origin.x: above.midX; origin.y: above.midY; angle: 9 * (1 - above.rise) }, Scale { origin.x: above.midX; origin.y: above.midY; xScale: 1.32 - 0.32 * above.rise; yScale: 1.32 - 0.32 * above.rise } ]
         Picture { id: floor; x: -120; y: -160; width: 990; height: 1238; source: "img/above/" + (above.white ? "snow" : "floor") + ".png" }
+        // A drop disturbs the stone's wet surface, under the car and its shadows.
+        Repeater { model: above.wet ? 22 : 0
+            Picture {
+                property real seed: (index * 0.618034) % 1
+                property real run: above.seconds / (0.65 + 0.48 * seed) + (index * 0.38197) % 1
+                property int turn: Math.floor(run)
+                property real part: run - turn
+                source: "img/above/ripple.png"
+                width: (6 + 21 * part) * (0.7 + 0.5 * seed); height: width
+                x: (index * 131 + turn * 277) % 748 - width / 2
+                y: 120 + (index * 211 + turn * 389) % (above.height - 230) - height / 2
+                rotation: index * 137 + turn * 53
+                opacity: 0.58 * Math.min(1, part * 8) * (1 - part)
+            }
+        }
         Item {
             id: body
             width: 540; height: 960; x: above.midX - 270; y: above.midY - 482; rotation: -90; scale: above.cars
@@ -66,16 +81,19 @@ Item {
             Outline { k: 0.5; points: [[303,1512],[780,1512],[768,1535],[768,1680],[777,1716],[796,1740],[791,1800],[781,1812],[760,1828],[660,1838],[540,1842],[420,1838],[325,1828],[298,1810],[293,1798],[285,1740],[303,1716],[314,1680],[314,1535]]; shown: above.live && car.isOpen(4) }
         }
     }
-    // Rain makes rings on the wet ground; snow falls away from the eye.
-    Repeater { model: above.wet ? 22 : above.white ? 46 : 0
-        Rectangle {
-            property real own: ((index * 7919) % 97) / 97
-            property real run: above.seconds * (above.wet ? 1.1 : 0.32) + own
+    // From above the flakes recede as they drift across the roof.
+    Repeater { model: above.white ? 46 : 0
+        Picture {
+            property real seed: (index * 0.618034) % 1
+            property real run: above.seconds / (1.8 + 1.8 * seed) + (index * 0.41421) % 1
             property int turn: Math.floor(run)
             property real part: run - turn
-            property real size: above.wet ? 4 + 30 * part : 9 - 6 * part
-            width: size; height: size; radius: size / 2; color: above.wet ? "transparent" : "white"; border.width: above.wet ? 1.6 : 0; border.color: "#DCE8F4"
-            x: ((index * 131 + turn * 277) % 748) - size / 2 + (above.wet ? 0 : 26 * part); y: ((index * 211 + turn * 389) % 856) - size / 2; opacity: above.wet ? 0.6 * (1 - part) : 0.85 * Math.min(1, part * 5) * (1 - part)
+            source: "img/drop.png"
+            width: (6 + 6 * seed) * (1 - 0.65 * part); height: width * 1.65
+            x: (index * 131 + turn * 277) % 810 - 55 + (30 + 26 * seed) * part
+            y: (index * 211 + turn * 389) % above.height + 8 * Math.sin(run * 5 + index)
+            rotation: 65 + 24 * Math.sin(index + run * 3)
+            opacity: 0.82 * Math.min(1, part * 6) * (1 - part) * (y < 125 || y > above.height - 115 ? 0.25 : 1)
         }
     }
     Rectangle { width: 748; height: 210; gradient: Gradient { GradientStop { position: 0; color: above.white && !above.dark ? "#B3E6EEF6" : "#B305090E" } GradientStop { position: 1; color: above.white && !above.dark ? "#00E6EEF6" : "#0005090E" } } }
