@@ -19,12 +19,13 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
   - `life.c`: the second thread, which writes down that the app lives (`data\alive`), and ends the app when a call of the car has not come back after 30 s.
 - `app.conf`: name, ID and version, for the manifest and the program.
 - `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it, `tests/gateway_sim.py` the gateway it reaches, `tests/weather_sim.py` Open-Meteo and `tests/permit_sim.py` the unit's leave, without a socket on the PC (all GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
+- `tools/pictures.py`: copies the pictures and typefaces that `qml/` names out of the mock of the look, which is not in this repository.
 - `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.
 
 ## Rules of this app
 
 - Read only: it calls nothing that changes the car or the unit.
-- A new call of the car goes through a row in `sources.c`, so that its first call in a run has a mark on the disk before it (`data\asking-<source>`) and it is left out on a unit where `unit_car_calls()` says no. The gateway's row has a mark for each tap, the weather's for the first request of a run.
+- A new call of the car goes through a row in `sources.c`, so that its first call in a run has a mark on the disk before it (`data\asking-<source>`) and it is left out on a unit where `unit_car_calls()` says no. The gateway's row has a mark for each tap, the weather's for the first request of a run. One run that ended under a mark is enough to leave a source out, but two in a row for the position and the weather (`ends_most`), and for the pictures and the moving road (`scenery.c`).
 - The gateway is asked by a tap only, one connection and one question each time, and only while `source_speed()` is known and 0; otherwise a running check is ended. Nothing repeats it, or asks anything else or another address. Ask the maintainer before any of that changes.
 - The weather is asked for only while the page is on the screen, every 30 minutes, 5 after a failure, and only from `api.open-meteo.com`, the one address that `permit.c` names to the unit. Ask the maintainer before another address, or anything about the car, goes out.
 - No rule of the unit's firewall is added or changed. Ask the maintainer first.

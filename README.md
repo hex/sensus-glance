@@ -4,7 +4,7 @@ Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit 
 
 **0.1.0-beta, simulator only.** Nobody has tried it in a car yet.
 
-The tile shows the tyre pressures, the range and what is open. The full screen also has the speed, the raw numbers and the state of each source. All changes go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine). The weather comes from the internet: [The weather](#the-weather).
+The tile shows what is open, a tyre that is low, the range, the lowest tyre pressure and the fuel use. The full screen has more numbers and, behind its round button, a sheet with the raw ones and the state of each source: [What the page shows](#what-the-page-shows). All changes go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine). The weather comes from the internet: [The weather](#the-weather).
 This version is there to answer four questions about one car: which values does its unit give an app, what do the raw numbers mean, does the app keep running while CarPlay is open, and does the engine answer through the car's gateway?
 
 > [!CAUTION]
@@ -12,30 +12,56 @@ This version is there to answer four questions about one car: which values does 
 
 ## Install
 
-With [Homebrew](https://github.com/aaayd/SPAppstore) on the unit: **Repositories**, **Add repository**, type `hex/sensus-apps`, **Add**, then the **Branch** button under it and `beta`. Then **Apps**, **Car Data**, **Install**, while parked.
-The package of each version is also on the [releases](../../releases) page, as the zip that Homebrew takes. [What changed in each version](CHANGELOG.md).
+This branch has pictures of a Volvo in it and is not published, so no repository and no release has the app with this page. `make dist` makes the package, a zip of about 170 MB.
+[Homebrew](https://github.com/aaayd/SPAppstore) on the unit installs from a stick (**Repositories**, **Install from USB**, while parked), but takes only a `.vbf` there. Its own `tools/deploy-vbf.py` makes one out of a package's folder. Nobody has tried that with this app yet.
+[What changed in each version](CHANGELOG.md).
 
 ## The parked session, about 10 minutes
 
 All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car.
 
-1. Open Car Data and tap **Full screen**. Leave it open until the **Position** line no longer says "Asked, nothing yet", which takes a little over half a minute at most, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives.
+1. Open Car Data and tap the lower part of the tile for the full screen, then the round button at its top right for the sheet. Leave that open until the **Position** line no longer says "Asked, nothing yet", which takes a little over half a minute at most, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives.
 2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut. If it answers "Not kept: the car does not give the doors", the unit gave none, or ten zeros, which the app takes for not filled in: the `[more]` line of the log has them.
-3. Open one door, tap **Door**, wait three seconds, shut it. Do the same with each door, then with the windows, the tailgate and the roof (**Other**). Write down which one you opened and what the app calls it: its "Door 1" may be any of your doors.
+3. Open one door, tap **Door**, wait three seconds, shut it. Do the same with each door, then with the windows, the tailgate and the roof (**Other**). Write down which one you opened and what the app calls it: its "Door 1" may be any of your doors. The headline behind the sheet names a corner instead, and takes Door 1 for the front left, 2 for the front right, 3 for the rear left and 4 for the rear right: write down whether that is so.
 4. With your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change.
 5. Turn the light switch one step at a time and tap **Lights** after each.
-6. Compare the tyre pressures with those of the car's own display.
-7. Open CarPlay for two minutes, then Car Data again. Compare the first line of the full screen with your photo. If it has another time now, the unit ended the app meanwhile, in good order or without a word. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
-8. Stay parked. When the **Position** line says "It comes" and a speed of 0 is shown, tap **Ask the engine**. Wait until the **Engine** line no longer says "Asked, nothing yet", half a minute at most, and take a photo of it.
+6. Close the sheet and tap **Tyres**, which then shows all four. Compare them with the car's own display, corner by corner.
+7. Open CarPlay for two minutes, then Car Data again. Compare the first line of the sheet with your photo. If it has another time now, the unit ended the app meanwhile, in good order or without a word. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
+8. Stay parked, with the sheet open. When the **Position** line says "It comes" and a speed of 0 is shown, tap **Ask the engine**. Wait until the **Engine** line no longer says "Asked, nothing yet", half a minute at most, and take a photo of it.
 9. Wait 15 seconds and take the stick out.
 
 ## The drive
 
 The driver drives, a passenger does the rest.
 
-1. Put the stick in, open Car Data and leave it on the full screen for five minutes. The passenger compares the speed with the car's, and taps a mark when something happens.
+1. Put the stick in, open Car Data and leave it on the full screen for five minutes. The passenger looks whether the road moves smoothly, then opens the sheet, compares the speed with the car's, and taps a mark when something happens.
 2. Open CarPlay for at least ten minutes.
-3. Park, open Car Data again and read the first line, as in step 7 above. Wait 15 seconds and take the stick out.
+3. Park, open Car Data again and read the first line of the sheet, as in step 7 above. Wait 15 seconds and take the stick out.
+
+## What the page shows
+
+A tap on the lower part of the tile or on its round button opens the full screen. The headline has what matters first: a tyre with less than 2.25 bar, then what is open. A tap on **Tyres** shows all four pressures, another one the lowest again.
+
+The round button at the top right of the full screen opens the sheet. It has the numbers as the car gives them, the state of each source, the marks for the log, **Ask the engine**, and four buttons for the look of the page while you drive:
+
+| Look | Its large number |
+|---|---|
+| **Comfort** | the turbo pressure, or the fuel use now while that is not known |
+| **Eco** | the fuel use now |
+| **Polestar** | the turbo pressure, or the average fuel use while that is not known |
+| **Off Road** | the heading |
+
+The app keeps your choice. It does not follow the car's own drive mode, which it does not know. Nothing gives it the turbo pressure or the temperatures of the coolant and the gearbox yet.
+
+The pictures come step by step, so that a unit with little memory keeps a page that works:
+
+1. The page is plain at first. It has the same numbers.
+2. The pictures come when every source has been asked and less than 70 % of the unit's memory is in use.
+3. The road moves with the car's speed once the pictures have been on the screen for ten seconds, again below 70 %.
+
+From 85 % on, the app goes back one step and waits at least a minute before it tries again.
+
+Which tyre, door and window is at which corner is the order of another Volvo, and nobody has checked it in this car. It is in one place, `order` in `qml/Car.qml`.
 
 ## Ask the engine
 
@@ -64,8 +90,8 @@ The app asks [Open-Meteo](https://open-meteo.com/) for the weather where the car
 **When:** only while the app is on the screen, for the first time some ten seconds after its pictures, then every 30 minutes, or 5 minutes after a failure. Without a position it does not ask.
 **How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. It adds no rule to the unit's firewall: if that blocks the connection, the weather stays unknown. Whether the unit lets it through has not been tried in a car.
 
-The page shows no weather that is more than two hours old. Until there is one, and without one, the light on the page follows the car's own day and night.
-The app works out by itself where the moon stands and its phase, from the position and the time of the satellites.
+The page shows no weather that is more than two hours old. Day, dusk and night on the page go by the sun, and dusk is the half hour before and after sunrise and sunset. Their times come with the weather. While there is none, the app works out the hour by itself, from the position and the time of the satellites. Without a position the page shows dusk, or night when the car says that it is night.
+The app also works out where the moon stands and its phase, in the same way.
 
 | The Weather line | Means | State |
 |---|---|---|
@@ -91,6 +117,10 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 | `[gateway] state 7, error 0, code 0x62, kPa 101, 53 ms` | how a check of the engine ended: the state from [the table above](#ask-the-engine), the unit's error, the last code of the gateway or the engine, the pressure, and how long it took. `-` is none |
 | `[weather] the unit's leave: given, 0` | what the unit said when the app asked it to let the weather through, and its own number for it |
 | `[weather] state 7, error 0, status 200, 900 ms` | how a request ended: the state from [the table above](#the-weather), the error, the server's status, and how long it took |
+| `[scenery] Up to step 1: memory in use 52 % of 1024 MB` | the page has its pictures (step 1), or may move the road (step 2). `waits` and `Back to step`: too much memory is in use |
+| `[scenery] The pictures: 10 s on the screen, ...` | they have stood, and their mark is gone. `The moving road` has the same line |
+| `[scenery] 24 frames a second while the road moves: ...` | how smooth the road is, every ten seconds that it moves |
+| `[road] comfort-day: 2 sheets, 0 of them were there, 900 ms` | the app has unpacked the pictures of one road, and how long that took |
 | `[alive] hidden, 610 s after ...` | the app runs. It writes this every ten seconds, also behind CarPlay |
 | `[alive] The app was stopped for 62 s` | the unit held the app and let it go on |
 | `[alive] A call of the car has not come back for 30 s: the app ends` | a function of the unit did not answer, the page stood still, and the app ended itself |
@@ -113,7 +143,9 @@ The position is asked for once, and the unit then sends it when it has one, so i
 
 **Ask the engine** has a mark at every tap, from before the connection until the check is over. If the app ends during a check, the next runs do not ask the engine, and the **Engine** line says so.
 
-**The weather** has a mark for the first request of a run, until that request is over. If the app ends meanwhile, the next runs have no weather.
+**The weather** has a mark for the first request of a run, until that request is over. If two runs in a row end meanwhile, the next runs have no weather.
+
+**The pictures** and **the moving road** have a mark each, until they have been on the screen for ten seconds. If two runs in a row end before that, the next runs go without them, until you install another version.
 
 What the marks do not catch:
 
@@ -126,6 +158,7 @@ What the marks do not catch:
 - Whether the car's gateway lets a head unit ask the engine, and whether the unit's firewall lets an app reach it.
 - Whether the unit lets the app reach the internet after it was asked to.
 - Which tyre, door and window is which, and in which unit the range is.
+- Whether the unit has the memory and the speed for the pictures and the moving road, and whether it loads a typeface from a file.
 - Whether 0.025 bar is right for this car. The raw number is beside each pressure. 0 and everything over 160 count as unknown, and a tyre with less than 1 bar as low.
 - Whether a car can give 0 for every door, window and the roof when all are shut. The app takes ten zeros for values that are not there yet, and shows a dash.
 
@@ -133,7 +166,7 @@ What the marks do not catch:
 
 Linux with clang, lld, llvm, make and uv; ImageMagick for the icons.
 
-    git clone --recursive https://github.com/hex/sensus-car-data
+    git submodule update --init     once, for the kit
     make test          builds, then runs it in the simulator: every line must say PASS
     make run           by hand in the simulator, which has no car: it prints PROBLEM where the app looks for one
     tests/car_sim.py build/pkg/cardata.exe --id 0x9A      by hand, with a car
@@ -143,4 +176,4 @@ The build, the view program and the simulator are [sensus-kit](https://github.co
 
 ## Licences
 
-This app: MIT, `LICENSE`. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the three `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is; they are not in the package.
+This app: MIT, `LICENSE`. That does not cover the pictures of the car in `qml/`: they were made from Volvo's own pictures, which is why nobody publishes this branch. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the three `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is; they are not in the package.
