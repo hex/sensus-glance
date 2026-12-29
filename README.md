@@ -20,14 +20,12 @@ This version is there to answer four questions about one car: which values does 
 
 You need [Homebrew](https://github.com/aaayd/SPAppstore) on the unit, an IHU 3.2, and about 500 MB of free space there. The download is about 170 MB. Do this while parked:
 
-1. In Homebrew, open **Repositories**, tap **Add repository** and type `hex/sensus-glance`.
+1. In Homebrew, open **Repositories**, tap **Add repository** and type `hex/sensus-glance`. **Discover**, on the same tab, lists it too.
 2. Install **Glance** from the **Apps** tab.
 
 New versions show up there as updates. With **Update in the background** in Homebrew's settings, which is off at first, the car installs them by itself when it starts. Each one is the full download again.
 
-Homebrew's **Discover** page leaves it out until it has run in a car.
-
-Without internet in the car, Homebrew also installs from a stick (**Repositories**, **Install from USB**), but takes only a `.vbf` there. Its own `tools/deploy-vbf.py` makes one out of the unzipped package, for this app one of 186 MB, and Homebrew wants three times that as free space. Nobody has tried either way in a car yet.
+Without internet in the car, Homebrew also installs from a stick (**Repositories**, **Install from USB**), but takes only a `.vbf` there. Its own `tools/deploy-vbf.py` makes one out of the unzipped package, for this app one of 188 MB, and Homebrew wants three times that as free space. Nobody has tried either way in a car yet.
 [What changed in each version](CHANGELOG.md).
 
 ## The parked session, about 10 minutes
