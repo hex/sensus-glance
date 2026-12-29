@@ -824,7 +824,8 @@ def page_words(p):
 
 
 def page_drives(p):
-    """What can go wrong unnoticed: the picture changes at a red light, or when the position is lost for a moment; it never comes back to the parked car."""
+    """What can go wrong unnoticed: the picture changes at a red light, or when the position is lost for a moment; it never comes back to the parked car;
+    the display stays above the value after its run at the start, or makes that run when only the look has changed."""
     tell(p, **NOTHING); tell(p, speed=0); p.place(*TILE)
     drives = lambda: text_of(p, 'speed') is not None
     until(p, 'parked again after the part before', lambda: not drives(), 25)
@@ -838,6 +839,20 @@ def page_drives(p):
     p.expect('drives after 18 s at 0', drives() or time.monotonic() - start > 20, True)
     until(p, 'parked after 20 s at 0', lambda: not drives(), 6)
     p.expect('title after the drive', text_of(p, 'title'), 'Parked')
+
+    part = lambda: p.find('lights').property('part')
+    tell(p, mode='dynamic', turbo=60)
+    own = part()
+    p.expect('the lights at 0.6 bar, not all and not none', 0.1 < own < 0.9, True)
+    tell(p, speed=50)
+    until(p, 'the display runs to its end as the drive starts', lambda: part() > 0.95, 5)
+    comes(p, 'and back to the value', part, own)
+    tell(p, mode='comfort'); p.wait(500); tell(p, mode='dynamic')
+    after = []
+    for _ in range(80): after.append(part()); p.wait(25)
+    p.expect('the most that the lights show after a change of the look', max(after), own)
+    tell(p, speed=0)
+    p.find('car').setProperty('driving', False)
 
 
 def page_sheet(p):
