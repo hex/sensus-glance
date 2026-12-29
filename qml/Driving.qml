@@ -129,6 +129,11 @@ Item {
             source: "img/glow.png"
         }
         Picture { x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean; width: 720 * 748 / 1280; height: 700 * 748 / 1280; source: "car/" + drive.name + ".png"; opacity: 1 - 0.66 * drive.through }
+        BodyPaint {
+            panel: "rear"; scene: drive.scene; strength: 1 - drive.through
+            x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean
+            width: 720 * 748 / 1280; height: 700 * 748 / 1280
+        }
         Shine { mode: drive.mode; scene: drive.scene; y: drive.bodyY; rotation: drive.bodyLean; width: 748; height: 935; at: drive.step; soft: drive.soft; opacity: 1 - drive.through; visible: opacity > 0 }
         Picture { x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean; width: 720 * 748 / 1280; height: 700 * 748 / 1280; source: drive.through > 0 ? "car/glass.png" : ""; opacity: drive.through }
         Wheels { shown: drive.through > 0; opacity: drive.through; low: drive.low; at: drive.turned; blur: drive.blur; drops: [drive.bump * -0.6 * drive.rough3, drive.bump * -0.6 * drive.rough4, drive.bump * -drive.rough1, drive.bump * -drive.rough2] }

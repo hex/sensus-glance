@@ -88,6 +88,11 @@ Item {
                     Piece { box: parent.box; source: "shut"; visible: !parent.bare }
                 }
             }
+            BodyPaint {
+                panel: "above"; width: 540; height: 960
+                opened: (above.swing(0) > 0.05 ? 1 : 0) | (above.swing(1) > 0.05 ? 2 : 0) |
+                        (above.swing(2) > 0.05 ? 4 : 0) | (above.swing(3) > 0.05 ? 8 : 0)
+            }
             // The open roof picture covers the rain on the sliding pane.
             Picture { x: 105; y: 110; width: 330; height: 540; source: above.wet ? "img/above/beads.png" : "" }
             Picture { x: 105; y: 250; width: 330; height: 175; source: above.white ? "img/above/wipers.png" : "" }
@@ -98,6 +103,7 @@ Item {
                 id: lid
                 property real raised: above.live && car.isOpen(4) ? 1 : 0
                 Behavior on raised { NumberAnimation { duration: 900; easing.type: Easing.InOutCubic } }
+                BodyPaint { panel: "lid"; anchors.fill: parent }
                 y: 720; width: 540; height: 220; source: "img/above/lid.png"
                 opacity: Math.min(1, raised * 4); visible: opacity > 0; transform: Scale { yScale: 0.84 + 0.16 * lid.raised }
             }

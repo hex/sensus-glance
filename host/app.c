@@ -158,6 +158,25 @@ void want_look(const wchar_t *mode, int length)
   show_look(look);
 }
 
+/* The index in main.qml's paint palette. Zero uses the original artwork. */
+enum { PAINT_COUNT = 5 };
+
+static int paint_load(void)
+{
+  BYTE paint;
+  return keep_read(L"paint", &paint, 1) == 1 && paint < PAINT_COUNT ? paint : 0;
+}
+
+void want_paint(int index)
+{
+  if (index < 0 || index >= PAINT_COUNT) return;
+  BYTE paint = (BYTE)index;
+  int saved = keep_write(L"paint", &paint, 1);
+  if (!saved) ihu_log(L"[paint] %d is not kept: error %u", index, GetLastError());
+  tile_set("paintSaved", saved);
+  tile_set("paintIndex", index);
+}
+
 void ask_engine(void)
 {
   source_ask_gateway();
@@ -173,6 +192,7 @@ void on_start(void)
   tell("beforeSays", before);
   shut_load();
   show_look(look_load());
+  tile_set("paintIndex", paint_load());
   sources_begin();
   scenery_begin();
   show();

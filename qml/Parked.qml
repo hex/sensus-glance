@@ -27,6 +27,7 @@ Item {
         transform: Translate { y: (root.full ? -12 : 4) * lakeside.lift }
         Picture { id: picture; anchors.fill: parent; source: "img/p-" + parked.scene + ".png" }
         Calm { scene: parked.scene; running: parked.seen }
+        BodyPaint { panel: "parked"; scene: parked.scene; width: 748; height: 370 * parked.k; y: 680 * parked.k }
         Sky { parked: true; strip: !root.full; scene: parked.scene }
         // The beam: it opens from the bumper outwards over the ground, after the lamps.
         Picture { property real k: parked.part(0.56, 1); y: 1000 * parked.k; width: 748; height: 600 * parked.k; source: "img/pool.png"; visible: opacity > 0

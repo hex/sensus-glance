@@ -22,6 +22,12 @@ Item {
     signal allShut()                        // all doors and windows are shut now
     signal askGateway()                     // ask the engine once, through the car's gateway
     signal wantsLook(string mode)           // one of the four words of mode
+    signal wantsPaint(int choice)           // the place of a colour in finishes
+    property int paintIndex: 0              // 0: the pictures as they are
+    property int paintSaved: 1              // 0: the disk did not take the choice
+    // Keep these indices stable for the saved preference.
+    property var finishes: ["White", "Blue", "Red", "Graphite", "Sage"]
+    property var paints: ["#e6e9ed", "#06457b", "#a31122", "#202933", "#477467"]
     signal wantsRoad(string name)           // its sheets, such as "comfort-day"; "" when no road is needed
     signal stands(int much)                 // of the scenery, on the screen: 0 nothing, 1 the pictures, 2 the moving road too
 
