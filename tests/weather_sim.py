@@ -177,8 +177,8 @@ class WeatherSim:
         if not self.weather_nonblocking or sock != SOCKET or size != 16 or self.rd(address, 8) != bytes.fromhex('0200 01bb c0000201'):
             self.problem('unexpected weather connection')
         self.weather_error = 10013 if self.scene_weather == 'blocked' else 10035
-        self.server = Server(Path(os.environ.get('WEATHER_CERTS', 'build/weather-test')), self.scene_weather)
-        self.waiting = False
+        self.weather_server = Server(Path(os.environ.get('WEATHER_CERTS', 'build/weather-test')), self.scene_weather)
+        self.weather_waits = False
         return -1
 
     def weather_getsockopt(self, sock, level, option, out, size, *_):
@@ -194,11 +194,11 @@ class WeatherSim:
                 self.problem('unexpected weather socket set')
         if error:
             self.w32(error, 0)
-        if write or self.server.outgoing.pending or self.server.sent or self.scene_weather == 'reset':
+        if write or self.weather_server.outgoing.pending or self.weather_server.sent or self.scene_weather == 'reset':
             return 1
-        if not self.waiting:
+        if not self.weather_waits:
             print('sim: weather waiting', flush=True)
-            self.waiting = True
+            self.weather_waits = True
         self.w32(read, 0)
         self.rest(micros / 1000000)
         return 0
@@ -208,7 +208,7 @@ class WeatherSim:
             self.problem('invalid weather send')
         n = min(size, 37)
         if self.scene_weather not in ('silent', 'end', 'reset'):
-            self.server.receive(bytes(self.rd(data, n)))
+            self.weather_server.receive(bytes(self.rd(data, n)))
         return n
 
     def weather_recv(self, sock, out, size, flags, *_):
@@ -217,7 +217,7 @@ class WeatherSim:
         if self.scene_weather == 'reset':
             self.weather_error = 10054
             return -1
-        data = self.server.outgoing.read(min(size, 53))
+        data = self.weather_server.outgoing.read(min(size, 53))
         self.wr(out, data)
         return len(data)
 
@@ -225,7 +225,7 @@ class WeatherSim:
         if sock != SOCKET or self.weather_closed:
             self.problem('invalid weather close')
         self.weather_closed = True
-        self.server = None
+        self.weather_server = None
         return 0
 
 
