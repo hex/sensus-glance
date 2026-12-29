@@ -4,7 +4,7 @@
 
 Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 with Qt 5.1).
 
-**2026.12.1, simulator only.** Nobody has tried it in a car yet.
+**2026.12.2, simulator only.** Nobody has tried it in a car yet.
 
 ![Three screens: a front left tyre that is low, the car parked at dusk with all closed, and the drive in the Comfort look](images/hero.webp)
 

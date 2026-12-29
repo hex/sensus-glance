@@ -156,7 +156,7 @@ def skipped():
     bad += more + ['LIVE is asked again'] * ('sim: live ends the app' in log)
     bad += lacks(log, '[live] Left out: the app ended while asking it', 'main.qml gets liveSays Left out: the app ended while asking it', '[more] Works', '[settings] tyres 104 105 103 106 fuel 90 97')
     mark = app.data('skipped') / 'asking-live'
-    bad += unlike('the mark', mark.exists() and mark.read_bytes(), b'2026.12.1')
+    bad += unlike('the mark', mark.exists() and mark.read_bytes(), b'2026.12.2')
     mark.write_bytes(b'0.0.9')
     log, more, _ = app.unit('skipped', '--drive=50.1,20.1,50,90 --exit-after 4')
     bad += more + lacks(log, '[live] Works') + ['the mark is left'] * mark.exists()

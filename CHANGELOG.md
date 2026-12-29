@@ -2,6 +2,12 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
+## 2026.12.2
+
+- Simulator only.
+- The gauge in Comfort and Eco glows less.
+- On a dry road each rear tyre has a dark spot under it, so the car sits on the road better.
+
 ## 2026.12.1
 
 - The first version. Simulator only.
