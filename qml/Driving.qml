@@ -111,7 +111,7 @@ Item {
         Picture { y: 94.96; width: 748; height: 842.3; opacity: drive.dark ? drive.beam : 1; visible: opacity > 0; source: "run/" + drive.name + "-light.png" }
         Picture { y: 94.96; width: 748; height: 842.3; opacity: 1 - drive.beam; visible: drive.dark && opacity > 0; source: drive.dark ? "run/" + drive.name + "-dark.png" : "" }
         Sky { scene: drive.scene; place: drive.mode; visible: dark && root.full }
-        Ground { paint: drive.rough || drive.snow ? 0 : 1; bright: !drive.dark; lamps: car.lamps; wave: drive.wave; tone: look.accent }
+        Ground { mode: drive.mode; painted: !drive.rough && !drive.snow; bright: !drive.dark; beam: drive.beam; wave: drive.wave }
         Weather { kind: drive.rain ? "rain" : drive.snow ? "snow" : "clear"; metres: drive.metres; seconds: drive.seconds; pace: drive.pace; night: drive.night }
         // Too little air: a light on the road at that corner.
         Picture {
