@@ -258,6 +258,23 @@ def look():
     return bad + app.has('look-none', '[look] eco is not kept: error 112')
 
 
+def paint():
+    """the car's colour that was chosen is there in the next run and on a full disk too; a number that is no colour changes nothing, and a file that has none is white"""
+    def kept(name, before, args):
+        def put(root):
+            if before is not None: (app.data(name) / 'paint').write_bytes(before)
+        log, more, _ = app.unit(name, f'{args} --exit-after 4', put)
+        f = app.data(name) / 'paint'
+        return gets(log, 'paintIndex'), f.exists() and f.read_bytes(), more
+    bad = []
+    for name, before, args, want in (('paint', None, '--signal 2,wantsPaint,3', (['0', '3'], b'\3')), ('paint', None, '--signal 2,wantsPaint,5', (['3'], b'\3')), ('paint', None, '--signal 2,wantsPaint,0', (['3', '0'], b'\0')),
+                                     ('paint-full', b'\1', '--full-at 1 --signal 2,wantsPaint,4', (['1', '4'], b'\4')), ('paint-none', None, '--full-at 1 --signal 2,wantsPaint,2', (['0', '2'], b'')),
+                                     ('paint-other', b'\7', '', (['0'], b'\7')), ('paint-long', b'\1\1', '', (['0'], b'\1\1'))):
+        *got, more = kept(name, before, args)
+        bad += more + unlike(f'{name} {args}', tuple(got), want)
+    return bad + app.has('paint-none', '[paint] 2 is not kept: error 112')
+
+
 WEATHER = 'weather', 'outside', 'hour'                          # what the page gets of it
 
 
@@ -921,6 +938,10 @@ def page_tabs(p):
     for look in MODES: press(p, 'choose' + look)
     p.expect('told to the program by the cards', p.told, [('wantsLook', m) for m in MODES])
     p.expect('the look, until the program sets it', p.get('mode'), 'comfort')
+    p.told.clear()
+    for finish in ('Blue', 'Red', 'Graphite', 'Sage', 'White'): press(p, 'paint' + finish)
+    p.expect('told to the program by the colours', p.told, [('wantsPaint', n) for n in (1, 2, 3, 4, 0)])
+    p.expect('the colour, until the program sets it', p.get('paintIndex'), 0)
     p.wait(300)
     fits(p, 'Appearance'); p.shot('sheet-appearance')
     press(p, 'tabOverview')
@@ -1162,7 +1183,7 @@ def page():
     """qml/ in the PC's Qt 6. Each part says what it is for: what could go wrong there without anybody noticing"""
     p = app.page()
     if p.bad: return p.result()
-    p.hear('marked', 'allShut', 'askGateway', 'wantsLook', 'wantsRoad')
+    p.hear('marked', 'allShut', 'askGateway', 'wantsLook', 'wantsPaint', 'wantsRoad')
     im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
@@ -1172,7 +1193,7 @@ def page():
 
 # the parts that take a minute and more begin first, so that the others run beside them
 results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
-                        'position': position, 'disk': disk, 'shut': shut, 'look': look,
+                        'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
