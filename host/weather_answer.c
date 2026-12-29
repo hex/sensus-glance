@@ -157,7 +157,7 @@ static int value(Input *in, int depth, enum Field f, Weather *w)
   unsigned n;
   switch (f) {
     case TIME: return natural(in, &w->time);
-    case TEMP: return decimal(in, &w->temperature);
+    case TEMP: return decimal(in, &w->temperature) && w->temperature >= -99 && w->temperature <= 99;
     case CODE: return natural(in, &n) && sky(n, &w->sky);
     case COVER:
       if (!natural(in, &n) || n > 100) return 0;

@@ -40,7 +40,7 @@ The driver drives, a passenger does the rest.
 
 ## What the page shows
 
-A tap on the lower part of the tile or on its round button opens the full screen. The headline has what matters first: a tyre with less than 2.25 bar, then what is open. A tap on **Tyres** shows all four pressures, another one the lowest again.
+A tap on the lower part of the tile or on its round button opens the full screen. The headline has what matters first: a tyre with less than 2.25 bar, then what is open. With several low tyres the picture shows the lowest. A tap on **Tyres** shows all four pressures, another one the lowest again.
 
 The round button at the top right of the full screen opens the sheet. It has the numbers as the car gives them, the state of each source, the marks for the log, **Ask the engine**, and four buttons for the look of the page while you drive:
 
@@ -101,7 +101,7 @@ The app also works out where the moon stands and its phase, in the same way.
 | `Not reached, error 10060` | no connection, or none in time | 3 |
 | `No safe connection, error 54` | the server did not prove who it is, or the unit's clock is wrong. The number is BearSSL's | 4 |
 | `Refused, status 429` | the service answered, but with no weather | 5 |
-| `Answer not understood, error 0` | cut short, too long or of another form | 6 |
+| `Answer not understood, error 0` | cut short, too long, of another form, or with a value that cannot be, such as 100 °C | 6 |
 | `Data by Open-Meteo.com, CC BY 4.0` | the weather is there | 7 |
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

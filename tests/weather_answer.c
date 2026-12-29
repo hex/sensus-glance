@@ -68,10 +68,15 @@ int main(void)
   reject("{\"daily\":{\"sunset\":[1],\"sunrise\":[1,2]},\"current\":" CURRENT "}");
   char buf[9500];
   const char *bad[] = { "null", "\"4\"", "00", "1.", "1e", "2147483647.5", "-99999999999999999999",
-                        "1,\"temperature_2m\":0", "1,\"time\":7", "1,\"x\":\"\\q\"" };
+                        "1,\"temperature_2m\":0", "1,\"time\":7", "1,\"x\":\"\\q\"", "99.5", "-99.5", "100", "-100" };
   for (unsigned i = 0; i < sizeof bad / sizeof *bad; i++) {
     snprintf(buf, sizeof buf, "{" DAYS ",\"current\":{\"time\":7,\"temperature_2m\":%s,\"weather_code\":3,\"cloud_cover\":1}}", bad[i]);
     reject(buf);
+  }
+  const char *edge[] = { "99.4", "-99.4" };
+  for (int i = 0; i < 2; i++) {
+    int n = snprintf(buf, sizeof buf, "{" DAYS ",\"current\":{\"time\":7,\"temperature_2m\":%s,\"weather_code\":3,\"cloud_cover\":1}}", edge[i]);
+    assert(weather_parse((unsigned char *)buf, n, &w) && w.temperature == (i ? -99 : 99));
   }
   const int clear[] = {0,1,2,3,45,48,-1};
   const int rain[] = {51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,80,81,82,95,96,97,99,-1};

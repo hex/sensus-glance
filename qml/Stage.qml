@@ -10,7 +10,7 @@ Item {
 
     // What should be there: its kind, the scene, and for the road the look, for a tyre its corner. "" is nothing at all.
     property string wanted: root.scenery < 1 || root.placeWidth < 1 ? "" : car.driving ? "road " + car.scene + " " + car.mode
-        : car.low.length ? "low dusk " + car.low[0] : car.open.length ? "above " + car.scene : "parked " + car.scene
+        : car.low.length ? "low dusk " + car.lowest : car.open.length ? "above " + car.scene : "parked " + car.scene
     property string has                        // what is there, in the same words
     property string before                     // the kind that was there before it
     property var words: has.split(" ")

@@ -18,7 +18,7 @@ Item {
     property bool night: scene.indexOf("night") >= 0
     property bool snow: scene.indexOf("snow") === 0
     property bool rain: scene.indexOf("rain") === 0
-    property int low: car.low.length ? car.low[0] : -1
+    property int low: car.low.length ? car.lowest : -1
 
     // ---- the moving road ----
     property string files: {                   // where its sheets are, as a URL; "" while there are none, or those of another road
