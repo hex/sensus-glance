@@ -130,7 +130,7 @@ static void road_look(int shown, Memory m)
     if (!trial_begin(trial + ROAD)) { leave_out(ROAD, L"the disk takes no mark"); give(PICTURES); return; }
     unpacked = wanted;
     refused = !road_unpack(&unpacked);
-    if (!refused) { ihu_log(L"[scenery] %s is unpacked: " IN_USE, unpacked.text, m.percent, m.megabytes); return; }
+    if (!refused) { ihu_log(L"[scenery] The page wants %s: " IN_USE, unpacked.text, m.percent, m.megabytes); return; }
   }
   if (!given.text[0]) trial_end(trial + ROAD);
 }
@@ -139,7 +139,7 @@ static void road_look(int shown, Memory m)
 
 void scenery_begin(void)
 {
-  for (int s = PICTURES; s < STEPS; s++) if (mark_there(trial[s].mark)) leave_out(s, L"the app ended while they were new on the screen");
+  for (int s = PICTURES; s < STEPS; s++) if (mark_there(trial[s].mark)) leave_out(s, L"the app ended within the first 10 s of it on the screen");
 }
 
 void scenery_beat(int moves)

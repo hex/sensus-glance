@@ -260,7 +260,7 @@ def scenery():
     bad += more + unlike('the scenery', gets(log, 'scenery'), ['1']) + unlike('the marks after that end', scenery_marks('scenery-ended'), ['asking-pictures'])
     for _ in range(2):
         log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 4')
-        bad += more + unlike('the scenery after that end', gets(log, 'scenery'), []) + lacks(log, '[scenery] The pictures: left out, the app ended while they were new on the screen')
+        bad += more + unlike('the scenery after that end', gets(log, 'scenery'), []) + lacks(log, '[scenery] The pictures: left out, the app ended within the first 10 s of it on the screen')
     (app.data('scenery-ended') / 'asking-pictures').write_bytes(b'0.0.9')
     log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --close-at 4')
     bad += more + unlike('the scenery after an update', gets(log, 'scenery'), ['1']) + unlike('the marks of an app that was closed', scenery_marks('scenery-ended'), [])
@@ -328,7 +328,7 @@ def road():
     log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
     bad += more + lacks(log, '[road] comfort-day: 2 sheets, 1 of them were there') + shows(disk / 'comfort-day-b.bmp', *IN_CORNERS) + unlike('the marks of a run that ended', scenery_marks('road'), ['asking-road'])
     log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
-    return bad + more + lacks(log, '[scenery] The moving road: left out, the app ended while they were new on the screen') + unlike('the scenery after that end', gets(log, 'scenery'), ['1']) + unlike('its road', gets(log, 'roadFiles'), [])
+    return bad + more + lacks(log, '[scenery] The moving road: left out, the app ended within the first 10 s of it on the screen') + unlike('the scenery after that end', gets(log, 'scenery'), ['1']) + unlike('its road', gets(log, 'roadFiles'), [])
 
 
 def road_wishes():
