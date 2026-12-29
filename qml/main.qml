@@ -26,8 +26,8 @@ Item {
     property int paintIndex: 0              // 0: the pictures as they are
     property int paintSaved: 1              // 0: the disk did not take the choice
     // Keep these indices stable for the saved preference.
-    property var finishes: ["White", "Blue", "Red", "Graphite", "Sage"]
-    property var paints: ["#e6e9ed", "#06457b", "#a31122", "#202933", "#477467"]
+    property var finishes: ["White", "Blue", "Graphite", "Sage"]
+    property var paints: ["#e6e9ed", "#06457b", "#202933", "#477467"]
     signal wantsRoad(string name)           // its sheets, such as "comfort-day"; "" when no road is needed
     signal stands(int much)                 // of the scenery, on the screen: 0 nothing, 1 the pictures, 2 the moving road too
 

@@ -67,7 +67,7 @@ The round button at the top right of the full screen opens the sheet. **Overview
 
 ![The four looks: Comfort, Eco, Polestar and Off Road](images/looks.webp)
 
-Choose the colour of the car in the sheet, under **Appearance**: White, Blue, Red, Graphite or Sage. White is the car of the pictures. The others lie over it and are not Volvo's exact paints.
+Choose the colour of the car in the sheet, under **Appearance**: White, Blue, Graphite or Sage. White is the car of the pictures. The others lie over it and are not Volvo's exact paints.
 
 The app keeps your choice. It does not follow the car's own drive mode, which it does not know. Nothing gives it the turbo pressure or the temperatures of the coolant and the gearbox yet.
 

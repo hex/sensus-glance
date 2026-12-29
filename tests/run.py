@@ -267,9 +267,9 @@ def paint():
         f = app.data(name) / 'paint'
         return gets(log, 'paintIndex'), f.exists() and f.read_bytes(), more
     bad = []
-    for name, before, args, want in (('paint', None, '--signal 2,wantsPaint,3', (['0', '3'], b'\3')), ('paint', None, '--signal 2,wantsPaint,5', (['3'], b'\3')), ('paint', None, '--signal 2,wantsPaint,0', (['3', '0'], b'\0')),
-                                     ('paint-full', b'\1', '--full-at 1 --signal 2,wantsPaint,4', (['1', '4'], b'\4')), ('paint-none', None, '--full-at 1 --signal 2,wantsPaint,2', (['0', '2'], b'')),
-                                     ('paint-other', b'\7', '', (['0'], b'\7')), ('paint-long', b'\1\1', '', (['0'], b'\1\1'))):
+    for name, before, args, want in (('paint', None, '--signal 2,wantsPaint,3', (['0', '3'], b'\3')), ('paint', None, '--signal 2,wantsPaint,4', (['3'], b'\3')), ('paint', None, '--signal 2,wantsPaint,0', (['3', '0'], b'\0')),
+                                     ('paint-full', b'\1', '--full-at 1 --signal 2,wantsPaint,3', (['1', '3'], b'\3')), ('paint-none', None, '--full-at 1 --signal 2,wantsPaint,2', (['0', '2'], b'')),
+                                     ('paint-other', b'\4', '', (['0'], b'\4')), ('paint-long', b'\1\1', '', (['0'], b'\1\1'))):
         *got, more = kept(name, before, args)
         bad += more + unlike(f'{name} {args}', tuple(got), want)
     return bad + app.has('paint-none', '[paint] 2 is not kept: error 112')
@@ -939,8 +939,8 @@ def page_tabs(p):
     p.expect('told to the program by the cards', p.told, [('wantsLook', m) for m in MODES])
     p.expect('the look, until the program sets it', p.get('mode'), 'comfort')
     p.told.clear()
-    for finish in ('Blue', 'Red', 'Graphite', 'Sage', 'White'): press(p, 'paint' + finish)
-    p.expect('told to the program by the colours', p.told, [('wantsPaint', n) for n in (1, 2, 3, 4, 0)])
+    for finish in ('Blue', 'Graphite', 'Sage', 'White'): press(p, 'paint' + finish)
+    p.expect('told to the program by the colours', p.told, [('wantsPaint', n) for n in (1, 2, 3, 0)])
     p.expect('the colour, until the program sets it', p.get('paintIndex'), 0)
     p.wait(300)
     fits(p, 'Appearance'); p.shot('sheet-appearance')

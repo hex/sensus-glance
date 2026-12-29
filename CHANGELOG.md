@@ -5,7 +5,7 @@ Each version says what it was tried on: a car with its IHU version, or the simul
 ## 2026.12.2
 
 - Simulator only.
-- The car has five colours to choose from under **Appearance**: White, Blue, Red, Graphite and Sage. They are not Volvo's exact paints.
+- The car has four colours to choose from under **Appearance**: White, Blue, Graphite and Sage. They are not Volvo's exact paints.
 - The gauge in Comfort and Eco glows less.
 - On a dry road each rear tyre has a dark spot under it, so the car sits on the road better.
 

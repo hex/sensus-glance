@@ -159,7 +159,7 @@ void want_look(const wchar_t *mode, int length)
 }
 
 /* The index in main.qml's paint palette. Zero uses the original artwork. */
-enum { PAINT_COUNT = 5 };
+enum { PAINT_COUNT = 4 };
 
 static int paint_load(void)
 {
