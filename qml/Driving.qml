@@ -11,7 +11,7 @@ Item {
     property string name: mode + "-" + scene
     property bool sound: far.status === Image.Ready
     property bool seen: stage.up > 0
-    onSeenChanged: if (seen) { settle.start(); pulse.start() }
+    onSeenChanged: if (seen) { settle.start(); outrun.start() }
 
     property bool rough: mode === "offroad"
     property bool dark: scene === "dusk" || scene.indexOf("night") >= 0
@@ -40,7 +40,7 @@ Item {
     NumberAnimation { id: settle; target: drive; property: "away"; from: 1; to: 0; duration: 1500; easing.type: Easing.OutCubic }
     property real cam: look.modes[mode].cam * (1 + 0.16 * away)
     property real wave: 0                      // a light runs from the car to the horizon at the start
-    NumberAnimation { id: pulse; target: drive; property: "wave"; from: 0; to: 1; duration: 1150; easing.type: Easing.InQuad }
+    NumberAnimation { id: outrun; target: drive; property: "wave"; from: 0; to: 1; duration: 1150; easing.type: Easing.InQuad }
     clip: true
 
     // ---- everything that moves comes from the metres driven: road, tyres, rain, snow, spray, and the ground under each wheel ----
@@ -120,7 +120,7 @@ Item {
             property bool east: drive.low % 2 === 1
             property real pulse: 1
             SequentialAnimation on pulse { loops: Animation.Infinite; running: drive.low >= 0; NumberAnimation { to: 0.55; duration: 1100; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 1100; easing.type: Easing.InOutSine } }
-            visible: drive.low >= 0; opacity: 0.95 * pulse * drive.through
+            visible: drive.low >= 0; opacity: 0.95 * spot.pulse * drive.through
             width: rear ? 300 : 210; height: width * 0.36; x: (rear ? east ? 527 : 217 : east ? 467 : 276) - width / 2; y: (rear ? 674 : 519) - height / 2
             source: "img/glow.png"
         }

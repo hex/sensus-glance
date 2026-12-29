@@ -112,8 +112,8 @@ Item {
                 x: dash.place(index); y: 172; width: dash.room(modelData); height: 38
                 Rectangle { x: 4; y: 3; width: 4; height: 32; radius: 2; color: dash.tone(modelData) }
                 Image { x: 20; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; smooth: true; source: "img/i-" + car.table[modelData].icon + ".png" }
-                Say { id: value; x: 56; anchors.verticalCenter: parent.verticalCenter; size: 32; lean: true; color: look.low; text: parent.shown }
-                Say { anchors.left: value.right; anchors.leftMargin: 6; anchors.baseline: value.baseline; size: 24; color: look.lowSoft; text: parent.unit }
+                Say { id: number; x: 56; anchors.verticalCenter: parent.verticalCenter; size: 32; lean: true; color: look.low; text: parent.shown }
+                Say { anchors.left: number.right; anchors.leftMargin: 6; anchors.baseline: number.baseline; size: 24; color: look.lowSoft; text: parent.unit }
             }
         }
     }
