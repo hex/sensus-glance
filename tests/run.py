@@ -333,9 +333,9 @@ def road():
 
 def road_wishes():
     """the page gets the road that it wants last, and never the name of one whose files are gone. One that it no longer wants is no longer on trial"""
-    package('road-wishes', comfort_day_b=SHEET, eco_day_b=OTHER)
+    package('road-wishes', comfort_day_as0=SHEET, comfort_day_b=SHEET, eco_day_b=OTHER)
     log, bad, _ = app.unit('road-wishes', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --signal 13.6,wantsRoad,eco-day --signal 14.2,wantsRoad,comfort-day --signal 18,wantsRoad,eco-day --exit-after 21')
-    bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day'])
+    bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day']) + order(log, '[road] comfort-day: stopped after 1 sheets', '[road] comfort-day: 2 sheets, 1 of them were there')
     bad += unlike('the files', sorted(f.name for f in (app.data('road-wishes') / 'road').iterdir()), ['eco-day-b.bmp'])
     package('road-parked', comfort_day_b=SHEET)
     long = 'comfort-' * 5
