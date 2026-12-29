@@ -1,8 +1,14 @@
+<img src="images/0x0000009A.png" width="112" alt="The icon: an arc of light around a road at night">
+
 # Glance for the Sensus
 
 Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 with Qt 5.1).
 
-**0.1.0-beta, simulator only.** Nobody has tried it in a car yet.
+**2026.12.1, simulator only.** Nobody has tried it in a car yet.
+
+![Three screens: the car parked with all closed, the car from above with four windows open, and the drive in the Eco look](images/screens.jpg)
+
+Drawn on a PC, with example values.
 
 The tile shows what is open, a tyre that is low, the range, the lowest tyre pressure and the fuel use. The full screen has more numbers and, behind its round button, a sheet with the raw ones and the state of each source: [What the page shows](#what-the-page-shows). All changes go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine). The weather comes from the internet: [The weather](#the-weather).
 This version is there to answer four questions about one car: which values does its unit give an app, what do the raw numbers mean, does the app keep running while CarPlay is open, and does the engine answer through the car's gateway?
@@ -12,8 +18,14 @@ This version is there to answer four questions about one car: which values does 
 
 ## Install
 
-This branch has pictures of a Volvo in it and is not published, so no repository and no release has the app with this page. `make dist` makes the package, a zip of about 170 MB.
-[Homebrew](https://github.com/aaayd/SPAppstore) on the unit installs from a stick (**Repositories**, **Install from USB**, while parked), but takes only a `.vbf` there. Its own `tools/deploy-vbf.py` makes one out of a package's folder, for this app one of 186 MB. Homebrew wants three times that as free space on the unit. Nobody has tried that in a car yet.
+You need [Homebrew](https://github.com/aaayd/SPAppstore) on the unit, an IHU 3.2, and about 500 MB of free space there. The download is about 170 MB. Do this while parked:
+
+1. In Homebrew, open **Repositories**, tap **Add repository** and type `hex/sensus-glance`.
+2. Install **Glance** from the **Apps** tab. New versions show up there as updates.
+
+Homebrew's **Discover** page leaves it out until it has run in a car.
+
+Without internet in the car, Homebrew also installs from a stick (**Repositories**, **Install from USB**), but takes only a `.vbf` there. Its own `tools/deploy-vbf.py` makes one out of the unzipped package, for this app one of 186 MB, and Homebrew wants three times that as free space. Nobody has tried either way in a car yet.
 [What changed in each version](CHANGELOG.md).
 
 ## The parked session, about 10 minutes
@@ -173,8 +185,8 @@ Linux with clang, lld, llvm, make and uv; ImageMagick for the icons.
     tests/car_sim.py build/pkg/glance.exe --id 0x9A      by hand, with a car
     make dist          dist/: the package as a zip
 
-The build, the view program and the simulator are [sensus-kit](https://github.com/hex/sensus-kit), pinned in `kit/`.
+The build, the view program and the simulator are [sensus-kit](https://github.com/AYastrebov/sensus-kit), pinned in `kit/`.
 
 ## Licences
 
-This app: MIT, `LICENSE`. That does not cover the pictures of the car in `qml/`: they were made from Volvo's own pictures, which is why nobody publishes this branch. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the four `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is; they are not in the package.
+This app: MIT, `LICENSE`. That does not cover the pictures of the car in `qml/` and `images/`. Image models made them from pictures in Volvo's own configurator, and the design, the name and the badge they show are Volvo's. This is a hobby project: Volvo has nothing to do with it and has not approved it. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the four `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is (`tests/LICENSE-GPL-3.0.txt`); they are not in the package.

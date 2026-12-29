@@ -3,7 +3,7 @@
 A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768x1024 portrait. PackageID `0x0000009A`: never change it.
 **Read `kit/AGENTS.md` first**: the kit (`kit/`, a pinned submodule of sensus-kit) has the view program, the build, the simulator, and the rules that keep a unit working. They hold here.
 
-**The branch `look` is never published**: not pushed, not packaged for others, not merged into a branch that is. It has pictures of a Volvo in it.
+**The pictures of the car are not under the MIT licence**: they were made from Volvo's own pictures. README (Licences) and `THIRD-PARTY.md`, which is in the package, say so: keep that true when the pictures change.
 
 ## Layout
 
@@ -48,3 +48,7 @@ A pass says nothing about a car: say "simulator only" of a version until somebod
 ## Release
 
 `kit/skills/sensus-kit/scripts/release.py` has the steps and checks them: version in `app.conf`, `CHANGELOG.md`, tests, a tag `v<VersionName>`, the package. Ask the maintainer before a tag is pushed or a package goes to the store.
+
+`VersionName` is `YYYY.M.PATCH`: the year, the month without a zero in front, and a number that begins at 1 in each month. It has no `-beta`, unlike the kit's own rule: `CHANGELOG.md`, the README and the summary in `app.conf` say whether a car has run a version. `Version` goes up by one with every release.
+
+The store is this repository itself: Homebrew on the unit reads `spappstore.json` from `main`. The package is too large for a file in git, so it is an asset of the GitHub release, and the index has its full address, its size and its SHA-256. The release comes first, then the index that names it: a push of the index reaches cars.

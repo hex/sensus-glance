@@ -1,5 +1,7 @@
 # Other people's parts
 
+The pictures of the car in `qml/` were made with image models from pictures in Volvo's own configurator. The design, the name and the badge they show are Volvo's, and the MIT licence of this app does not cover them. Volvo has nothing to do with this app and has not approved it.
+
 The start-up code and system library of `glance.exe` are from the [OpenIHU SDK](https://github.com/x119/OpenIHU):
 
 MIT License
