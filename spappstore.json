@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "name": "Glance",
+  "apps": [
+    {
+      "id": "0x0000009A",
+      "name": "Glance",
+      "version": "2026.12.1",
+      "versionCode": 1,
+      "summary": "Beta, not yet tried in a car. Shows and logs what the car tells it. Read only.",
+      "author": "hex",
+      "url": "https://github.com/hex/sensus-glance/releases/download/v2026.12.1/glance-2026.12.1.zip",
+      "size": 167944573,
+      "sha256": "a7777b7ce52e9bc90bf399939d9a197b66b0d834b4c7cbac4d253d6a4f362ac0",
+      "ihu": [
+        "3.2"
+      ],
+      "icon": "images/0x0000009A.png"
+    }
+  ]
+}
