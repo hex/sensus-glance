@@ -14,10 +14,10 @@ Rectangle {
     color: look.ground
     MouseArea { anchors.fill: parent }          // nothing behind it is tapped
 
-    Line { objectName: "fullBefore"; x: 20; y: 4; width: 600; maximumLineCount: 3; value: root.beforeSays }
+    Line { objectName: "fullBefore"; x: 20; y: 4; width: 600; value: root.beforeSays }
     Knob { objectName: "closeSheet"; x: 636; y: 6; icon: "close"; onTapped: sheet.shown = false }
     Grid {
-        x: 20; y: 102
+        x: 20; y: 70
         columns: 2; columnSpacing: 20
         Text { text: "Live values"; color: "#b8b8b8"; font.pixelSize: 24 }
         Line { objectName: "fullLive"; width: 500; maximumLineCount: 1; value: root.liveSays }
@@ -29,6 +29,8 @@ Rectangle {
         Line { objectName: "fullPosition"; width: 500; maximumLineCount: 1; value: root.positionSays }
         Text { text: "Engine"; color: "#b8b8b8"; font.pixelSize: 24 }
         Line { objectName: "fullGateway"; width: 500; maximumLineCount: 1; value: root.gatewaySays }
+        Text { text: "Weather"; color: "#b8b8b8"; font.pixelSize: 24 }
+        Line { objectName: "fullWeather"; width: 500; maximumLineCount: 1; value: root.weatherSays }
     }
     Row {
         x: 20; y: 268
