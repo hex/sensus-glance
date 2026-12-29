@@ -4,7 +4,7 @@ Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit 
 
 **0.1.0-beta, simulator only.** Nobody has tried it in a car yet.
 
-The tile shows the tyre pressures, the range and what is open. The full screen also has the speed, the raw numbers and the state of each source. All changes go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine).
+The tile shows the tyre pressures, the range and what is open. The full screen also has the speed, the raw numbers and the state of each source. All changes go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine). The weather comes from the internet: [The weather](#the-weather).
 This version is there to answer four questions about one car: which values does its unit give an app, what do the raw numbers mean, does the app keep running while CarPlay is open, and does the engine answer through the car's gateway?
 
 > [!CAUTION]
@@ -39,7 +39,7 @@ The driver drives, a passenger does the rest.
 
 ## Ask the engine
 
-A tap on **Ask the engine** makes one network connection, inside the car: to the car's gateway at `198.18.32.1`, port 13400 (DoIP, ISO 13400). Over it the app asks the engine one standard question, the absolute pressure in the intake manifold (`22 F4 0B`), and closes it. The app has no other network connection.
+A tap on **Ask the engine** makes one network connection, inside the car: to the car's gateway at `198.18.32.1`, port 13400 (DoIP, ISO 13400). Over it the app asks the engine one standard question, the absolute pressure in the intake manifold (`22 F4 0B`), and closes it.
 Nobody has published that the gateway answers a head unit. This is there to find out.
 
 The app asks only while it knows that the car stands still: its speed, which it works out from the position, must be known and 0. Without a position, in a garage for example, it does not ask. It ends the check if the car begins to move, if the speed is no longer known, or if the app leaves the screen.
@@ -57,6 +57,28 @@ It never asks by itself, and never again without another tap. It does not change
 | `Manifold pressure 101 kPa, absolute` | the answer: around 100 with the engine off, less when it idles | 7 |
 | `Not asked: ...` or `Ended: ...` | why the app did not ask, or stopped before the answer | |
 
+## The weather
+
+The app asks [Open-Meteo](https://open-meteo.com/) for the weather where the car is, so that the page can show the sky and the light that are really outside, and the temperature.
+**What goes out:** the position in tenths of a degree, which is about ten kilometres, and nothing else about you or the car. No key and no name. As with any connection, the request shows the internet address it comes from.
+**When:** only while the app is on the screen, for the first time some ten seconds after its pictures, then every 30 minutes, or 5 minutes after a failure. Without a position it does not ask.
+**How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. It adds no rule to the unit's firewall: if that blocks the connection, the weather stays unknown. Whether the unit lets it through has not been tried in a car.
+
+The page shows no weather that is more than two hours old. Until there is one, and without one, the light on the page follows the car's own day and night.
+
+| The Weather line | Means | State |
+|---|---|---|
+| `No network, error 126` | the unit's network functions are missing or do not start | 0 |
+| `api.open-meteo.com not found, error 11001` | mostly: the unit is not online | 1 |
+| `Blocked by the unit, error 10013` | the unit's firewall does not let the app connect | 2 |
+| `Not reached, error 10060` | no connection, or none in time | 3 |
+| `No safe connection, error 54` | the server did not prove who it is, or the unit's clock is wrong. The number is BearSSL's | 4 |
+| `Refused, status 429` | the service answered, but with no weather | 5 |
+| `Answer not understood, error 0` | cut short, too long or of another form | 6 |
+| `It comes` | the weather is there | 7 |
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## The log
 
 `CarData.log` on the stick is the last run, `CarData-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed. A tap on **Ask the engine** while the car moves is written down as that.
@@ -66,6 +88,8 @@ It never asks by itself, and never again without another tap. It does not change
 | `[live] 0:2 4:0 5:1 1 1 1 ...` | the raw numbers have changed. A number before a colon is the place of the first byte after it |
 | `[mark] 3 Door at 14:02:31 UTC: ...` | a tap on **Door**, with all raw numbers of that moment |
 | `[gateway] state 7, error 0, code 0x62, kPa 101, 53 ms` | how a check of the engine ended: the state from [the table above](#ask-the-engine), the unit's error, the last code of the gateway or the engine, the pressure, and how long it took. `-` is none |
+| `[weather] the unit's leave: given, 0` | what the unit said when the app asked it to let the weather through, and its own number for it |
+| `[weather] state 7, error 0, status 200, 900 ms` | how a request ended: the state from [the table above](#the-weather), the error, the server's status, and how long it took |
 | `[alive] hidden, 610 s after ...` | the app runs. It writes this every ten seconds, also behind CarPlay |
 | `[alive] The app was stopped for 62 s` | the unit held the app and let it go on |
 | `[alive] A call of the car has not come back for 30 s: the app ends` | a function of the unit did not answer, the page stood still, and the app ended itself |
@@ -88,6 +112,8 @@ The position is asked for once, and the unit then sends it when it has one, so i
 
 **Ask the engine** has a mark at every tap, from before the connection until the check is over. If the app ends during a check, the next runs do not ask the engine, and the **Engine** line says so.
 
+**The weather** has a mark for the first request of a run, until that request is over. If the app ends meanwhile, the next runs have no weather.
+
 What the marks do not catch:
 
 - A later question. If the app ends in one, no mark is there: the next run asks that source again and may end the same way.
@@ -97,6 +123,7 @@ What the marks do not catch:
 
 - Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so.
 - Whether the car's gateway lets a head unit ask the engine, and whether the unit's firewall lets an app reach it.
+- Whether the unit lets the app reach the internet after it was asked to.
 - Which tyre, door and window is which, and in which unit the range is.
 - Whether 0.025 bar is right for this car. The raw number is beside each pressure.
 - Whether a car can give 0 for every door, window and the roof when all are shut. The app takes ten zeros for values that are not there yet, and shows a dash.
@@ -115,4 +142,4 @@ The build, the view program and the simulator are [sensus-kit](https://github.co
 
 ## Licences
 
-This app: MIT, `LICENSE`. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` is built on the kit's simulator and is GPL 3.0 only, as that is; it is not in the package.
+This app: MIT, `LICENSE`. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the three `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is; they are not in the package.

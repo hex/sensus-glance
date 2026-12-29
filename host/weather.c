@@ -169,21 +169,11 @@ static void wipe(void *data, unsigned n)
   while (n--) *p++ = 0;
 }
 
-static int set_time(Clock c)
+static int set_time(void)
 {
-  static const int lengths[] = {31,28,31,30,31,30,31,31,30,31,30,31};
-  if (c.year < 1970 || c.year > 9999 || !c.month || c.month > 12 ||
-      !c.day || c.hour > 23 || c.minute > 59 || c.second > 59) return 0;
-  int y = c.year - 1;
-  unsigned days = 366 + 365 * y + y / 4 - y / 100 + y / 400;
-  int leap = c.year % 4 == 0 && (c.year % 100 != 0 || c.year % 400 == 0);
-  for (int month = 1; month <= c.month; month++) {
-    int n = lengths[month - 1] + (month == 2 && leap);
-    if (month < c.month) days += n;
-    else if (c.day > n) return 0;
-  }
-  br_x509_minimal_set_time(&verifier, days + c.day - 1, c.hour * 3600 + c.minute * 60 + c.second);
-  return 1;
+  unsigned now = clock_seconds();
+  if (now) br_x509_minimal_set_time(&verifier, 719528 /* the days from year 0 to 1970 */ + now / 86400, now % 86400);
+  return now != 0;
 }
 
 static int prepare(void)
@@ -198,7 +188,7 @@ static int prepare(void)
   br_ssl_engine_set_all_flags(e, BR_OPT_NO_RENEGOTIATION);
   br_ssl_engine_set_suites(e, suites, sizeof suites / sizeof suites[0]);
   br_x509_minimal_init(&verifier, &br_sha256_vtable, roots, sizeof roots / sizeof roots[0]);
-  if (!set_time(clock_now())) return failed(BR_ERR_X509_TIME_UNKNOWN);
+  if (!set_time()) return failed(BR_ERR_X509_TIME_UNKNOWN);
   for (unsigned i = 0; i < sizeof hashes / sizeof hashes[0]; i++) {
     br_ssl_engine_set_hash(e, br_sha256_ID + i, hashes[i]);
     br_x509_minimal_set_hash(&verifier, br_sha256_ID + i, hashes[i]);

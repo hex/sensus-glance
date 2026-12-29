@@ -55,6 +55,7 @@ Item {
     property string settingsSays
     property string positionSays
     property string gatewaySays             // the engine's answer, or why there is none
+    property string weatherSays             // what became of the last question for the weather
     property string liveRaw                 // their raw numbers, each group after the place of its first byte
     property string moreRaw
     property string beforeSays              // how the run before ended

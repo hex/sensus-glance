@@ -5,7 +5,7 @@
 # ///
 # SPDX-License-Identifier: GPL-3.0-only
 """car_sim - the kit's tile simulator with a car in it: QtVictoriaIF.dll's car signals and position, AppSettingLib.dll's tyres and fuel, and the
-gateway that ws2.dll reaches (gateway_sim.py).
+gateway that ws2.dll reaches (gateway_sim.py), Open-Meteo (weather_sim.py) and the unit's leave to reach it (permit_sim.py).
 
 It takes every option of kit/sim/ihu-tile-sim.py, and those below. Without any of them the car stands, shut, and gives no position.
 The stand-ins follow what was read in one IHU 3.0. They are no proof of what a car does."""
@@ -16,8 +16,11 @@ import os
 import random
 import struct
 import sys
+import time
 from pathlib import Path
 
+import permit_sim
+import weather_sim
 from gateway_sim import SCENES, GatewaySim
 
 KIT = Path(os.environ.get('KIT') or Path(__file__).resolve().parents[1] / 'kit')
@@ -32,7 +35,7 @@ SETTINGS = struct.pack('<4B2i', 104, 105, 103, 106, 90, 97)
 RAW = ('live', 'more', 'settings')
 
 
-class CarSim(GatewaySim, T.TileSim):
+class CarSim(permit_sim.PermitSim, weather_sim.WeatherSim, GatewaySim, T.TileSim):
     own = None                                                # the options below
 
     def __init__(self, o):
@@ -79,6 +82,11 @@ class CarSim(GatewaySim, T.TileSim):
     def now(self):
         t = super().now()
         return t + self.own.pause[1] if self.own.pause and t >= self.own.pause[0] else t
+    def utc(self): return time.time() + self.now() - super().now()
+    def GetSystemTime(self, p, *a):
+        if self.o.date: return super().GetSystemTime(p, *a)
+        t = time.gmtime(self.utc())
+        self.wr(p, struct.pack('<8H', t.tm_year, t.tm_mon, 0, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec, 0))
 
     # ---- the car's signals ----
     def raw(self, what):
@@ -125,6 +133,8 @@ class CarSim(GatewaySim, T.TileSim):
         rc = super().run()
         print(f'sim: connections to the gateway: {self.gateway_connections}')
         return rc
+
+    def weather_connect(self, *a): self.ends('weather'); return super().weather_connect(*a)
 
     # ---- the position: --drive. A fix for each whole second of the satellites' clock, which comes some time later ----
     wanted, thunk, fix_n, fix_at = False, 0, 0, 0
@@ -174,7 +184,9 @@ def options():
     ap.add_argument('--first-fix', type=float, default=1, metavar='SECONDS', help='with --drive: how long after it was asked for the first position comes')
     ap.add_argument('--fixes', type=int, metavar='N', help='with --drive: it tells its position N times, then no more')
     ap.add_argument('--gateway', choices=SCENES, default='answer', help='what the gateway does when it is asked')
-    ap.add_argument('--ends', choices=(*RAW, 'position', 'gateway'), help='asking for it ends the app')
+    ap.add_argument('--weather', choices=weather_sim.SCENES, default='names', help='what Open-Meteo does when it is asked. names: there is no network')
+    ap.add_argument('--permit', choices=permit_sim.SCENES, default='given', help='what the unit says when it is asked to let the weather out')
+    ap.add_argument('--ends', choices=(*RAW, 'position', 'gateway', 'weather'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')
     ap.add_argument('--slow-write', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the first write of data\\alive after T takes as long')

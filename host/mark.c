@@ -3,7 +3,7 @@
 #include "log.h"
 #include "tile.h"
 
-enum { VERSION_MOST = 32, LATE_MOST = 8 };               /* LATE_MOST: more than there are names */
+enum { VERSION_MOST = 32, LATE_MOST = 16 };              /* LATE_MOST: more than there are names */
 static const wchar_t *late[LATE_MOST];                   /* its mark should be gone, and the disk has not deleted it yet */
 
 static void path_of(const wchar_t *name, wchar_t to[320]) { wsprintfW(to, L"%sdata\\asking-%s", tile_base(), name); }

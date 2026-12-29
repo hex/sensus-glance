@@ -2,4 +2,5 @@
 # make KIT=../sensus-kit   with a kit that is being changed, instead of the pinned one
 KIT ?= kit
 OWN_CFLAGS := -Ihost/stb
+include third_party/bearssl.mk
 include $(KIT)/app.mk

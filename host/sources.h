@@ -3,7 +3,8 @@
 #pragma once
 #include <ihu/ihu.h>
 #include "motion.h"
-typedef enum { LIVE, MORE, SETTINGS, POSITION, GATEWAY, SOURCES } SourceId;
+#include "weather.h"
+typedef enum { LIVE, MORE, SETTINGS, POSITION, GATEWAY, WEATHER, SOURCES } SourceId;
 typedef enum {
   UNTRIED,
   WORKS,
@@ -22,5 +23,7 @@ const BYTE *source_block(SourceId id);                   /* the bytes of its kno
 void source_raw(SourceId id, wchar_t to[RAW_TEXT]);      /* its raw numbers, each group after the place of its first byte */
 Speed source_speed(void);                                /* this and the next are from POSITION. The position itself stays in sources.c: nobody else gets it */
 Heading source_heading(void);
+void source_ask_weather(void);                           /* asks for it if it is time, and the car has said where it is */
+const Weather *source_weather(unsigned *now);            /* 0: not known, or more than two hours old. now: seconds since 1970, by the answer's own time */
 void sources_end(void);
 void source_says(SourceId id, wchar_t to[SAYS_TEXT]);    /* its state in plain words */

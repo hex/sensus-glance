@@ -5,13 +5,16 @@
  * So a source's first call in a run stands under a mark on the disk, data\asking-<name>, that goes when the call has come back; whoever finds a mark
  * of its own version at the start leaves that source out. Later calls have no mark: one of them that ends the app is asked again by the next run.
  * And a mark says when the app ended, not who ended it: the position's stands until its first call back, while the other sources are asked.
- * The gateway is asked by a tap only, and each of its questions is a first one: its mark stands from before the connection until the check is over. */
+ * The gateway is asked by a tap only, and each of its questions is a first one: its mark stands from before the connection until the check is over.
+ * The weather's mark stands from before the unit is asked to let the first request out until that request is over. */
 #include "sources.h"
+#include "clock.h"
 #include "decode.h"
 #include "gateway.h"
 #include "life.h"
 #include "log.h"
 #include "mark.h"
+#include "permit.h"
 #include "tile.h"
 
 enum { ROOM = 1024, RAW_MOST = 48, SLOW_MS = 100, WAIT_MS = 30000, AGAIN_MS = 1000 };
@@ -217,6 +220,79 @@ static int ask_gateway(Source *s, int first)
   return -1;
 }
 
+/* ---- WEATHER: weather.c's request to Open-Meteo, on a thread of its own, once permit.c has asked the unit to let it out. The place goes into the
+ * request in tenths of a degree, some ten kilometres, and nowhere else ---- */
+
+enum { TENTH = 360000 /* of a degree, in the position's own unit */, EVERY_S = 30 * 60, RETRY_S = 5 * 60, OLD_S = 2 * 3600 };
+static const wchar_t ASKED_AGAIN[] = L"Asked again, nothing yet";
+static struct {
+  enum { RESTS, DUE, LEAVE, REQUEST } step;              /* LEAVE: the unit has not said yet whether it lets the request out */
+  unsigned rests_from, rests_for;                        /* seconds, by the unit's clock: its ticks may stand still while the car sleeps */
+  int known;
+  unsigned came;                                         /* when last came, by the unit's clock, which may be set to another zone than UTC */
+  Weather last;
+} weather;
+
+static int tenths(int angle) { return (angle + (angle < 0 ? -TENTH : TENTH) / 2) / TENTH; }
+
+static void weather_says(const WeatherAnswer *a, wchar_t to[SAYS_TEXT])
+{
+  switch (a->state) {
+    case WEATHER_NO_NETWORK: wsprintfW(to, L"No network, error %u", a->error); break;
+    case WEATHER_NAME_NOT_FOUND: wsprintfW(to, L"api.open-meteo.com not found, error %u", a->error); break;
+    case WEATHER_BLOCKED: wsprintfW(to, L"Blocked by the unit, error %u", a->error); break;
+    case WEATHER_NOT_REACHED: wsprintfW(to, L"Not reached, error %u", a->error); break;
+    case WEATHER_TLS_REFUSED: wsprintfW(to, L"No safe connection, error %u", a->error); break;
+    case WEATHER_HTTP_ERROR: wsprintfW(to, L"Refused, status %d", a->status); break;
+    case WEATHER_NOT_UNDERSTOOD: wsprintfW(to, L"Answer not understood, error %u", a->error); break;
+    case WEATHER_ANSWERED: wsprintfW(to, L"It comes"); break;
+  }
+}
+
+static int weather_rests(Source *s, unsigned seconds, const wchar_t *says)
+{
+  permit_end();
+  weather.step = RESTS;
+  weather.rests_from = clock_seconds();
+  weather.rests_for = seconds;
+  if (s->note == WAITING) mark_drop(s->name);
+  s->note = says;
+  return 0;
+}
+
+static int ask_weather(Source *s, int first)
+{
+  static const wchar_t *const SAID[] = { [PERMIT_UNAVAILABLE] = L"cannot be asked for", [PERMIT_BUSY] = L"another app is asking", [PERMIT_REFUSED] = L"refused", [PERMIT_GIVEN] = L"given", [PERMIT_SILENT] = L"no word in 2 s" };
+  static wchar_t says[SAYS_TEXT];
+  WeatherAnswer a;
+  if (first || weather.step == DUE) {
+    s->note = first ? WAITING : ASKED_AGAIN;
+    permit_ask();
+    weather.step = LEAVE;
+  } else if (weather.step == LEAVE) {
+    PermitAnswer leave = permit_state();
+    if (leave.state == PERMIT_WAITING) return 0;
+    ihu_log(L"[weather] the unit's leave: %s, %d", SAID[leave.state], leave.raw);       /* without it too: only the connection shows what the unit does */
+    const Place *p = motion.at + motion.count - 1;
+    if (!weather_ask(tenths(p->latitude), tenths(p->longitude))) return weather_rests(s, RETRY_S, L"Not asked: the lookup before it has not ended");
+    weather.step = REQUEST;
+  } else if (weather.step == REQUEST && weather_answer(&a)) {
+    ihu_log(L"[weather] state %d, error %u, status %d, %u ms", a.state, a.error, a.status, a.ms);
+    if (a.state == WEATHER_ANSWERED) { weather.known = 1; weather.last = a.weather; weather.came = clock_seconds(); }
+    weather_says(&a, says);
+    return weather_rests(s, a.state == WEATHER_ANSWERED ? EVERY_S : RETRY_S, says);
+  }
+  return 0;
+}
+
+const Weather *source_weather(unsigned *now)
+{
+  unsigned passed = clock_seconds() - weather.came;      /* a clock that was set back makes it large */
+  if (!weather.known || passed > OLD_S) return 0;
+  *now = weather.last.time + passed;
+  return &weather.last;
+}
+
 /* ---- the table ---- */
 
 static Source source[SOURCES] = {
@@ -225,13 +301,17 @@ static Source source[SOURCES] = {
   [SETTINGS] = { L"settings", L"AppSettingLib.dll", settings_needs, 2000, SETTINGS_BYTES, settings_fields, ask_settings },
   [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, no_fields, ask_position },
   [GATEWAY] = { L"gateway", 0, 0, 100, 0, no_fields, ask_gateway },
+  [WEATHER] = { L"weather", 0, 0, 100, 0, no_fields, ask_weather },
 };
+
+/* source_ask_gateway or source_ask_weather begins it, not its turn */
+static int on_call(const Source *s) { return s == source + GATEWAY || s == source + WEATHER; }
 
 /* ---- asking ---- */
 
 static int found(Source *s)                              /* all that it needs is there */
 {
-  if (!s->dll) return 1;                                 /* gateway.c looks for its own */
+  if (!s->dll) return 1;                                 /* gateway.c, permit.c and weather.c look for their own */
   HANDLE dll = LoadLibraryW(s->dll);
   if (!dll) { ihu_log(L"[%s] %s: error %u", s->name, s->dll, GetLastError()); return 0; }
   for (Function *f = s->needs; f->name; f++)
@@ -300,7 +380,7 @@ int sources_beat(void)
   if (now - again >= AGAIN_MS) { again = now; marks_again(); }
   for (Source *s = source; s < source + SOURCES; s++) {
     if (s->state == ABSENT || s->state == SKIPPED || now - s->asked < s->every) continue;
-    if (s->state == UNTRIED && s == source + GATEWAY) continue;      /* source_ask_gateway alone begins it */
+    if (s->state == UNTRIED && on_call(s)) continue;
     s->asked = now;
     return turn(s);                                      /* the others at the next beats: a slow call holds the page */
   }
@@ -319,7 +399,7 @@ void sources_ask_now(void)
 int sources_tried(void)
 {
   if (!unit_car_calls()) return 1;
-  for (Source *s = source; s < source + SOURCES; s++) if (s->note == WAITING || (s->state == UNTRIED && s != source + GATEWAY)) return 0;
+  for (Source *s = source; s < source + SOURCES; s++) if (s->note == WAITING || (s->state == UNTRIED && !on_call(s))) return 0;
   return 1;
 }
 
@@ -338,11 +418,24 @@ void source_ask_gateway(void)
   turn(s);
 }
 
+void source_ask_weather(void)
+{
+  Source *s = source + WEATHER;
+  if (!motion.count || !sources_tried()) return;
+  if (s->state == UNTRIED) turn(s);
+  else if (s->state == WORKS && weather.step == RESTS && clock_seconds() - weather.rests_from >= weather.rests_for) weather.step = DUE;
+}
+
 void sources_end(void)
 {
   Source *s = source + POSITION, *asked = source + GATEWAY;
   marks_again();
   if (asked->state == WORKS && gateway_end()) mark_drop(asked->name);
+  if (weather.step == LEAVE || weather.step == REQUEST) {
+    int over = weather_end();
+    permit_end();
+    if (over && source[WEATHER].note == WAITING) mark_drop(source[WEATHER].name);
+  }
   if (s->state != WORKS) return;
   listen_no_more(s);
   if (s->note == WAITING) mark_drop(s->name);

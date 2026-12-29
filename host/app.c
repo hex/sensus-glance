@@ -6,6 +6,7 @@
 #include "life.h"
 #include "log.h"
 #include "scenery.h"
+#include "sky.h"
 #include "sources.h"
 #include "tile.h"
 
@@ -48,6 +49,7 @@ static const char *look_load(void)
 /* ---- the page. A number it cannot know is NONE there ---- */
 
 enum { NONE = -1 };
+enum { NO_DEGREES = -100 };                              /* outside, when it is not known */
 enum { PARTS_NONE, PARTS_NEED_SHUT, PARTS_KNOWN };       /* main.qml's partsState */
 
 static void tell(const char *name, const wchar_t *text) { tile_set_text(name, text, (int)ihu_wcslen(text)); }
@@ -59,11 +61,22 @@ static void show_look(const char *look)
   tell("mode", word);
 }
 
+/* By the sun, where the weather is known; else as the car has it */
+static void show_sky(Hour by_car)
+{
+  static const wchar_t *const HOUR[] = { [HOUR_UNKNOWN] = L"", [HOUR_DAY] = L"day", [HOUR_NIGHT] = L"night", [HOUR_DUSK] = L"dusk" };
+  static const wchar_t *const SKY[] = { [SKY_CLEAR] = L"clear", [SKY_RAIN] = L"rain", [SKY_SNOW] = L"snow" };
+  unsigned now;
+  const Weather *w = source_weather(&now);
+  tell("hour", HOUR[w ? sky_hour(w, now) : by_car]);
+  tell("weather", w ? SKY[w->sky] : L"");
+  tile_set("outside", w ? w->temperature : NO_DEGREES);
+}
+
 static void show(void)
 {
-  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [GATEWAY] = "gatewaySays" };
+  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [GATEWAY] = "gatewaySays", [WEATHER] = "weatherSays" };
   static const char *const TYRE[TYRES] = { "tyre1", "tyre2", "tyre3", "tyre4" }, *const TYRE_RAW[TYRES] = { "tyreRaw1", "tyreRaw2", "tyreRaw3", "tyreRaw4" };
-  static const wchar_t *const HOUR[] = { [HOUR_UNKNOWN] = L"", [HOUR_DAY] = L"day", [HOUR_NIGHT] = L"night" };
   const Blocks from = { source_block(LIVE), source_block(MORE), source_block(SETTINGS), shut_known ? shut : 0 };
   Snapshot car;
   wchar_t says[SAYS_TEXT], raw[RAW_TEXT];
@@ -76,7 +89,7 @@ static void show(void)
   tile_set("range", car.range.known ? car.range.amount : NONE);
   tile_set("fuelNow", car.fuel_now.known ? car.fuel_now.tenths : NONE);
   tile_set("fuelAverage", car.fuel_average.known ? car.fuel_average.tenths : NONE);
-  tell("hour", HOUR[car.hour]);
+  show_sky(car.hour);
   for (int i = 0; i < PARTS; i++) open |= (car.part[i] == PART_OPEN) << i;
   tile_set("partsState", !parts_given(from.more) ? PARTS_NONE : !from.shut ? PARTS_NEED_SHUT : PARTS_KNOWN);
   tile_set("partsOpen", open);
@@ -161,10 +174,11 @@ void on_start(void)
 void on_beat(void)
 {
   life_beat();
-  if (sources_beat()) show();
+  static DWORD shown_at;
+  if (sources_beat() || GetTickCount() - shown_at >= 60000 /* the sun moves, and the weather grows old */) { show(); shown_at = GetTickCount(); }
   show_way();
   Speed s = source_speed();
-  scenery_beat(s.known && s.kmh);
+  if (scenery_beat(s.known && s.kmh)) source_ask_weather();
 }
 
 void on_shown(int shown) { scenery_shown(shown); }

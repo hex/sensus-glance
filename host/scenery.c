@@ -125,7 +125,7 @@ static void road_look(int shown, Memory m)
     ihu_log(L"[scenery] The page has %s: " IN_USE, given.text, m.percent, m.megabytes);
   }
   if (s == ROAD_FAILED && road_same(&unpacked, &wanted)) refused = 1;
-  if (may && !refused && !road_same(&given, &wanted) && m.percent >= 0 && m.percent < UP_BELOW) {
+  if (may && !refused && !road_same(&given, &wanted) && sources_tried() && m.percent >= 0 && m.percent < UP_BELOW) {
     road_back();                                         /* its files go now */
     if (!trial_begin(trial + ROAD)) { leave_out(ROAD, L"the disk takes no mark"); give(PICTURES); return; }
     unpacked = wanted;
@@ -142,11 +142,11 @@ void scenery_begin(void)
   for (int s = PICTURES; s < STEPS; s++) if (mark_there(trial[s].mark)) leave_out(s, L"the app ended within the first 10 s of it on the screen");
 }
 
-void scenery_beat(int moves)
+int scenery_beat(int moves)
 {
   static DWORD last;
   DWORD now = GetTickCount(), passed = now - last;
-  if (passed < LOOK_MS) return;
+  if (passed < LOOK_MS) return 0;
   last = now;
   if (passed > HELD_MS) passed = 0;                      /* the unit held the app, or this is the first look */
   Memory m = memory_now();
@@ -159,13 +159,15 @@ void scenery_beat(int moves)
   if (road) on_the_screen(trial + ROAD, passed, m);
   if (shown && settled) up(m);
   road_look(shown, m);
-  if (!road || !moves) return;
+  int quiet = shown && !trial[PICTURES].marked && !trial[ROAD].marked;
+  if (!road || !moves) return quiet;
   counted += new_frames;
   moving_ms += passed;
-  if (moving_ms < FRAMES_MS) return;
+  if (moving_ms < FRAMES_MS) return quiet;
   ihu_log(L"[scenery] %d frames a second while the road moves: " IN_USE, (counted * 1000 + (int)moving_ms / 2) / (int)moving_ms, m.percent, m.megabytes);
   counted = 0;
   moving_ms = 0;
+  return quiet;
 }
 
 void scenery_frame(void) { frames++; }

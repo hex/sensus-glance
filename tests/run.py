@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-HOUR_UNKNOWN, HOUR_DAY, HOUR_NIGHT = 0, 1, 2                     # host/decode.h
+HOUR_UNKNOWN, HOUR_DAY, HOUR_NIGHT, HOUR_DUSK = 0, 1, 2, 3        # host/decode.h
 KIT = Path(os.environ.get('KIT') or HERE.parent / 'kit')
 sys.path.insert(0, str(KIT / 'sim'))
 import ihu_app  # noqa: E402
@@ -105,9 +105,29 @@ def heading():
     return bad + unlike('3 s and 3.1 s after the last place', [goes(n, 0, later=3000), goes(n, 0, later=3100)], [0, None]) + unlike('standing', goes(0, 0), None)
 
 
+def sky():
+    """host/sky.c, built for this computer: the sun is low from half an hour before it rises or sets until half an hour after. Berlin, 29 and 30 December 2026"""
+    class Weather(ctypes.Structure): _fields_ = [('temperature', ctypes.c_int), ('sky', ctypes.c_int), ('cover', ctypes.c_int), ('time', ctypes.c_uint), ('sunrise', ctypes.c_uint * 2), ('sunset', ctypes.c_uint * 2)]
+    lib, why = built_here('sky')
+    if why: return why
+    w = Weather(sunrise=(1798528632, 1798615033), sunset=(1798556380, 1798642836))
+    at = lambda *times: [lib.sky_hour(ctypes.byref(w), ctypes.c_uint(t)) for t in times]
+    return (unlike('the morning of the first day', at(1798526832, 1798526833, 1798530431, 1798530432), [HOUR_NIGHT, HOUR_DUSK, HOUR_DUSK, HOUR_DAY])
+            + unlike('its evening', at(1798554580, 1798554581, 1798558179, 1798558180), [HOUR_DAY, HOUR_DUSK, HOUR_DUSK, HOUR_NIGHT])
+            + unlike('midnight, and the second day at sunrise, noon and sunset', at(1798588800, 1798615033, 1798628400, 1798642836), [HOUR_NIGHT, HOUR_DUSK, HOUR_DAY, HOUR_DUSK]))
+
+
+def weather_parse():
+    """host/weather_answer.c, built for this computer: tests/weather_answer.c says what may come"""
+    exe = app.out / 'weather_answer'
+    p = subprocess.run(['clang', '-Wall', '-Werror', f'-I{HERE.parent / "host"}', '-o', str(exe), str(HERE / 'weather_answer.c'), str(HERE.parent / 'host/weather_answer.c')], capture_output=True, text=True)
+    if not p.returncode: p = subprocess.run([str(exe)], capture_output=True, text=True)
+    return [p.stderr] if p.returncode else []
+
+
 def gets(log, name):
     """what the page is told of one property, one after the other, the same again left out"""
-    told = re.findall(rf'^sim: main\.qml gets {name} ?(.*)$', log, re.M)
+    told = re.findall(rf'^sim: main\.qml gets {name}(?: (.*))?$', log, re.M)
     return [t for i, t in enumerate(told) if not i or t != told[i - 1]]
 
 
@@ -226,6 +246,9 @@ def look():
         *got, more = kept(name, before, args)
         bad += more + unlike(f'{name} {args}', tuple(got), want)
     return bad + app.has('look-none', '[look] eco is not kept: error 112')
+
+
+WEATHER = 'weather', 'outside', 'hour'                          # what the page gets of it
 
 
 DRIVES = '--drive=50.1,20.1,50,90'                              # the position comes after a second: from then on the ladder of the scenery may begin
@@ -404,7 +427,7 @@ def killed():
 
 def placeless(text):
     """the lines of a run without what the clock and the speed put into them, and without those that only a slow computer gets"""
-    clock = r'^ *\d+\.\d{3} |^\[\d+\] |\d{4}-\d\d-\d\d|\d\d:\d\d:\d\d UTC|\d+ s after the unit started|(?<=gets speed )-?\d+|(?<=gets heading )-?\d+'
+    clock = r'^ *\d+\.\d{3} |^\[\d+\] |\d{4}-\d\d-\d\d|\d\d:\d\d:\d\d UTC|\d+ s after the unit started|\d+ ms$|(?<=gets speed )-?\d+|(?<=gets heading )-?\d+'
     return {re.sub(clock, '#', ln) for ln in text.splitlines() if not re.search(r'\] asking took \d+ ms$', ln)}
 
 
@@ -415,7 +438,8 @@ def private():
     elsewhere = -math.copysign((abs(lat) - 20) % 30 + 35, lat), -math.copysign((abs(lon) + 55) % 150 + 20, lon)      # 15 and 75 degrees away, in the other halves of the world
     bad, lines = [], []
     for name, (lat, lon) in ('private', (lat, lon)), ('private-elsewhere', elsewhere):
-        log, more, root = app.unit(name, f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --signal 8,marked,Door --exit-after 14')
+        log, more, root = app.unit(name, f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --signal 8,marked,Door --weather answer --exit-after 20')
+        bad += lacks(log, '[weather] state 7, error 0, status 200, ')      # the simulator looks at the place in the request
         bad += more + unlike('what is said of the position', sorted(set(lines_with(log, '[position]') + lines_with(log, 'main.qml gets positionSays'))), ['Asked, nothing yet', 'It comes', 'Not asked yet'])
         speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
         if not speeds or any(abs(n - kmh) > 2 for n in speeds): bad.append(f'the speed is {speeds}, not {kmh}')
@@ -519,6 +543,48 @@ def engine_ended():
     return bad + more + lacks(log, '[gateway] Left out: the app ended while asking it', 'main.qml gets gatewaySays Left out: the app ended while asking it', 'sim: connections to the gateway: 0')
 
 
+def weather():
+    """the weather is asked for once the pictures have stood, under a mark, with the unit's leave, which is given back. The page has it, and the hour by the sun"""
+    log, bad, _ = app.unit('weather', f'{DRIVES} --weather answer --exit-after 18')
+    bad += order(log, '[scenery] The pictures: 10 s on the screen', 'sim: a mark is put: asking-weather', 'sim: permit started (given)', "[weather] the unit's leave: given, 0", 'sim: weather lookup 1',
+                 '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays It comes')
+    return bad + unlike('the weather', [gets(log, n) for n in WEATHER], [['', 'snow'], ['-100', '-3'], ['', 'day', 'dusk']]) + unlike('the marks', marks('weather'), [])
+
+
+def weather_none():
+    """whatever keeps the weather away is said, the page has none of it, and neither the mark nor the unit's leave stays. No leave is no reason not to try"""
+    bad = []
+    for scene, permit, leave, says in (('blocked', 'refused', 'refused, 5', 'Blocked by the unit, error 10013'), ('wrong-name', 'silent', 'no word in 2 s, 1', 'No safe connection, error 56'),
+                                       ('expired', 'busy', 'another app is asking, 0', 'No safe connection, error 54'), ('untrusted', 'missing', 'cannot be asked for, 127', 'No safe connection, error 62'),
+                                       ('429', 'given', 'given, 0', 'Refused, status 429')):
+        name = f'weather-{scene}'
+        log, more, _ = app.unit(name, f'{DRIVES} --weather {scene} --permit {permit} --exit-after 19')
+        bad += more + order(log, f"[weather] the unit's leave: {leave}\n", f'main.qml gets weatherSays {says}\n') + unlike(f'{scene}: the weather', [gets(log, n) for n in WEATHER], [[''], ['-100'], ['', 'day']]) + unlike(f'{scene}: the marks', marks(name), [])
+    log, more, _ = app.unit('weather-closed', f'{DRIVES} --weather silent --close-at 15')
+    bad += more + lacks(log, 'sim: weather waiting', 'sim: permit returned', 'sim: weather closed') + unlike('the marks of an app that is closed while it asks', marks('weather-closed'), [])
+    log, more, _ = app.unit('weather-nowhere', '--weather answer --exit-after 15')
+    return bad + more + unlike('lookups without a position', log.count('sim: weather lookup'), 0) + lacks(log, 'main.qml gets weatherSays Not asked yet')
+
+
+def weather_ended():
+    """the app ended while it asked for the weather: the next run leaves that out and has its pictures"""
+    log, bad, _ = app.unit('weather-ended', f'{DRIVES} --weather answer --ends weather --exit-after 18')
+    bad += lacks(log, 'sim: weather ends the app') + unlike('the marks', marks('weather-ended') + scenery_marks('weather-ended'), ['asking-weather'])
+    log, more, _ = app.unit('weather-ended', f'{DRIVES} --weather answer --exit-after 15')
+    return bad + more + lacks(log, 'main.qml gets weatherSays Left out: the app ended while asking it') + unlike('the lookups', log.count('sim: weather lookup'), 0) + unlike('the scenery', gets(log, 'scenery'), ['1', '2'])
+
+
+def weather_again():
+    """five minutes after one that failed it is asked for again, not before. What is older than two hours is shown no more"""
+    bad = []
+    for later, lookups in (280, 1), (320, 2):
+        name = f'weather-after-{later}'
+        log, more, _ = app.unit(name, f'{DRIVES} --fixes 8 --weather names --pause 16,{later} --exit-after {19 + later}')
+        bad += more + unlike(f'the lookups {later} s later', log.count('sim: weather lookup'), lookups)
+    log, more, _ = app.unit('weather-old', f'{DRIVES} --fixes 8 --weather answer --pause 17,7300 --exit-after 7321')
+    return bad + more + unlike('the weather of a car that slept', [gets(log, n) for n in WEATHER[:2]], [['', 'snow', '', 'snow'], ['-100', '-3', '-100', '-3']])
+
+
 def page():
     """what is known, not known and open, in the tile and on the full screen; what the buttons tell the program; pictures of all of it"""
     p = app.page()
@@ -572,7 +638,7 @@ def page():
 
 
 # the parts that take a minute and more begin first, so that the others run beside them
-results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'decode': decode, 'heading': heading, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
+results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'weather-parse': weather_parse, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
                         'position': position, 'disk': disk, 'shut': shut, 'look': look,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())

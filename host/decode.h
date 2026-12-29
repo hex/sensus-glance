@@ -7,7 +7,7 @@ enum { LIVE_BYTES = 40, MORE_BYTES = 14, SETTINGS_BYTES = 12, TYRES = 4, PARTS =
 typedef struct { int known, millibar; } Pressure;
 typedef struct { int known, tenths; } Fuel;                             /* of a litre for 100 km */
 typedef struct { int known, amount; } Range;                            /* the car does not say in which unit */
-typedef enum { HOUR_UNKNOWN, HOUR_DAY, HOUR_NIGHT } Hour;               /* by one byte of LIVE; nobody has seen it change in an IHU 3.2 */
+typedef enum { HOUR_UNKNOWN, HOUR_DAY, HOUR_NIGHT, HOUR_DUSK } Hour;    /* by one byte of LIVE, which knows no dusk; nobody has seen it change in an IHU 3.2 */
 typedef enum { PART_UNKNOWN, PART_SHUT, PART_OPEN } Part;               /* four doors, the tailgate, four windows, the roof */
 
 /* 0 for a block that the car does not give, or not in its known size */

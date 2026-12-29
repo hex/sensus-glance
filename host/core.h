@@ -4,6 +4,7 @@
 #include <ihu/ihu.h>
 static inline void *core(const wchar_t *name)
 {
-  HANDLE dll = LoadLibraryW(L"coredll.dll");
+  static HANDLE dll;                                     /* once: the unit counts every LoadLibraryW, and some callers come five times a second */
+  if (!dll) dll = LoadLibraryW(L"coredll.dll");
   return dll ? GetProcAddressW(dll, name) : 0;
 }
