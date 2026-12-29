@@ -18,6 +18,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
   - `mark.c`, `keep.c`: the marks and the small files in `data\`.
   - `life.c`: the second thread, which writes down that the app lives (`data\alive`), and ends the app when a call of the car has not come back after 30 s.
 - `app.conf`: name, ID and version, for the manifest and the program.
+- `images/0x0000009A.png`: the icon, as Homebrew's list shows it. `kit/tools/ihu-icons.py images/0x0000009A.png icons` makes the four in `icons/` from it.
 - `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it, `tests/gateway_sim.py` the gateway it reaches, `tests/weather_sim.py` Open-Meteo, `tests/permit_sim.py` the unit's leave and `tests/firewall_sim.py` its firewall, without a socket on the PC (all GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
 - `tools/pictures.py`: copies the pictures and typefaces that `qml/` names out of the mock of the look, which is not in this repository.
 - `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.
