@@ -2,6 +2,11 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
+## Next version
+
+- Simulator only.
+- The log says which touches reach the app and what on the page takes them, for the open tile and for the full screen. The first car that ran the app, with an IHU 3.2, took no taps on the full screen, and the log could not say why.
+
 ## 2026.12.2
 
 - Simulator only.

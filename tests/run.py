@@ -218,6 +218,18 @@ def mark():
     return bad + unlike('the parts on the page', told, ['partsState 0', 'partsOpen 0', 'partsState 1', 'partsState 2', 'partsOpen 1'])
 
 
+def touches():
+    """what can go wrong unnoticed: a touch that came is not in the log, so it reads as one that the unit kept; one that the unit took back reads as a tap;
+    taps on the tile use up the lines of the full screen; the lines end without a word, which reads as no more touches"""
+    log, bad, _ = app.unit('touch', '--state 0.3,3 --event 1,194 --event 1.1,195 --event 1.2,196 --signal 1.3,felt,fullScreen --state 2,4 --event 3,2 --event 3.1,5 --event 3.2,3 --event 3.3,4 --event 3.4,194 --event 3.5,209 --signal 3.6,felt,openSheet --state 4.5,2 --event 5.5,2 --exit-after 6.5')
+    bad += unlike('the touches', lines_with(log, '[touch]'), ['open tile: touch begins', 'open tile: touch ends', 'open tile, the page: fullScreen', 'full screen: mouse down', 'full screen: mouse up', 'full screen: mouse down twice',
+                                                               'full screen: touch begins', 'full screen: touch taken back', 'full screen, the page: openSheet', 'hidden: mouse down'])
+    many = ' '.join(f'--event {1 + i / 100:.2f},194' for i in range(103))
+    log, more, _ = app.unit('touch-many', f'--state 0.3,3 {many} --state 3,4 --event 4,194 --exit-after 5')
+    said = lines_with(log, '[touch]')
+    return bad + more + unlike('103 touches on the tile and one on the full screen', (len(said), set(said[:100]), said[100:]), (102, {'open tile: touch begins'}, ['open tile: no more lines of this kind in this run', 'full screen: touch begins']))
+
+
 def shut():
     """ten zeros where the doors should be are no doors: the page shows them neither as shut nor as open, and they do not become the baseline.
     A baseline that the app said it kept is there in the next run, whatever file was in its place before"""
@@ -956,6 +968,34 @@ def page_tabs(p):
     until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)))
 
 
+def page_touch(p):
+    """What can go wrong unnoticed: a control or an area takes a finger and does not say so, which reads as a touch that never came; or it gives another name."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    def felt(what, act, *want):
+        p.told.clear()
+        act()
+        p.expect(f'felt, {what}', [t[1] for t in p.told if t[0] == 'felt'], list(want))
+    at = lambda x, y: lambda: QTest.mouseClick(p.view, Qt.LeftButton, Qt.NoModifier, QPoint(x, y))
+    p.hear('felt')
+    tell(p, **NOTHING); tell(p, scenery=0, speed=0, tyre1=2600, tyre2=2575, tyre3=2700, tyre4=2650, range=430, partsState=2)
+    p.place(*TILE)
+    until(p, 'parked again after the part before', lambda: not p.find('car').property('driving'), 25)
+    felt('the button of the tile', lambda: p.tap('fullScreen'), 'fullScreen pressed', 'fullScreen tapped')
+    felt('the tile beside it', at(300, 700), 'tile pressed', 'tile tapped')
+    p.place(*FULL)
+    felt('no control', at(300, 500), 'nothing at 300,500')
+    felt('outside the app', at(764, 1000), 'nothing at 764,1000')
+    felt('Tyres', lambda: touch(p, 'Tyres'), 'tyres pressed', 'tyres tapped')
+    felt('one tyre', lambda: touch(p, 'Rear left'), 'Rear left pressed', 'Rear left tapped')
+    felt('the round button', lambda: p.tap('openSheet'), 'openSheet pressed', 'openSheet tapped')
+    until(p, 'the sheet is up', lambda: p.find('sheet').property('y') == 0)
+    felt('the sheet beside its buttons', at(754, 908), 'sheet pressed')
+    felt('a button of the sheet', lambda: p.tap('allShut'), 'allShut pressed', 'allShut tapped')
+    p.tap('closeSheet')
+    until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)))
+
+
 def fits(p, what):
     """words out of the frame, over each other or too small, and buttons too small for a finger: what the unit's own typeface may do"""
     from PySide6.QtCore import QRectF
@@ -963,6 +1003,7 @@ def fits(p, what):
     covered = p.find('sheet') in list(seen(p.root))
     for i in seen(p.find('sheet') if covered else p.root):
         if is_a(i, 'QQuickMouseArea') and min(i.width(), i.height()) < 90: p.bad.append(f'{what}: a button of {i.width():.0f} x {i.height():.0f}')
+        if is_a(i, 'QQuickMouseArea') and i.property('name') == '': p.bad.append(f'{what}: a button without a name for the log')
         if not is_a(i, 'QQuickText') or not i.property('text').strip(): continue
         size, base, lines = i.property('font').pixelSize(), i.property('baselineOffset'), i.property('lineCount')
         wide, high = i.property('contentWidth'), i.property('contentHeight')
@@ -1188,12 +1229,12 @@ def page():
     im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
-    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn: part(p)
+    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn, page_touch: part(p)
     return p.result()
 
 
 # the parts that take a minute and more begin first, so that the others run beside them
-results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
+results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
                         'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())

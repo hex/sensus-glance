@@ -16,6 +16,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
   - `decode.c`, `motion.c`, `sky.c`, `moon.c`: raw bytes to values, positions to a speed and a heading, the sun to an hour, and where the moon stands. No Windows in them, nor in `weather_answer.c`.
   - `scenery.c`, `road.c`, `jpeg.c`: how much of the pictures the page may show, one step after the other, each under a mark until it has stood; and a road's sheets, unpacked into bitmaps.
   - `mark.c`, `keep.c`: the marks and the small files in `data\`.
+  - `touch.c`: which touches the window gets, and what on the page has them, for the log. Every area of the page that takes a finger says so with `root.felt`: `Press.qml` does it for all controls, by the `objectName` of the item around it.
   - `life.c`: the second thread, which writes down that the app lives (`data\alive`), and ends the app when a call of the car has not come back after 30 s.
 - `app.conf`: name, ID and version, for the manifest and the program.
 - `images/0x0000009A.png`: the icon, as Homebrew's list shows it. `kit/tools/ihu-icons.py images/0x0000009A.png icons` makes the four in `icons/` from it.

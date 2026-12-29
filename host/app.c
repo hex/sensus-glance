@@ -9,6 +9,7 @@
 #include "sky.h"
 #include "sources.h"
 #include "tile.h"
+#include "touch.h"
 
 /* ---- how the parts look when all is shut: nobody has written down what their numbers mean, so the owner says when. data\shut has them ---- */
 
@@ -210,5 +211,6 @@ void on_beat(void)
 
 void on_shown(int shown) { scenery_shown(shown); }
 void on_frame(void) { scenery_frame(); }
+void on_event(int type) { touch_event(type); }
 void on_placed(const TilePlace *place) { life_state(place->state); }
 void on_end(void) { life_end(); scenery_end(); sources_end(); }

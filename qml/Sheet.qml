@@ -16,7 +16,7 @@ Rectangle {
     width: 748; height: 856
     y: height * away; visible: away < 1
     color: look.ground
-    MouseArea { anchors.fill: parent }
+    MouseArea { anchors.fill: parent; onPressed: root.felt("sheet pressed") }
 
     // One header stays put when switching tabs.
     Item {

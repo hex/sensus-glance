@@ -6,3 +6,4 @@ wantsLook(QString)  want_look
 wantsPaint(int)     want_paint
 wantsRoad(QString)  scenery_want
 stands(int)         scenery_stands
+felt(QString)       touch_felt

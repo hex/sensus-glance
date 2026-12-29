@@ -134,6 +134,9 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 |---|---|
 | `[live] 0:2 4:0 5:1 1 1 1 ...` | the raw numbers have changed. A number before a colon is the place of the first byte after it |
 | `[mark] 3 Door at 14:02:31 UTC: ...` | a tap on **Door**, with all raw numbers of that moment |
+| `[touch] full screen: touch begins` | the window has got a finger. Then `touch ends`, or `touch taken back` when the unit keeps it for itself. `mouse down` and `mouse up` mean the same for a unit that sends a mouse |
+| `[touch] full screen, the page: openSheet pressed` | what on the page has the finger, and `tapped` once the finger has left it again. `nothing at 300,500`: no control is at this place of the screen. This line can come twice for one finger |
+| `[touch] open tile: no more lines of this kind in this run` | 100 lines are the most in a run, for the open tile and for the full screen by themselves |
 | `[gateway] state 7, error 0, code 0x62, kPa 101, 53 ms` | how a check of the engine ended: the state from [the table above](#ask-the-engine), the unit's error, the last code of the gateway or the engine, the pressure, and how long it took. `-` is none |
 | `[weather] the unit's leave: given, 0` | what the unit said when the app asked it to let the weather through, and its own number for it |
 | `[weather] the unit's firewall: open for this app` | the connection was blocked, and the app has added its rule. `refused` or `cannot be asked`: there is none, with the step that failed and the unit's number for it |

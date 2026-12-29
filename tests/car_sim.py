@@ -172,6 +172,11 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
 
     stalled, frame_at = False, 0
     def qt_next(self, *a):
+        while self.own.event and self.own.event[0][0] <= self.now():      # --event: only the number of a QEvent is filled in, a short at its byte 8
+            e = self.alloc(16)
+            self.wr(e + 8, struct.pack('<H', self.own.event.pop(0)[1]))
+            if not self.watcher: self.problem('the window gets an event, and nobody watches them'); continue
+            self.todo.append((self.r32(self.r32(self.watcher) + 4 * 5), self.watcher, self.root_item or 0, e, 0))      # eventFilter: virtual function 5 of QObject
         if self.own.frames and self.visible and self.now() >= self.frame_at: self.update_wanted, self.frame_at = True, max(self.frame_at + 1 / self.own.frames, self.now() - 0.5)
         if self.own.stalls and not self.stalled and self.now() >= self.own.stalls[0]:      # --stalls: no events, and no call of the car is open
             self.stalled, end = True, self.now() + self.own.stalls[1]
@@ -214,11 +219,13 @@ def options():
     ap.add_argument('--slow-write', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the first write of data\\alive after T takes as long')
     ap.add_argument('--slow-sheet', type=float, metavar='SECONDS', help='the first write of a sheet of a road takes as long')
     ap.add_argument('--frames', type=float, metavar='N', help='something on the page moves: Qt draws N frames a second')
+    ap.add_argument('--event', action='append', default=[], type=lambda s: (float(parts(s)[0]), int(parts(s)[1])), metavar='T,NUMBER', help="the window gets an event, by QEvent's number")
     ap.add_argument('--stalls', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help="the unit gives Qt's thread nothing to do for so long; the second thread goes on")
     ap.add_argument('--pause', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the unit holds the program: all its clocks jump')
     ap.add_argument('--marks-stay', type=float, default=0, metavar='SECONDS', help='so long the disk refuses to delete a mark')
     own, rest = ap.parse_known_args()
     own.then.sort(key=lambda e: e[0])
+    own.event.sort(key=lambda e: e[0])
     return own, rest
 
 

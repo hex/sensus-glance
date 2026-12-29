@@ -25,6 +25,7 @@ Item {
     signal wantsPaint(int choice)           // the place of a colour in finishes
     signal wantsRoad(string name)           // its sheets, such as "comfort-day"; "" when no road is needed
     signal stands(int much)                 // of the scenery, on the screen: 0 nothing, 1 the pictures, 2 the moving road too
+    signal felt(string what)                // what has the finger, for the log: every area that takes one says so, or the touch seems lost
 
     // from the program: host/app.c. A number of -1 is not known
     property int tyre1: -1                  // thousandths of a bar
@@ -99,6 +100,9 @@ Item {
     Car { id: car }
     Look { id: look }
 
+    // Below everything: only a finger that nothing else takes comes here, and it is not taken here either
+    MouseArea { anchors.fill: parent; onPressed: { root.felt("nothing at " + Math.round(mouse.x) + "," + Math.round(mouse.y)); mouse.accepted = false } }
+
     Item {
         id: page
         x: root.placeX; y: root.placeY - root.banner
@@ -169,7 +173,7 @@ Item {
             }
             Repeater { model: root.driveKeys ? [root.driveKeys.split(",")[0]] : []; Fact { visible: car.driving; x: 30; y: page.race ? 482 : 474; key: modelData } }
             Figure { visible: car.driving; y: 474; size: 58 }
-            MouseArea { id: tileTap; y: 179; width: 748; height: 397; onClicked: root.wantsFullScreen() }
+            MouseArea { id: tileTap; y: 179; width: 748; height: 397; onPressed: root.felt("tile pressed"); onClicked: { root.felt("tile tapped"); root.wantsFullScreen() } }
             Rectangle { anchors.fill: tileTap; color: "white"; opacity: tileTap.pressed && tileTap.containsMouse ? 0.07 : 0
                 Behavior on opacity { NumberAnimation { duration: tileTap.pressed ? 70 : 160 } } }
             Knob { objectName: "fullScreen"; x: 632; y: page.race ? 478 : 466; icon: "more"; pale: false; onTapped: root.wantsFullScreen() }
@@ -233,7 +237,7 @@ Item {
             }
             Rectangle {
                 anchors.fill: parent; color: "#000000"; opacity: (1 - sheet.away) * 0.48; visible: sheet.visible
-                MouseArea { anchors.fill: parent }
+                MouseArea { anchors.fill: parent; onPressed: root.felt("veil pressed") }
             }
             Sheet { id: sheet }
         }

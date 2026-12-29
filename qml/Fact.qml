@@ -23,5 +23,5 @@ Item {
         Say { anchors.left: number.right; anchors.leftMargin: 6; anchors.baseline: number.baseline; size: 24; color: look.lowSoft; text: fact.unit }
         Say { visible: fact.interactive && fact.key === "tyres"; x: 113; y: -3; size: 26; color: look.lowSoft; text: "›" }
     }
-    Press { enabled: fact.interactive; artwork: content; onClicked: fact.tapped() }
+    Press { enabled: fact.interactive; artwork: content; name: fact.key || fact.label; onClicked: fact.tapped() }
 }

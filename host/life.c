@@ -22,11 +22,12 @@ static void unlock(void) { __atomic_store_n(&life.busy, 0, __ATOMIC_RELEASE); }
 /* CE may begin its clock up to three minutes before zero */
 static DWORD uptime(void) { DWORD t = GetTickCount(); return t >= (DWORD)-180000 ? 0 : t / 1000; }
 
+const wchar_t *life_state_name(int state) { return state == TILE_COLLAPSED ? L"hidden" : state == TILE_HALF ? L"open tile" : state == TILE_FULL ? L"full screen" : L"not placed"; }
+
 /* "hidden, 610 s after the unit started, 2026-12-28 14:02:31 UTC" */
 static void describe(const Life *l, wchar_t to[BEFORE_TEXT])
 {
-  const wchar_t *state = l->state == TILE_COLLAPSED ? L"hidden" : l->state == TILE_HALF ? L"open tile" : l->state == TILE_FULL ? L"full screen" : L"not placed";
-  wsprintfW(to, L"%s, %u s after the unit started, %04d-%02d-%02d %02d:%02d:%02d UTC", state, l->uptime,
+  wsprintfW(to, L"%s, %u s after the unit started, %04d-%02d-%02d %02d:%02d:%02d UTC", life_state_name(l->state), l->uptime,
             l->at.year, l->at.month, l->at.day, l->at.hour, l->at.minute, l->at.second);
 }
 
