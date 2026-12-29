@@ -17,6 +17,17 @@ Item {
     property string kind: words[0]
     property string scene: words[1] || ""
     property string mode: kind === "road" ? words[2] : ""
+    // Run the parked welcome once, after the first picture is ready.
+    property bool first: true
+    property real welcome: 1
+    property bool eligible: kind === "parked" && car.parked && !car.wrong && root.partsState === 2
+    onEligibleChanged: if (!eligible) { greet.stop(); welcome = 1 }
+    NumberAnimation { id: greet; target: stage; property: "welcome"; from: 0; to: 1; duration: 950 }
+    function reveal() {
+        if (first && eligible && sound) greet.start()
+        first = false
+        rise.start()
+    }
     property real up: 0                        // 0: dark
     property bool sound: scenery.item !== null && scenery.item.sound       // its picture is there, and not only the plain ground
     property bool lit: up > 0.5 && sound                                  // words may count on it
@@ -51,6 +62,9 @@ Item {
         NumberAnimation { target: stage; property: "up"; to: 0; duration: 250 }
         ScriptAction { script: { stage.clear(); gap.restart() } } }
     Timer { id: gap; interval: 60; onTriggered: stage.fill() }             // time for Qt to let the pictures go
-    Timer { id: load; interval: 50; repeat: true; onTriggered: if (!stage.any(scenery.item, Image.Loading)) { stop(); rise.start() } }
-    NumberAnimation { id: rise; target: stage; property: "up"; to: 1; duration: 500 }
+    Timer { id: load; interval: 50; repeat: true; onTriggered: if (!stage.any(scenery.item, Image.Loading)) { stop(); stage.reveal() } }
+    NumberAnimation { id: rise; target: stage; property: "up"; to: 1
+        duration: stage.kind !== "road" || car.wrong ? 500 : stage.mode === "dynamic" ? 280 : stage.mode === "eco" ? 570 : stage.mode === "offroad" ? 420 : 480
+        easing.type: Easing.OutCubic
+    }
 }

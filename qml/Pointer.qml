@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Points at the low tyre in the picture: a ring opens on it, a thin line draws itself to free space, and the pressure comes
-// up on its end. It plays once, in a second and a half, and then stands still.
+// up on its end. It plays once, in 700 ms, and then stands still.
 import QtQuick 2.0
 
 Item {
@@ -17,7 +17,6 @@ Item {
     property real value: 0                     // the last one known: it stays while the pointer fades out
     onBarChanged: if (bar >= 0) value = bar
     Component.onCompleted: if (bar >= 0) value = bar
-    property real usual: 2.6                   // the number runs from here to the value
     property bool east: endX > bendX
     property color tone: look.lowWarn
     property real play: 0
@@ -26,7 +25,7 @@ Item {
     Behavior on opacity { NumberAnimation { duration: 250 } }
     onShownChanged: if (shown) run.restart()
     onCornerChanged: if (shown) run.restart()
-    SequentialAnimation { id: run; PropertyAction { target: pointer; property: "play"; value: 0 } PauseAnimation { duration: 320 } NumberAnimation { target: pointer; property: "play"; to: 1; duration: 1500 } }
+    SequentialAnimation { id: run; PropertyAction { target: pointer; property: "play"; value: 0 } NumberAnimation { target: pointer; property: "play"; to: 1; duration: 700 } }
 
     Repeater { model: 2
         Rectangle { property real k: pointer.part(index * 0.16, 0.5 + index * 0.16); width: 16 + 92 * k; height: width; radius: width / 2; x: pointer.spotX - width / 2; y: pointer.spotY - height / 2; color: "transparent"; border.width: 2.5; border.color: pointer.tone; opacity: k > 0 ? 0.9 * (1 - k) : 0 } }
@@ -43,7 +42,7 @@ Item {
     Item { x: Math.min(pointer.bendX, pointer.endX); y: pointer.bendY; width: Math.abs(pointer.endX - pointer.bendX); opacity: pointer.part(0.42, 0.62)
         Item { x: pointer.east ? parent.width - width : 0; width: number.x + number.width + of.width + 7; y: 10 * (1 - pointer.part(0.42, 0.7))
             Picture { width: 50; height: 50; y: -62; source: "img/i-tyre-a.png"; scale: 1 + 0.22 * Math.abs(Math.sin(2 * Math.PI * pointer.part(0.6, 1))) }
-            Say { id: number; objectName: "lowPressure"; x: 62; y: -10 - baselineOffset; size: 56; strong: true; color: look.low; text: (pointer.usual + (pointer.value - pointer.usual) * pointer.part(0.55, 1)).toFixed(1) }
+            Say { id: number; objectName: "lowPressure"; x: 62; y: -10 - baselineOffset; size: 56; strong: true; color: look.low; text: pointer.value.toFixed(1) }
             Say { id: of; anchors.left: number.right; anchors.leftMargin: 7; anchors.baseline: number.baseline; size: 26; strong: true; color: look.low; text: "bar" } }
         Say { x: pointer.east ? parent.width - width : 0; y: 7; size: 24; color: look.low; opacity: 0.92 * pointer.part(0.7, 1); text: pointer.note } }
 }
