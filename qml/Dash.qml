@@ -14,13 +14,7 @@ Item {
     property bool strong: car.figure.known && root.scenery > 0
     property real part: car.figure.part        // the turbo, or while it is not known the fuel use on average
     Behavior on part { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
-    // At the start everything runs once to its end and back to the value, as the needles of a car do.
-    property real sweep: 0
-    onShownChanged: if (shown) begin.restart()
-    SequentialAnimation { id: begin
-        PropertyAction { target: dash; property: "sweep"; value: 0 } PauseAnimation { duration: 180 }
-        NumberAnimation { target: dash; property: "sweep"; to: 1; duration: 620; easing.type: Easing.InOutQuad }
-        NumberAnimation { target: dash; property: "sweep"; to: 0; duration: 760; easing.type: Easing.InOutCubic } }
+    // A theme change must never sweep through readings the car did not send.
     // Too cold to be driven hard, right, too hot. The other numbers have no such colour.
     function tone(key) {
         var from = { coolant: 70, gearbox: 50 }[key], to = { coolant: 110, gearbox: 120 }[key], n = key === "coolant" ? root.coolant : root.gearbox
@@ -35,7 +29,7 @@ Item {
         id: band
         anchors.fill: parent
         active: dash.strong
-        property real value: Math.max(dash.part, dash.sweep)
+        property real value: dash.part
         property bool wide: root.full > 0
         sourceComponent: Canvas {
             property real value: band.value
@@ -61,7 +55,7 @@ Item {
             }
         }
     }
-    Lights { objectName: "lights"; visible: car.turbo.known; part: Math.max(car.turbo.part, dash.sweep); anchors.horizontalCenter: parent.horizontalCenter; y: root.full ? 19 : 14; size: root.full ? 14 : 13 }
+    Lights { objectName: "lights"; visible: car.turbo.known; part: car.turbo.part; anchors.horizontalCenter: parent.horizontalCenter; y: root.full ? 19 : 14; size: root.full ? 14 : 13 }
 
     Item {
         anchors.fill: parent
@@ -95,7 +89,7 @@ Item {
                     Rectangle {
                         property int nr: index - 30 + car.uses.length          // the newest is at the end
                         property real own: nr < 0 ? 0 : car.uses[nr]
-                        property real used: dash.sweep > 0 ? Math.max(own, trace.most * dash.sweep * (0.35 + 0.65 * index / 29)) : own
+                        property real used: own
                         x: index * 7.9; width: 5; y: 50 - height; height: Math.max(2, 46 * Math.min(1, used / trace.most)); antialiasing: true
                         color: used > trace.usual ? "#FF3A32" : "#F2F4F7"; opacity: (used < 0.05 ? 0.25 : 1) * (0.18 + 0.82 * index / 29)
                     }
