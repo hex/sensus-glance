@@ -21,7 +21,9 @@ This version is there to answer four questions about one car: which values does 
 You need [Homebrew](https://github.com/aaayd/SPAppstore) on the unit, an IHU 3.2, and about 500 MB of free space there. The download is about 170 MB. Do this while parked:
 
 1. In Homebrew, open **Repositories**, tap **Add repository** and type `hex/sensus-glance`.
-2. Install **Glance** from the **Apps** tab. New versions show up there as updates.
+2. Install **Glance** from the **Apps** tab.
+
+New versions show up there as updates. With **Update in the background** in Homebrew's settings, which is off at first, the car installs them by itself when it starts. Each one is the full download again.
 
 Homebrew's **Discover** page leaves it out until it has run in a car.
 
@@ -189,4 +191,4 @@ The build, the view program and the simulator are [sensus-kit](https://github.co
 
 ## Licences
 
-This app: MIT, `LICENSE`. That does not cover the pictures of the car in `qml/` and `images/`. Image models made them from pictures in Volvo's own configurator, and the design, the name and the badge they show are Volvo's. This is a hobby project: Volvo has nothing to do with it and has not approved it. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the four `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is (`tests/LICENSE-GPL-3.0.txt`); they are not in the package.
+This app: MIT, Copyright (c) 2026 hex, `LICENSE`. That does not cover the pictures of the car in `qml/` and `images/`. Image models made them from pictures in Volvo's own configurator, and the design, the name and the badge they show are Volvo's. This is a hobby project: Volvo has nothing to do with it and has not approved it. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the four `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is (`tests/LICENSE-GPL-3.0.txt`); they are not in the package.
