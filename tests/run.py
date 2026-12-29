@@ -677,14 +677,14 @@ def is_a(item, kind): return item.inherits(kind)               # the page's own 
 
 
 def held(p):
-    """{picture: bytes} that the page has loaded or is loading: 4 bytes a point, a picture once however many items show it"""
+    """{picture: bytes} that the page has loaded or is loading: 4 bytes a point, a picture once in each size however many items show it"""
     found = {}
     for i in items(p.root):
         source = i.property('source') if is_a(i, 'QQuickImage') else None
         if source is not None and source.toString():
             size = i.property('sourceSize')
-            found[source.toString().rsplit('/qml/', 1)[-1].rsplit('/road/', 1)[-1]] = size.width() * size.height() * 4
-    return found
+            found.setdefault(source.toString().rsplit('/qml/', 1)[-1].rsplit('/road/', 1)[-1], set()).add((size.width(), size.height()))
+    return {name: sum(w * h * 4 for w, h in sizes) for name, sizes in found.items()}
 
 
 def big(pictures): return {n: b for n, b in pictures.items() if not n.startswith('img/i-') and n not in ICONS}
@@ -1058,10 +1058,6 @@ def page_pictures(p):
     p.wait(2000)
     p.expect('metres in 2 s at 50 km/h, more than 5', p.find('driving').property('metres') - at > 5, True)
     p.shot('rolls-comfort-day')
-    p.tap('openSheet'); p.wait(500); press(p, 'tabAppearance')        # the most that can be in memory: a road that rolls behind the four cards
-    until(p, 'the four roads over the one that rolls', lambda: 'run/eco-dusk-still.png' in held(p) and all(held(p).values()), 20, watch)
-    p.tap('closeSheet')
-    until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)), 5, watch)
     p.expect('the program knows that the road is there', stands[-1:], [2])
     scene = p.find('driving')
     at = scene.property('metres')
@@ -1073,6 +1069,10 @@ def page_pictures(p):
     comes(p, 'the pressure on the road, the lowest of two', lambda: text_of(p, 'lowPressure'), '2.0')
     watch()
     p.shot('rolls-low')
+    p.tap('openSheet'); p.wait(500); press(p, 'tabAppearance')        # the most that can be in memory: the road that rolls, the wheels behind the car, and the four cards
+    until(p, 'the four roads over the one that rolls', lambda: 'run/eco-dusk-still.png' in held(p) and all(held(p).values()), 20, watch)
+    p.tap('closeSheet')
+    until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)), 5, watch)
     tell(p, tyre1=-1, tyreRaw1=-1, tyre3=-1, tyreRaw3=-1)
     p.told.clear()
     tell(p, mode='offroad', hour='night')
