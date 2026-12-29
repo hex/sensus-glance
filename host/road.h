@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: MIT
+ * The pictures of one road, unpacked. The package has them as JPEG, qml\run\<road>-<sheet>.jpg, which the unit's Qt most likely does not read; the
+ * page gets Windows bitmaps, data\road\<road>-<sheet>.bmp. A thread of its own does the work. The disk holds one road at a time: the bitmaps of
+ * another go first, so the page must have let go of them. Everything here is for Qt's thread. */
+#pragma once
+#include <ihu/ihu.h>
+enum { ROAD_NAME = 32 };
+typedef struct { wchar_t text[ROAD_NAME]; } RoadName;    /* small letters and dashes, so nothing in it leads out of a folder; "" is no road */
+int road_name(const wchar_t *text, int length, RoadName *to);    /* 0: it is no such name, and `to` is "" */
+int road_same(const RoadName *a, const RoadName *b);
+
+typedef enum { ROAD_IDLE, ROAD_BUSY, ROAD_READY, ROAD_FAILED, ROAD_STOPPED } RoadState;
+int road_unpack(const RoadName *name);                   /* begins. 0: it is busy, or there is no thread */
+void road_stop(void);                                    /* a busy one ends after the sheet that it has in hand */
+RoadState road_state(void);                              /* how it ended, once for each road_unpack, then ROAD_IDLE */
+void road_files(const RoadName *name, wchar_t to[320]);  /* for the page: "/HDD3/Qt/0x0000009A/data/road/comfort-day", to which it puts "-<sheet>.bmp" */

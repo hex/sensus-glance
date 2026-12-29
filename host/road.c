@@ -1,0 +1,191 @@
+/* SPDX-License-Identifier: MIT */
+#include "road.h"
+#include "core.h"
+#include "jpeg.h"
+#include "log.h"
+#include "tile.h"
+
+enum { HEAD = 54, JPEG_MOST = 4 << 20, NAME_MOST = 80 };        /* a bitmap's head; bytes of a sheet; letters of a file's name */
+
+static RoadName job;                                     /* the thread reads it while busy: then nobody writes it */
+static int state, stop;                                  /* a RoadState; both are atomic */
+
+/* ---- names ---- */
+
+int road_name(const wchar_t *text, int length, RoadName *to)
+{
+  static const RoadName none;
+  *to = none;
+  if (length >= ROAD_NAME) return 0;
+  for (int i = 0; i < length; i++) if ((text[i] < 'a' || text[i] > 'z') && text[i] != '-') return 0;
+  memcpy(to->text, text, length * sizeof *text);
+  return 1;
+}
+
+int road_same(const RoadName *a, const RoadName *b) { return !memcmp(a, b, sizeof *a); }
+
+void road_files(const RoadName *name, wchar_t to[320])
+{
+  wsprintfW(to, L"%sdata\\road\\%s", tile_base(), name->text);
+  for (; *to; to++) if (*to == '\\') *to = '/';
+}
+
+static int begins(const wchar_t *file, const wchar_t *with)
+{
+  while (*with && *file == *with) { file++; with++; }
+  return !*with;
+}
+
+/* ---- one sheet: a bitmap of 24 bits a point, the lowest row first. The four bytes that nobody uses in its head say which JPEG it was made from ---- */
+
+static void put32(BYTE *to, DWORD v) { for (int i = 0; i < 4; i++) to[i] = (BYTE)(v >> 8 * i); }
+
+static DWORD print_of(const BYTE *b, DWORD bytes)        /* FNV-1a */
+{
+  DWORD h = 2166136261u;
+  while (bytes--) h = (h ^ *b++) * 16777619u;
+  return h;
+}
+
+static int is_there(const wchar_t *path, DWORD print)
+{
+  BYTE head[HEAD], size[4], made_from[4];
+  DWORD got = 0;
+  HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+  if (f == INVALID_HANDLE_VALUE) return 0;
+  put32(size, GetFileSize(f, 0));
+  put32(made_from, print);
+  int ok = ReadFile(f, head, HEAD, &got, 0) && got == HEAD && !memcmp(head + 2, size, 4) && !memcmp(head + 6, made_from, 4);
+  CloseHandle(f);
+  return ok;
+}
+
+static int write_rows(HANDLE f, const Picture *p)
+{
+  static BYTE out[JPEG_SIDE * 3 * 8];                    /* some rows at a time: a second whole picture would take as much memory again */
+  int row = (p->wide * 3 + 3) & ~3, used = 0;
+  DWORD put = 0;
+  for (int y = p->high - 1; y >= 0; y--) {
+    const BYTE *from = p->points + y * p->wide * 3;
+    BYTE *to = out + used;
+    for (int x = 0; x < p->wide; x++, from += 3, to += 3) { to[0] = from[2]; to[1] = from[1]; to[2] = from[0]; }
+    while (to < out + used + row) *to++ = 0;
+    used += row;
+    if (y && used + row <= (int)sizeof out) continue;
+    if (!WriteFile(f, out, used, &put, 0) || put != (DWORD)used) return 0;
+    used = 0;
+  }
+  return 1;
+}
+
+static int write_bitmap(const wchar_t *path, const Picture *p, DWORD print)
+{
+  BYTE head[HEAD] = { 'B', 'M' };
+  DWORD put = 0, points = ((p->wide * 3 + 3) & ~3) * p->high;
+  put32(head + 2, HEAD + points);
+  put32(head + 6, print);
+  head[10] = HEAD; head[14] = 40; head[26] = 1; head[28] = 24;
+  put32(head + 18, p->wide);
+  put32(head + 22, p->high);
+  put32(head + 34, points);
+  HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  if (f == INVALID_HANDLE_VALUE) return 0;
+  int ok = WriteFile(f, head, HEAD, &put, 0) && put == HEAD && write_rows(f, p) && FlushFileBuffers(f);
+  DWORD error = GetLastError();
+  CloseHandle(f);
+  if (!ok) { DeleteFileW(path); SetLastError(error); }
+  return ok;
+}
+
+/* Beside its place first, then renamed: what has a sheet's name is whole. 0: it is not there, and the log says why */
+static int unpack_sheet(const WIN32_FIND_DATAW *file, int *there)
+{
+  wchar_t path[320], part[320], name[NAME_MOST];
+  DWORD bytes = 0;
+  int n = (int)ihu_wcslen(file->cFileName) - 4;          /* without ".jpg" */
+  Picture p;
+  if (n >= NAME_MOST || file->nFileSizeHigh || file->nFileSizeLow > JPEG_MOST) { ihu_log(L"[road] a sheet of %s is too large", job.text); return 0; }
+  memcpy(name, file->cFileName, n * sizeof *name);
+  name[n] = 0;
+  wsprintfW(path, L"%sqml\\run\\%s", tile_dir(), file->cFileName);
+  BYTE *jpeg = ihu_read_file(path, &bytes);
+  if (!jpeg) { ihu_log(L"[road] %s cannot be read: error %u", name, GetLastError()); return 0; }
+  DWORD print = print_of(jpeg, bytes);
+  wsprintfW(path, L"%sdata\\road\\%s.bmp", tile_base(), name);
+  if (is_there(path, print)) { ihu_free(jpeg); ++*there; return 1; }
+  int ok = jpeg_read(jpeg, bytes, &p);
+  ihu_free(jpeg);
+  if (!ok) { ihu_log(L"[road] %s is no JPEG of at most %d points a side, or the memory is not there", name, JPEG_SIDE); return 0; }
+  int (*move)(const wchar_t *, const wchar_t *) = (int (*)(const wchar_t *, const wchar_t *))core(L"MoveFileW");
+  wsprintfW(part, L"%sdata\\road\\part", tile_base());
+  ok = write_bitmap(part, &p, print);
+  if (ok) { DeleteFileW(path); ok = move && move(part, path); }
+  if (!ok) ihu_log(L"[road] %s cannot be written: error %u", name, GetLastError());
+  jpeg_free(&p);
+  return ok;
+}
+
+/* ---- a road ---- */
+
+static void make_room(void)                              /* what is not of this road goes, and half a sheet that a run before has left */
+{
+  WIN32_FIND_DATAW fd;
+  wchar_t path[320], mine[ROAD_NAME + 1];
+  wsprintfW(mine, L"%s-", job.text);
+  wsprintfW(path, L"%sdata\\road", tile_base());
+  CreateDirectoryW(path, 0);
+  wsprintfW(path, L"%sdata\\road\\*", tile_base());
+  HANDLE h = FindFirstFileW(path, &fd);
+  if (h == INVALID_HANDLE_VALUE) return;
+  do {
+    if (begins(fd.cFileName, mine) || ihu_wcslen(fd.cFileName) >= NAME_MOST) continue;
+    wsprintfW(path, L"%sdata\\road\\%s", tile_base(), fd.cFileName);
+    DeleteFileW(path);
+  } while (FindNextFileW(h, &fd));
+  FindClose(h);
+}
+
+static DWORD unpack(void *unused)
+{
+  WIN32_FIND_DATAW fd;
+  wchar_t path[320];
+  DWORD began = GetTickCount();
+  int sheets = 0, there = 0, ok = 1, stopped = 0;
+  (void)unused;
+  make_room();
+  wsprintfW(path, L"%sqml\\run\\%s-*.jpg", tile_dir(), job.text);
+  HANDLE h = FindFirstFileW(path, &fd);
+  if (h != INVALID_HANDLE_VALUE) {
+    do {
+      stopped = __atomic_load_n(&stop, __ATOMIC_RELAXED);
+      ok = !stopped && unpack_sheet(&fd, &there);
+      sheets += ok;
+    } while (ok && FindNextFileW(h, &fd));
+    FindClose(h);
+  }
+  ok = ok && sheets;
+  if (ok) ihu_log(L"[road] %s: %d sheets, %d of them were there, %u ms", job.text, sheets, there, GetTickCount() - began);
+  else ihu_log(L"[road] %s: %s after %d sheets", job.text, stopped ? L"stopped" : L"it cannot be had,", sheets);
+  __atomic_store_n(&state, ok ? ROAD_READY : stopped ? ROAD_STOPPED : ROAD_FAILED, __ATOMIC_RELEASE);
+  return 0;
+}
+
+int road_unpack(const RoadName *name)
+{
+  if (__atomic_load_n(&state, __ATOMIC_ACQUIRE) != ROAD_IDLE) return 0;
+  job = *name;
+  __atomic_store_n(&stop, 0, __ATOMIC_RELAXED);
+  __atomic_store_n(&state, ROAD_BUSY, __ATOMIC_RELEASE);
+  if (host_thread(unpack, 0)) return 1;
+  __atomic_store_n(&state, ROAD_IDLE, __ATOMIC_RELEASE);
+  return 0;
+}
+
+void road_stop(void) { __atomic_store_n(&stop, 1, __ATOMIC_RELAXED); }
+
+RoadState road_state(void)
+{
+  RoadState now = __atomic_load_n(&state, __ATOMIC_ACQUIRE);
+  if (now != ROAD_BUSY) __atomic_store_n(&state, ROAD_IDLE, __ATOMIC_RELEASE);
+  return now;
+}
