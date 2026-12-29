@@ -46,8 +46,12 @@ Item {
         Item {
             id: body
             width: 540; height: 960; x: above.midX - 270; y: above.midY - 482; rotation: -90; scale: above.cars
-            Picture { x: -60 + 10; y: -60; width: 660; height: 1080; source: "img/above/shade.png" }
-            Repeater { model: 4; Leaf { nr: index; part: "leafshade"; dx: -7; open: above.live && car.isOpen(index) } }
+            Picture { x: -66; y: -54; width: 660; height: 1080; source: "img/above/shade.png" }
+            Repeater { model: 4; Leaf { nr: index; part: "leafshade"; dx: -7; dy: 6; open: above.live && car.isOpen(index) } }
+            // One sill runs under both doors, even when only one swings out.
+            Repeater { model: 2
+                Picture { x: index ? 414 : 88; y: 310; width: 40; height: 420; mirror: index === 1; source: "img/above/sill.png" }
+            }
             // The body in pieces, so that each door strip can give way to the open doorway.
             Repeater { model: [[0, 0, 540, 320], [0, 720, 540, 240], [165, 320, 210, 400]]; Piece { box: modelData; source: "shut" } }
             Repeater { model: 4
