@@ -5,13 +5,13 @@
     {
       "id": "0x0000009A",
       "name": "Glance",
-      "version": "2026.12.1",
-      "versionCode": 1,
+      "version": "2026.12.2",
+      "versionCode": 2,
       "summary": "Beta, not yet tried in a car. Shows and logs what the car tells it. Read only.",
       "author": "hex",
-      "url": "https://github.com/hex/sensus-glance/releases/download/v2026.12.1/glance-2026.12.1.zip",
-      "size": 167944573,
-      "sha256": "a7777b7ce52e9bc90bf399939d9a197b66b0d834b4c7cbac4d253d6a4f362ac0",
+      "url": "https://github.com/hex/sensus-glance/releases/download/v2026.12.2/glance-2026.12.2.zip",
+      "size": 167951801,
+      "sha256": "f9b44de653c128694e727a45c4829cc3e0b3e18765fd6474558ae05e5f6c1ac0",
       "ihu": [
         "3.2"
       ],
