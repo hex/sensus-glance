@@ -207,6 +207,25 @@ def shut():
     return bad + more + ['on a full disk it does not say Kept'] * (not re.search(r'main\.qml gets shutSays Kept at \d\d:\d\d:\d\d UTC', log)) + unlike('data/shut on a full disk', (app.data('shut-full') / 'shut').read_bytes(), real)
 
 
+def look():
+    """the look that was chosen is there in the next run, a short word after a long one and on a full disk too; what is none of the four words is comfort"""
+    def kept(name, before, args):
+        """one run with that file on the disk -> the looks that the page is told, and the file after it"""
+        def put(root):
+            if before is not None: (app.data(name) / 'look').write_bytes(before)
+        log, more, _ = app.unit(name, f'{args} --exit-after 4', put)
+        f = app.data(name) / 'look'
+        return gets(log, 'mode'), f.exists() and f.read_bytes().rstrip(bytes(1)), more
+    bad = []
+    for name, before, args, want in (('look', None, '--signal 2,wantsLook,offroad', (['comfort', 'offroad'], b'offroad')), ('look', None, '--signal 2,wantsLook,eco', (['offroad', 'eco'], b'eco')),
+                                     ('look', None, '--signal 2,wantsLook,Sport', (['eco', 'comfort'], b'comfort')), ('look-full', b'dynamic\0', '--full-at 1 --signal 2,wantsLook,eco', (['dynamic', 'eco'], b'eco')),
+                                     ('look-none', None, '--full-at 1 --signal 2,wantsLook,eco', (['comfort', 'eco'], b'')), ('look-other', b'ecoroad', '', (['comfort'], b'ecoroad')),
+                                     ('look-long', b'eco' * 100, '', (['comfort'], b'eco' * 100)), ('look-hand', b'eco', '', (['eco'], b'eco'))):
+        *got, more = kept(name, before, args)
+        bad += more + unlike(f'{name} {args}', tuple(got), want)
+    return bad + app.has('look-none', '[look] eco is not kept: error 112')
+
+
 def lines_with(log, tag):
     """what the app wrote after the tag, without the simulator's own clock in front"""
     return [ln.split(tag, 1)[1].strip() for ln in log.splitlines() if tag in ln]
@@ -416,7 +435,7 @@ def page():
 
 # the parts that take a minute and more begin first, so that the others run beside them
 results = app.together({'gap': gap, 'hung': hung, 'skipped': skipped, 'private': private, 'decode': decode, 'heading': heading, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
-                        'position': position, 'disk': disk, 'shut': shut,
+                        'position': position, 'disk': disk, 'shut': shut, 'look': look,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread

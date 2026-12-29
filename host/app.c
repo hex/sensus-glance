@@ -27,12 +27,36 @@ static int shut_save(const BYTE *more)                   /* 0: it could not be k
   return shut_known = 1;
 }
 
+/* ---- the look, by the user's choice: the car's own drive mode is not known. data\look has its word, filled up with zeros ---- */
+
+enum { LOOK_BYTES = 8 };
+static const char LOOK[][LOOK_BYTES] = { "comfort", "eco", "dynamic", "offroad" };
+
+static const char *look_of(const char word[LOOK_BYTES])  /* what is none of them is the first */
+{
+  for (int i = 1; i < (int)(sizeof LOOK / sizeof *LOOK); i++) if (!memcmp(word, LOOK[i], LOOK_BYTES)) return LOOK[i];
+  return LOOK[0];
+}
+
+static const char *look_load(void)
+{
+  char word[LOOK_BYTES] = { 0 };
+  return look_of(keep_read(L"look", word, LOOK_BYTES) <= LOOK_BYTES ? word : LOOK[0]);
+}
+
 /* ---- the page. A number it cannot know is NONE there ---- */
 
 enum { NONE = -1 };
 enum { PARTS_NONE, PARTS_NEED_SHUT, PARTS_KNOWN };       /* main.qml's partsState */
 
 static void tell(const char *name, const wchar_t *text) { tile_set_text(name, text, (int)ihu_wcslen(text)); }
+
+static void show_look(const char *look)
+{
+  wchar_t word[LOOK_BYTES];
+  for (int i = 0; i < LOOK_BYTES; i++) word[i] = (BYTE)look[i];
+  tell("mode", word);
+}
 
 static void show(void)
 {
@@ -104,6 +128,15 @@ void keep_shut(void)
   show();
 }
 
+void want_look(const wchar_t *mode, int length)
+{
+  char word[LOOK_BYTES] = { 0 };
+  for (int i = 0; i < length && i < LOOK_BYTES; i++) word[i] = mode[i] < 128 ? (char)mode[i] : '?';
+  const char *look = look_of(word);
+  if (!keep_write(L"look", look, LOOK_BYTES)) ihu_log(L"[look] %s is not kept: error %u", mode, GetLastError());
+  show_look(look);
+}
+
 void ask_engine(void)
 {
   source_ask_gateway();
@@ -118,6 +151,7 @@ void on_start(void)
   life_begin(before);
   tell("beforeSays", before);
   shut_load();
+  show_look(look_load());
   sources_begin();
   show();
 }
