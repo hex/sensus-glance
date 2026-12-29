@@ -61,14 +61,15 @@ static void show_look(const char *look)
   tell("mode", word);
 }
 
-/* The hour is by the sun, where the weather is known; else as the car has it */
+/* The hour is by the sun: by the weather's times, else worked out for the place; without a place as the car has it */
 static void show_sky(Hour by_car)
 {
   static const wchar_t *const HOUR[] = { [HOUR_UNKNOWN] = L"", [HOUR_DAY] = L"day", [HOUR_NIGHT] = L"night", [HOUR_DUSK] = L"dusk" };
   static const wchar_t *const SKY[] = { [SKY_CLEAR] = L"clear", [SKY_RAIN] = L"rain", [SKY_SNOW] = L"snow" };
   unsigned now;
   const Weather *w = source_weather(&now);
-  tell("hour", HOUR[w ? sky_hour(w, now) : by_car]);
+  Hour by_sun = w ? sky_hour(w, now) : source_hour();
+  tell("hour", HOUR[by_sun ? by_sun : by_car]);
   tell("weather", w ? SKY[w->sky] : L"");
   tile_set("outside", w ? w->temperature : NO_DEGREES);
   Moon moon;

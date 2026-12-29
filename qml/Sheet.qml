@@ -15,7 +15,7 @@ Rectangle {
     MouseArea { anchors.fill: parent }          // nothing behind it is tapped
 
     Line { objectName: "fullBefore"; x: 20; y: 4; width: 600; value: root.beforeSays }
-    Knob { objectName: "closeSheet"; x: 636; y: 6; icon: "close"; onTapped: sheet.shown = false }
+    Knob { objectName: "closeSheet"; x: 636; y: 6; icon: "close"; pale: false; onTapped: sheet.shown = false }
     Grid {
         x: 20; y: 70
         columns: 2; columnSpacing: 20

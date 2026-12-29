@@ -4,6 +4,7 @@
 #include <ihu/ihu.h>
 #include "moon.h"
 #include "motion.h"
+#include "sky.h"
 #include "weather.h"
 typedef enum { LIVE, MORE, SETTINGS, POSITION, GATEWAY, WEATHER, SOURCES } SourceId;
 typedef enum {
@@ -25,6 +26,7 @@ void source_raw(SourceId id, wchar_t to[RAW_TEXT]);      /* its raw numbers, eac
 Speed source_speed(void);                                /* this and the next are from POSITION. The position itself stays in sources.c: nobody else gets it */
 Heading source_heading(void);
 int source_moon(Moon *to);                               /* where it stands now, seen from the car; 0: the car has not said where it is. Not for the log: it tells the position to some hundred kilometres */
+Hour source_hour(void);                                  /* by the sun, seen from the car; HOUR_UNKNOWN: the car has not said where it is */
 void source_ask_weather(void);                           /* asks for it if it is time, and the car has said where it is */
 const Weather *source_weather(unsigned *now);            /* 0: not known, or more than two hours old. now: seconds since 1970, by the answer's own time */
 void sources_end(void);

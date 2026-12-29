@@ -23,8 +23,6 @@ QtObject {
     property color lowSoft: "#CDD6DE"
     property color warn: light ? "#A84300" : "#FFA44A"
     property color lowWarn: "#FFA44A"
-    property color glass: light ? "#73FFFFFF" : "#2BFFFFFF"
-    property color rim: light ? "#66FFFFFF" : "#33FFFFFF"
     property string mark: light ? "-l" : ""
 
     // Saira, from its files once pictures are allowed: nobody has seen this unit load a font from a file. Until then, and if it does not, the unit's own.

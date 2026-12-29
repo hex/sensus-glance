@@ -145,7 +145,7 @@ Item {
             Repeater { model: car.facts.slice(0, 1); Fact { visible: car.driving; x: 30; y: page.race ? 482 : 474; key: modelData } }
             Figure { visible: car.driving; y: 474; size: 58 }
             MouseArea { y: 179; width: 748; height: 397; onClicked: root.wantsFullScreen() }
-            Knob { objectName: "fullScreen"; x: 632; y: page.race ? 478 : 466; icon: "more"; onTapped: root.wantsFullScreen() }
+            Knob { objectName: "fullScreen"; x: 632; y: page.race ? 478 : 466; icon: "more"; pale: false; onTapped: root.wantsFullScreen() }
         }
         property bool pointed: stage.kind === "low" && stage.lit            // the picture itself has the pressure of the low tyre
 

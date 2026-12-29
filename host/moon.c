@@ -73,22 +73,32 @@ static Angles position(double x, double y, double w, double north, double meridi
   return result;
 }
 
+static const double LEAN = 23.439;                       /* of the earth's axis */
+
+/* The Astronomical Almanac's short series count the days from noon on 1 January 2000. */
+static double days(unsigned now) { return now / 86400.0 - 10957.5; }
+
+/* Where the sun is along its yearly way. */
+static double sun_along(double d)
+{
+  double anomaly = 357.528 + 0.9856003 * d;
+  return 280.460 + 0.9856474 * d + 1.915 * sine(anomaly) + 0.020 * sine(2 * anomaly);
+}
+
+static double meridian_at(double d, int longitude_tenths) { return 280.46062 + 360.98564737 * d + longitude_tenths / 10.0; }
+
 static Angles sky(unsigned now, int latitude_tenths, int longitude_tenths)
 {
-  /* The Astronomical Almanac short series counts from noon on 1 January 2000. */
-  double d = now / 86400.0 - 10957.5, c = d / 36525;
+  double d = days(now), c = d / 36525;
   double along = 218.32 + 481267.881 * c
     + 6.29 * sine(134.9 + 477198.85 * c) - 1.27 * sine(259.2 - 413335.38 * c)
     + 0.66 * sine(235.7 + 890534.23 * c) + 0.21 * sine(269.9 + 954397.70 * c)
     - 0.19 * sine(357.5 + 35999.05 * c) - 0.11 * sine(186.6 + 966404.05 * c);
   double up = 5.13 * sine(93.3 + 483202.03 * c) + 0.28 * sine(228.2 + 960400.87 * c)
     - 0.28 * sine(318.3 + 6003.18 * c) - 0.17 * sine(217.6 - 407332.20 * c);
-  double anomaly = 357.528 + 0.9856003 * d;
-  double sun = 280.460 + 0.9856474 * d + 1.915 * sine(anomaly) + 0.020 * sine(2 * anomaly);
-  double lean = 23.439, x = cosine(up) * cosine(along), y = cosine(up) * sine(along);
-  double meridian = 280.46062 + 360.98564737 * d + longitude_tenths / 10.0;
-  return position(x, cosine(lean) * y - sine(lean) * sine(up), sine(lean) * y + cosine(lean) * sine(up),
-                  latitude_tenths / 10.0, meridian, along - sun);
+  double x = cosine(up) * cosine(along), y = cosine(up) * sine(along);
+  return position(x, cosine(LEAN) * y - sine(LEAN) * sine(up), sine(LEAN) * y + cosine(LEAN) * sine(up),
+                  latitude_tenths / 10.0, meridian_at(d, longitude_tenths), along - sun_along(d));
 }
 
 static int nearest(double degrees) { return (int)(degrees < 0 ? degrees - 0.5 : degrees + 0.5); }
@@ -103,4 +113,12 @@ Moon moon_at(unsigned now, int latitude_tenths, int longitude_tenths)
 {
   Angles a = sky(now, latitude_tenths, longitude_tenths);
   return (Moon){ nearest(a.height), bearing(a.direction), bearing(a.phase), nearest(a.tilt) };
+}
+
+int sun_is_up(unsigned now, int latitude_tenths, int longitude_tenths)
+{
+  double d = days(now), along = sun_along(d), meridian = meridian_at(d, longitude_tenths), north = latitude_tenths / 10.0;
+  double near_side = cosine(along) * cosine(meridian) + cosine(LEAN) * sine(along) * sine(meridian);
+  /* Its middle is then 50 minutes of arc below: half its width, and what the air bends. */
+  return sine(north) * sine(LEAN) * sine(along) + cosine(north) * near_side > sine(-50 / 60.0);
 }

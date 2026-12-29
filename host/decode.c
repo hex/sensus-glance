@@ -45,7 +45,7 @@ void decode(const Blocks *from, Snapshot *to)
   to->fuel_now = from->settings ? fuel(from->settings + TYRES) : none;
   to->fuel_average = from->settings ? fuel(from->settings + TYRES + 4) : none;
   to->range = from->live ? range(from->live) : unknown;
-  to->hour = !from->live ? HOUR_UNKNOWN : from->live[4] == 1 ? HOUR_NIGHT : from->live[4] == 0 ? HOUR_DAY : HOUR_UNKNOWN;
+  to->hour = from->live && from->live[4] == 1 ? HOUR_NIGHT : HOUR_UNKNOWN;       /* 0 is day in one car, but also what a unit that never fills it in gives */
   int known = parts_given(from->more) && from->shut;
   for (int i = 0; i < PARTS; i++) to->part[i] = !known ? PART_UNKNOWN : from->more[i] == from->shut[i] ? PART_SHUT : PART_OPEN;
 }

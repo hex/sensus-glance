@@ -13,7 +13,10 @@ Item {
     property real bendY: 0
     property real endX: 0
     property string note: car.others
-    property real value: car.tyres[corner].known ? car.tyres[corner].bar : 0
+    property real bar: car.tyres[corner].known ? car.tyres[corner].bar : -1
+    property real value: 0                     // the last one known: it stays while the pointer fades out
+    onBarChanged: if (bar >= 0) value = bar
+    Component.onCompleted: if (bar >= 0) value = bar
     property real usual: 2.6                   // the number runs from here to the value
     property bool east: endX > bendX
     property color tone: look.lowWarn

@@ -19,7 +19,9 @@
 /* Exercise the private arithmetic without exporting it from the app.
  * All public calls below go to the separately linked module. */
 #define moon_at test_copy_moon_at
+#define sun_is_up test_copy_sun_is_up
 #include "../host/moon.c"
+#undef sun_is_up
 #undef moon_at
 
 enum { DAY = 86400, AUGUST = 1786556753, MARCH = 1772537617, DECEMBER = 1798075680 };

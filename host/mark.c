@@ -27,24 +27,27 @@ static const wchar_t **late_place(const wchar_t *name)
   return at;
 }
 
-int mark_there(const wchar_t *name)
+int mark_ends(const wchar_t *name)
 {
   wchar_t path[320];
-  char mine[VERSION_MOST], there[VERSION_MOST];
+  char mine[VERSION_MOST], there[VERSION_MOST + 1];
   DWORD n = version_bytes(mine), got = 0;
   path_of(name, path);
   HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
   if (f == INVALID_HANDLE_VALUE) return 0;
   if (!ReadFile(f, there, sizeof there, &got, 0)) got = 0;
   CloseHandle(f);
-  return got == n && !memcmp(mine, there, n);
+  if (got < n || memcmp(mine, there, n)) return 0;
+  return got == n ? 1 : got == n + 1 && there[n] == '+' ? 2 : 0;
 }
 
 int mark_put(const wchar_t *name)
 {
   wchar_t path[320];
-  char mine[VERSION_MOST];
+  char mine[VERSION_MOST + 1];
   DWORD n = version_bytes(mine), put = 0;
+  int late_one = *late_place(name) == name;              /* of this run, and it came to a good end */
+  if (!late_one && mark_ends(name)) mine[n++] = '+';
   path_of(name, path);
   HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL | 0x80000000 /* FILE_FLAG_WRITE_THROUGH */, 0);
   if (f == INVALID_HANDLE_VALUE) return 0;

@@ -8,3 +8,6 @@ typedef struct { int height, direction, phase, tilt; } Moon;
 
 /* UTC seconds since 1970. North and east are positive. */
 Moon moon_at(unsigned now, int latitude_tenths, int longitude_tenths);
+
+/* 1: the upper edge of the sun is above the horizon, as almanacs count its rise. */
+int sun_is_up(unsigned now, int latitude_tenths, int longitude_tenths);

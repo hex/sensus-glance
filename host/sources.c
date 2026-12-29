@@ -239,12 +239,21 @@ static struct {
 
 static int tenths(int angle) { return (angle + (angle < 0 ? -TENTH : TENTH) / 2) / TENTH; }
 
+static unsigned time_there(void) { return satellites.time + (GetTickCount() - satellites.came) / 1000; }
+
 int source_moon(Moon *to)
 {
   if (!satellites.time) return 0;                        /* so there is a place too */
   const Place *p = motion.at + motion.count - 1;
-  *to = moon_at(satellites.time + (GetTickCount() - satellites.came) / 1000, tenths(p->latitude), tenths(p->longitude));
+  *to = moon_at(time_there(), tenths(p->latitude), tenths(p->longitude));
   return 1;
+}
+
+Hour source_hour(void)
+{
+  if (!satellites.time) return HOUR_UNKNOWN;
+  const Place *p = motion.at + motion.count - 1;
+  return sun_hour(time_there(), tenths(p->latitude), tenths(p->longitude));
 }
 
 static void weather_says(const WeatherAnswer *a, wchar_t to[SAYS_TEXT])
@@ -316,6 +325,9 @@ static Source source[SOURCES] = {
   [WEATHER] = { L"weather", 0, 0, 100, 0, no_fields, ask_weather },
 };
 
+/* How many runs in a row must have ended under its mark, until it is left out. The weather's stands for as long as a request takes: one such end may be the car that was switched off */
+static int ends_most(const Source *s) { return s == source + WEATHER ? 2 : 1; }
+
 /* source_ask_gateway or source_ask_weather begins it, not its turn */
 static int on_call(const Source *s) { return s == source + GATEWAY || s == source + WEATHER; }
 
@@ -378,7 +390,7 @@ void sources_begin(void)
 {
   for (Source *s = source; s < source + SOURCES; s++) {
     wchar_t says[SAYS_TEXT];
-    if (!mark_there(s->name)) continue;
+    if (mark_ends(s->name) < ends_most(s)) continue;
     s->state = SKIPPED;
     source_says(s - source, says);
     ihu_log(L"[%s] %s", s->name, says);

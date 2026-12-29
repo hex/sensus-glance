@@ -85,21 +85,21 @@ QtObject {
         tyres: { label: "Tyres", shown: pressure(lowest), unit: "bar", icon: "tyre", known: lowest >= 0 },
         heading: { label: "Heading", shown: point(root.heading), unit: root.heading + "°", icon: "", known: root.heading >= 0 },
         range: { label: "Range", shown: shownRange, unit: "", icon: "range", known: root.range >= 0 } })     // the car does not say in which unit
-    // What each look would like to show beside its one number, the most wanted first.
+    // What each look would like to show beside its one number, the most wanted first. What that number has already is left out.
     property var wishes: ({
         comfort: ["coolant", "gearbox", "outside", "fuel", "average", "tyres", "heading"],
         eco: ["average", "outside", "fuel", "tyres", "heading"],
         dynamic: ["coolant", "gearbox", "fuel", "average", "tyres", "outside"],
         offroad: ["gearbox", "coolant", "tyres", "outside", "heading", "average"] })
-    function given(names) { var a = [], i; for (i = 0; i < names.length && a.length < 4; i++) if (table[names[i]].known) a.push(names[i]); return a }
+    function given(names) { var a = [], i; for (i = 0; i < names.length && a.length < 4; i++) if (table[names[i]].known && names[i] !== figure.key) a.push(names[i]); return a }
     property var facts: given(wishes[mode])
     property var parkedFacts: given(["range", "tyres", "use"])
 
     // The one number of the look: part is how much of the ring or the band it fills.
-    property var turbo: ({ label: "Turbo", shown: signed((root.turbo / 100).toFixed(1)), unit: "bar", most: "1.5", part: Math.max(0, Math.min(1, root.turbo / 150)), known: root.turbo !== -1000 })
-    function fuelRing(label, n) { return { label: label, shown: tenths(n), unit: "l/100", most: "15", part: Math.max(0, Math.min(1, n / 150)), known: n >= 0 } }
-    property var figure: mode === "offroad" ? { label: "Heading", shown: root.heading < 0 ? dash : point(root.heading), unit: root.heading < 0 ? "" : root.heading + "°", most: "", part: 0, known: root.heading >= 0 }
-        : mode !== "eco" && turbo.known ? turbo : mode === "dynamic" ? fuelRing("Average", root.fuelAverage) : fuelRing("Now", root.fuelNow)
+    property var turbo: ({ key: "turbo", label: "Turbo", shown: signed((root.turbo / 100).toFixed(1)), unit: "bar", most: "1.5", part: Math.max(0, Math.min(1, root.turbo / 150)), known: root.turbo !== -1000 })
+    function fuelRing(key, label, n) { return { key: key, label: label, shown: tenths(n), unit: "l/100", most: "15", part: Math.max(0, Math.min(1, n / 150)), known: n >= 0 } }
+    property var figure: mode === "offroad" ? { key: "heading", label: "Heading", shown: root.heading < 0 ? dash : point(root.heading), unit: root.heading < 0 ? "" : root.heading + "°", most: "", part: 0, known: root.heading >= 0 }
+        : mode !== "eco" && turbo.known ? turbo : mode === "dynamic" ? fuelRing("average", "Average", root.fuelAverage) : fuelRing("fuel", "Now", root.fuelNow)
 
     // The fuel use of the last thirty seconds of the drive, one number a second.
     property var uses: []

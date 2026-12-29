@@ -38,10 +38,10 @@ def live(units=(0, 0, 0), distance=750, hour=0):
     return struct.pack('<ib4B3x7i', 2, hour, 1, 1, 1, 1, *units, 97, 33, 506, distance)
 
 
-def built_here(name):
-    """host/<name>.c, which knows no Windows, built for this computer -> (the library, what is wrong)"""
+def built_here(name, *others):
+    """host/<name>.c and what it calls, which know no Windows, built for this computer -> (the library, what is wrong)"""
     lib = app.out / f'{name}.so'
-    p = subprocess.run(['clang', '-shared', '-fPIC', '-Wall', '-Werror', '-o', str(lib), str(HERE.parent / f'host/{name}.c')], capture_output=True, text=True)
+    p = subprocess.run(['clang', '-shared', '-fPIC', '-Wall', '-Werror', '-o', str(lib), *(str(HERE.parent / f'host/{n}.c') for n in (name, *others))], capture_output=True, text=True)
     return (None, [p.stderr]) if p.returncode else (ctypes.CDLL(str(lib)), [])
 
 
@@ -77,7 +77,7 @@ def decode():
             + unlike('fuel 1, 999', fuel(1, 999), ((1, 1), (1, 999)))
             + unlike('fuel 0, 1000', fuel(0, 1000), ((0, 0), (0, 0)))
             + unlike('fuel -1, 97', fuel(-1, 97), ((0, 0), (1, 97)))
-            + unlike('hour of 1, 0, -1, 2', [hour(b) for b in (1, 0, -1, 2)], [HOUR_NIGHT, HOUR_DAY, HOUR_UNKNOWN, HOUR_UNKNOWN])
+            + unlike('hour of 1, 0, -1, 2', [hour(b) for b in (1, 0, -1, 2)], [HOUR_NIGHT, HOUR_UNKNOWN, HOUR_UNKNOWN, HOUR_UNKNOWN])
             + unlike('nothing is given', ([tuple(t) for t in nothing.tyre], tuple(nothing.fuel_now), tuple(nothing.fuel_average), tuple(nothing.range), nothing.hour, list(nothing.part)),
                      ([(0, 0)] * 4, (0, 0), (0, 0), (0, 0), HOUR_UNKNOWN, [unknown] * 10)))
 
@@ -108,13 +108,19 @@ def heading():
 
 
 def sky():
-    """host/sky.c, built for this computer: the sun is low from half an hour before it rises or sets until half an hour after. Berlin, 29 and 30 December 2026"""
+    """host/sky.c, built for this computer: the sun is low from half an hour before it rises or sets until half an hour after. Berlin, 29 and 30 December 2026.
+    Worked out from the place, it is the same to within four minutes"""
     class Weather(ctypes.Structure): _fields_ = [('temperature', ctypes.c_int), ('sky', ctypes.c_int), ('cover', ctypes.c_int), ('time', ctypes.c_uint), ('sunrise', ctypes.c_uint * 2), ('sunset', ctypes.c_uint * 2)]
-    lib, why = built_here('sky')
+    lib, why = built_here('sky', 'moon')
     if why: return why
     w = Weather(sunrise=(1798528632, 1798615033), sunset=(1798556380, 1798642836))
     at = lambda *times: [lib.sky_hour(ctypes.byref(w), ctypes.c_uint(t)) for t in times]
-    return (unlike('the morning of the first day', at(1798526832, 1798526833, 1798530431, 1798530432), [HOUR_NIGHT, HOUR_DUSK, HOUR_DUSK, HOUR_DAY])
+    seen_from = lambda *times: [lib.sun_hour(ctypes.c_uint(t), 525, 134) for t in times]
+    around = lambda t: (t - 1800 - 240, t - 1800 + 240, t + 1800 - 240, t + 1800 + 240)
+    return (unlike('the morning by the place', seen_from(*around(1798528632)), [HOUR_NIGHT, HOUR_DUSK, HOUR_DUSK, HOUR_DAY])
+            + unlike('the evening by the place', seen_from(*around(1798556380)), [HOUR_DAY, HOUR_DUSK, HOUR_DUSK, HOUR_NIGHT])
+            + unlike('midnight and noon by the place', seen_from(1798588800, 1798628400), [HOUR_NIGHT, HOUR_DAY])
+            + unlike('the morning of the first day', at(1798526832, 1798526833, 1798530431, 1798530432), [HOUR_NIGHT, HOUR_DUSK, HOUR_DUSK, HOUR_DAY])
             + unlike('its evening', at(1798554580, 1798554581, 1798558179, 1798558180), [HOUR_DAY, HOUR_DUSK, HOUR_DUSK, HOUR_NIGHT])
             + unlike('midnight, and the second day at sunrise, noon and sunset', at(1798588800, 1798615033, 1798628400, 1798642836), [HOUR_NIGHT, HOUR_DUSK, HOUR_DAY, HOUR_DUSK]))
 
@@ -194,17 +200,17 @@ def other_unit():
 
 def mark():
     """a mark's line has the raw values of that moment, not those of the last question, and is on the stick at once; all that was shut is the baseline"""
-    now = {'live': '01000000ff010201010000000000000000000000000000006200000022000000fa000000e4020000', 'more': '0101010101010101010100000000', 'settings': '676967ff5b00000061000000'}
+    now = {'live': '0100000001010201010000000000000000000000000000006200000022000000fa000000e4020000', 'more': '0101010101010101010100000000', 'settings': '676967ff5b00000061000000'}
     then = ' '.join(f'--then 3.5,{what},{raw}' for what, raw in now.items())
     log, bad, root = app.unit('mark', f'--signal 2,allShut {then} --signal 3.5,marked,Door --signal 4,marked,Other --exit-after 6')
     stick = next(iter((root / 'UH1').glob('CarData.log')), None)
     lines = [ln for ln in (stick.read_text() if stick else '').splitlines() if '[mark]' in ln]
-    want = r'\[\d+\] \[mark\] 1 Door at \d\d:\d\d:\d\d UTC: live 0:1 4:-1 5:1 2 1 1 9:0 0 0 12:0 0 0 24:98 34 250 740; more 0:1 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0; settings tyres 103 105 103 255 fuel 91 97'
+    want = r'\[\d+\] \[mark\] 1 Door at \d\d:\d\d:\d\d UTC: live 0:1 4:1 5:1 2 1 1 9:0 0 0 12:0 0 0 24:98 34 250 740; more 0:1 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0; settings tyres 103 105 103 255 fuel 91 97'
     if len(lines) != 2 or not re.fullmatch(want, lines[0]) or '[mark] 2 Other at ' not in lines[1]: bad.append(f'the marks on the stick are {lines}')
     if not re.search(r'main\.qml gets markSays Mark 1: Door, \d\d:\d\d:\d\d UTC', log): bad.append('the page is not told of the mark')
     shut = app.data('mark') / 'shut'
     bad += unlike('data/shut', shut.exists() and shut.read_bytes(), bytes([2, 1, 1, 1, 1, 1, 1, 1, 1, 1]))
-    bad += unlike('fuel now and on average', [gets(log, 'fuelNow'), gets(log, 'fuelAverage')], [['-1', '90', '91'], ['-1', '97']]) + unlike('the hour', gets(log, 'hour'), ['', 'day', ''])
+    bad += unlike('fuel now and on average', [gets(log, 'fuelNow'), gets(log, 'fuelAverage')], [['-1', '90', '91'], ['-1', '97']]) + unlike('the hour', gets(log, 'hour'), ['', 'night'])
     order = [t for t in re.findall(r'main\.qml gets (parts\w+ \d+)', log)]
     told = [t for i, t in enumerate(order) if t not in order[:i]]
     return bad + unlike('the parts on the page', told, ['partsState 0', 'partsOpen 0', 'partsState 1', 'partsState 2', 'partsOpen 1'])
@@ -274,7 +280,7 @@ def seconds(log, text):
 
 def scenery():
     """each step of the scenery stands under a mark until the page has had it on the screen for 10 s. The pictures wait for the first answers of the car.
-    A run that ends under a mark leaves that step out of the next runs, but not one that ends while the tile is hidden, or is closed"""
+    Two runs in a row that end under a mark leave that step out of the next: one may be the car that was switched off. A run that ends while the tile is hidden, or is closed, is none"""
     shown = '--state 0.3,3'
     log, bad, _ = app.unit('scenery', f'{DRIVES} {shown} --exit-after 14')
     bad += order(log, '[position] It comes', 'sim: a mark is put: asking-pictures', 'main.qml gets scenery 1', '[scenery] The pictures: 10 s on the screen, ', 'main.qml gets scenery 2')
@@ -283,9 +289,11 @@ def scenery():
     # ends while they are shown, and before 10 s
     log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 6')
     bad += more + unlike('the scenery', gets(log, 'scenery'), ['1']) + unlike('the marks after that end', scenery_marks('scenery-ended'), ['asking-pictures'])
+    log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 6')
+    bad += more + unlike('the scenery after one end', gets(log, 'scenery'), ['1'])
     for _ in range(2):
         log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --exit-after 4')
-        bad += more + unlike('the scenery after that end', gets(log, 'scenery'), []) + lacks(log, '[scenery] The pictures: left out, the app ended within the first 10 s of it on the screen')
+        bad += more + unlike('the scenery after two ends', gets(log, 'scenery'), []) + lacks(log, '[scenery] The pictures: left out, two runs ended within the first 10 s of it on the screen')
     (app.data('scenery-ended') / 'asking-pictures').write_bytes(b'0.0.9')
     log, more, _ = app.unit('scenery-ended', f'{DRIVES} {shown} --close-at 4')
     bad += more + unlike('the scenery after an update', gets(log, 'scenery'), ['1']) + unlike('the marks of an app that was closed', scenery_marks('scenery-ended'), [])
@@ -342,7 +350,7 @@ ROLLS = f'{DRIVES} --state 0.3,3'                               # the page may a
 
 def road():
     """the road that the page wants is unpacked into bitmaps that Qt reads, on trial until it has been on the screen for 10 s. What is whole and of the
-    same JPEG is used again, what is not is made anew, and another road takes its place. A run that ends under its mark leaves the road out, not the pictures"""
+    same JPEG is used again, what is not is made anew, and another road takes its place. Two runs that end under its mark leave the road out, not the pictures"""
     disk = app.data('road') / 'road'
     files = lambda: sorted(f.name for f in disk.iterdir())
     package('road', comfort_day_as0=SHEET, comfort_day_b=OTHER, comfort_dayrain_b=OTHER, eco_day_b=OTHER)
@@ -357,7 +365,9 @@ def road():
     log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
     bad += more + lacks(log, '[road] comfort-day: 2 sheets, 1 of them were there') + shows(disk / 'comfort-day-b.bmp', *IN_CORNERS) + unlike('the marks of a run that ended', scenery_marks('road'), ['asking-road'])
     log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
-    return bad + more + lacks(log, '[scenery] The moving road: left out, the app ended within the first 10 s of it on the screen') + unlike('the scenery after that end', gets(log, 'scenery'), ['1']) + unlike('its road', gets(log, 'roadFiles'), [])
+    bad += more + unlike('the road after one end', gets(log, 'roadFiles'), [ROADS + 'comfort-day'])
+    log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
+    return bad + more + lacks(log, '[scenery] The moving road: left out, two runs ended within the first 10 s of it on the screen') + unlike('the scenery after two ends', gets(log, 'scenery'), ['1']) + unlike('its road', gets(log, 'roadFiles'), [])
 
 
 def road_wishes():
@@ -437,7 +447,7 @@ def killed():
 
 def placeless(text):
     """the lines of a run without what the clock and the speed put into them, and without those that only a slow computer gets"""
-    clock = r'^ *\d+\.\d{3} |^\[\d+\] |\d{4}-\d\d-\d\d|\d\d:\d\d:\d\d UTC|\d+ s after the unit started|\d+ ms$|(?<=gets speed )-?\d+|gets moon(?:Height|Direction|Tilt) -?\d+|(?<=gets heading )-?\d+'
+    clock = r'^ *\d+\.\d{3} |^\[\d+\] |\d{4}-\d\d-\d\d|\d\d:\d\d:\d\d UTC|\d+ s after the unit started|\d+ ms$|(?<=gets speed )-?\d+|gets moon(?:Height|Direction|Tilt) -?\d+|(?<=gets heading )-?\d+|(?<=gets hour)(?: \w+)?$'
     return {re.sub(clock, '#', ln) for ln in text.splitlines() if not re.search(r'\] asking took \d+ ms$', ln)}
 
 
@@ -558,7 +568,7 @@ def weather():
     log, bad, _ = app.unit('weather', f'{DRIVES} --weather answer --exit-after 18')
     bad += order(log, '[scenery] The pictures: 10 s on the screen', 'sim: a mark is put: asking-weather', 'sim: permit started (given)', "[weather] the unit's leave: given, 0", 'sim: weather lookup 1',
                  '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays Data by Open-Meteo.com, CC BY 4.0')
-    return bad + unlike('the weather', [gets(log, n) for n in WEATHER], [['', 'snow'], ['-100', '-3'], ['', 'day', 'dusk']]) + unlike('the marks', marks('weather'), []) \
+    return bad + unlike('the weather', [gets(log, n) for n in WEATHER], [['', 'snow'], ['-100', '-3'], ['', 'night', 'dusk']]) + unlike('the marks', marks('weather'), []) \
         + unlike('the moon at the start of 2027', [gets(log, f'moon{n}') for n in ('Height', 'Direction', 'Phase', 'Tilt')], [['-1000', '-6'], ['-1000', '106'], ['-1000', '284'], ['-1000', '-39']])      # by the same method in another program
 
 
@@ -570,7 +580,7 @@ def weather_none():
                                        ('429', 'given', 'given, 0', 'Refused, status 429')):
         name = f'weather-{scene}'
         log, more, _ = app.unit(name, f'{DRIVES} --weather {scene} --permit {permit} --exit-after 19')
-        bad += more + order(log, f"[weather] the unit's leave: {leave}\n", f'main.qml gets weatherSays {says}\n') + unlike(f'{scene}: the weather', [gets(log, n) for n in WEATHER], [[''], ['-100'], ['', 'day']]) + unlike(f'{scene}: the marks', marks(name), [])
+        bad += more + order(log, f"[weather] the unit's leave: {leave}\n", f'main.qml gets weatherSays {says}\n') + unlike(f'{scene}: the weather', [gets(log, n) for n in WEATHER], [[''], ['-100'], ['', 'night']]) + unlike(f'{scene}: the marks', marks(name), [])
     log, more, _ = app.unit('weather-closed', f'{DRIVES} --weather silent --close-at 15')
     bad += more + lacks(log, 'sim: weather waiting', 'sim: permit returned', 'sim: weather closed') + unlike('the marks of an app that is closed while it asks', marks('weather-closed'), [])
     log, more, _ = app.unit('weather-nowhere', '--weather answer --exit-after 15')
@@ -578,9 +588,11 @@ def weather_none():
 
 
 def weather_ended():
-    """the app ended while it asked for the weather: the next run leaves that out and has its pictures"""
-    log, bad, _ = app.unit('weather-ended', f'{DRIVES} --weather answer --ends weather --exit-after 18')
-    bad += lacks(log, 'sim: weather ends the app') + unlike('the marks', marks('weather-ended') + scenery_marks('weather-ended'), ['asking-weather'])
+    """the app ended twice while it asked for the weather: the next run leaves that out and has its pictures"""
+    bad = []
+    for _ in range(2):
+        log, more, _ = app.unit('weather-ended', f'{DRIVES} --weather answer --ends weather --exit-after 18')
+        bad += more + lacks(log, 'sim: weather ends the app') + unlike('the marks', marks('weather-ended') + scenery_marks('weather-ended'), ['asking-weather'])
     log, more, _ = app.unit('weather-ended', f'{DRIVES} --weather answer --exit-after 15')
     return bad + more + lacks(log, 'main.qml gets weatherSays Left out: the app ended while asking it') + unlike('the lookups', log.count('sim: weather lookup'), 0) + unlike('the scenery', gets(log, 'scenery'), ['1', '2'])
 
@@ -709,7 +721,7 @@ def touch(p, label):
 
 def page_words(p):
     """What can go wrong unnoticed: "All closed" or "Parked" when nobody knows that; a tyre without a value that reads as low, or a low one that is passed over;
-    a value of 0 or below taken for an unknown one; a wrong corner; a row for what no source gives; the first number of a mode missing from the tile."""
+    a value of 0 or below taken for an unknown one; a wrong corner; a row for what no source gives, or for what the ring has already; the first number of a mode missing from the tile."""
     def says(what, title, second, **values):
         tell(p, **NOTHING); tell(p, **values)
         p.expect(f'title, {what}', text_of(p, 'title'), title)
@@ -747,10 +759,10 @@ def page_words(p):
     fuel, average, tyres, heading = ('Fuel now', '7.4', 'l/100'), ('Average', '8.6', 'l/100'), ('Tyres', '2.6', 'bar'), ('Heading', 'NE', '42°')
     coolant, gearbox, outside = ('Coolant', '91', '°C'), ('Gearbox', '84', '°C'), ('Outside', '\u22121', '°C')
     for mode, all_known, today, figure, figure_today in (
-            ('comfort', [coolant, gearbox, outside, fuel], [fuel, average, tyres, heading], ('Turbo', '0.6', 'bar'), ('Now', '7.4', 'l/100')),
-            ('eco', [average, outside, fuel, tyres], [average, fuel, tyres, heading], ('Now', '7.4', 'l/100'), ('Now', '7.4', 'l/100')),
-            ('dynamic', [coolant, gearbox, fuel, average], [fuel, average, tyres], ('Turbo', '0.6', 'bar'), ('Average', '8.6', 'l/100')),
-            ('offroad', [gearbox, coolant, tyres, outside], [tyres, heading, average], heading, heading)):
+            ('comfort', [coolant, gearbox, outside, fuel], [average, tyres, heading], ('Turbo', '0.6', 'bar'), ('Now', '7.4', 'l/100')),
+            ('eco', [average, outside, tyres, heading], [average, tyres, heading], ('Now', '7.4', 'l/100'), ('Now', '7.4', 'l/100')),
+            ('dynamic', [coolant, gearbox, fuel, average], [fuel, tyres], ('Turbo', '0.6', 'bar'), ('Average', '8.6', 'l/100')),
+            ('offroad', [gearbox, coolant, tyres, outside], [tyres, average], heading, heading)):
         for what, values, facts, one in (mode, {**known, **engine}, all_known, figure), (mode + ' today', known, today, figure_today):
             tell(p, **NOTHING); tell(p, **values, mode=mode, speed=84)
             p.place(*FULL)
@@ -897,6 +909,7 @@ def page_pictures(p):
         p.expect(f'the others, {name[corner]}', [n[0] for n in numbers(p, 'fact')], [n for n in name if n != name[corner]])
         p.shot(f'low-{corner}')
     tell(p, tyre1=-1, tyre2=-1, tyre3=-1, tyre4=-1, tyreRaw1=-1, tyreRaw2=-1, tyreRaw3=-1, tyreRaw4=-1)
+    p.expect('the pressure of a tyre that is no longer known, while its picture goes', text_of(p, 'lowPressure'), '2.1')
     for hour, weather, parts, ground in ('day', '', 0b1000011111, 'floor'), ('', '', 0b0111100000, 'floor'), ('day', 'snow', 0b0000010000, 'snow'), ('night', 'rain', 0b0000000100, 'floor'):
         tell(p, hour=hour, weather=weather, partsOpen=parts)
         up(p, f'open, {hour} {weather}', [f'img/above/{ground}.png'], watch)

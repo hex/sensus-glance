@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "sky.h"
+#include "moon.h"
 
 enum { LOW_S = 30 * 60 };                                /* so long before and after it rises or sets, the sun is low */
 
@@ -13,4 +14,11 @@ Hour sky_hour(const Weather *w, unsigned now)
     if (now > w->sunrise[day] && now < w->sunset[day]) hour = HOUR_DAY;
   }
   return hour;
+}
+
+Hour sun_hour(unsigned now, int latitude_tenths, int longitude_tenths)
+{
+  int up = sun_is_up(now, latitude_tenths, longitude_tenths);
+  if (sun_is_up(now - LOW_S, latitude_tenths, longitude_tenths) != up || sun_is_up(now + LOW_S, latitude_tenths, longitude_tenths) != up) return HOUR_DUSK;
+  return up ? HOUR_DAY : HOUR_NIGHT;
 }

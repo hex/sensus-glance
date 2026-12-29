@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * The page gets the pictures first, and once they have stood, the road: 10 s on the screen in this run. Until then a mark on the disk says that they
  * are on trial (mark.h), from before the page has them. It goes too when the page gives them back, because it is hidden or the car has stopped: an app
- * that ends then did not end of them. Whoever finds a mark at the start leaves that step out for as long as this version is installed.
+ * that ends then did not end of them. Whoever finds at the start that two runs in a row have ended under a mark leaves that
+ * step out for as long as this version is installed; one such end may be the car that was switched off.
  * The road is on trial from its unpacking on, not from step 2 on: that step only lets the page ask for one. */
 #include "scenery.h"
 #include "core.h"
@@ -139,7 +140,7 @@ static void road_look(int shown, Memory m)
 
 void scenery_begin(void)
 {
-  for (int s = PICTURES; s < STEPS; s++) if (mark_there(trial[s].mark)) leave_out(s, L"the app ended within the first 10 s of it on the screen");
+  for (int s = PICTURES; s < STEPS; s++) if (mark_ends(trial[s].mark) > 1) leave_out(s, L"two runs ended within the first 10 s of it on the screen");
 }
 
 int scenery_beat(int moves)
