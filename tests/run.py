@@ -762,6 +762,14 @@ def numbers(p, name):
     return [tuple(i.property(k) for k in ('label', 'shown', 'unit')) for i in sorted(found, key=lambda i: i.mapToScene(i.boundingRect().topLeft()).x())]
 
 
+def click(p, x, y):
+    """a finger at that place of the screen"""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    QTest.mouseClick(p.view, Qt.LeftButton, Qt.NoModifier, QPoint(int(x), int(y)))
+    p.app.processEvents()
+
+
 def touch(p, label):
     """taps the number with that name"""
     from PySide6.QtCore import Qt
@@ -968,21 +976,55 @@ def page_tabs(p):
     until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)))
 
 
+def page_tile(p):
+    """What can go wrong unnoticed in the diagnostics on the tile: a button that tells the program nothing, or another thing; a button where the unit takes the touches;
+    a finger beside a button opens the full screen; a line has the state of another source; it stays in front, or can be opened, while the car drives."""
+    marks = 'Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other'
+    says = dict(Live='liveSays', More='moreSays', Settings='settingsSays', Position='positionSays', Weather='weatherSays', Gateway='gatewaySays', Shut='shutSays', Mark='markSays')
+    front = lambda name: p.find(name) is not None and p.find(name) in list(seen(p.root))
+    tell(p, **NOTHING); tell(p, scenery=0, speed=0, partsState=1, range=430, **{v: f'{v} 1' for v in says.values()})
+    p.place(*TILE)
+    until(p, 'parked again after the part before', lambda: not p.find('car').property('driving'), 25)
+    p.expect('in front at first', front('tileSheet'), False)
+    p.tap('openTileSheet')
+    p.expect('in front after the tap', front('tileSheet'), True)
+    lines = {i.objectName(): i.property('value') for i in seen(p.root) if i.objectName() in ['tile' + k for k in says]}
+    p.expect('the lines', lines, {f'tile{k}': f'{v} 1' for k, v in says.items()})
+    p.told.clear()
+    for name in ('tileAllShut', 'tileAskGateway', *('tileMark' + m for m in marks)): press(p, name)
+    p.expect('told to the program', p.told, [('allShut',), ('askGateway',), *(('marked', m) for m in marks)])
+    click(p, 144, 880)                                         # between Door and Window
+    p.expect('told to the program by a finger beside the buttons', p.told[8:], [])
+    controls = [i for i in seen(p.find('tileSheet')) if is_a(i, 'QQuickMouseArea') and i.property('name')]
+    p.expect('controls, and those of them that are in the banner', (len(controls), [i.property('name') for i in controls if i.mapToScene(i.boundingRect().topLeft()).y() < TILE[1]]), (9, []))
+    fits(p, 'the diagnostics on the tile'); p.shot('tile-sheet')
+    p.tap('closeTileSheet')
+    p.expect('in front after it was closed', front('tileSheet'), False)
+    p.tap('openTileSheet')
+    tell(p, speed=50)
+    p.expect('in front, and its button, in the drive', (front('tileSheet'), front('openTileSheet')), (False, False))
+    tell(p, speed=0)
+    p.find('car').setProperty('driving', False)
+    p.expect('in front, and its button, after the drive', (front('tileSheet'), front('openTileSheet')), (False, True))
+    tell(p, **{v: '' for v in says.values()})
+
+
 def page_touch(p):
     """What can go wrong unnoticed: a control or an area takes a finger and does not say so, which reads as a touch that never came; or it gives another name."""
-    from PySide6.QtCore import QPoint, Qt
-    from PySide6.QtTest import QTest
     def felt(what, act, *want):
         p.told.clear()
         act()
         p.expect(f'felt, {what}', [t[1] for t in p.told if t[0] == 'felt'], list(want))
-    at = lambda x, y: lambda: QTest.mouseClick(p.view, Qt.LeftButton, Qt.NoModifier, QPoint(x, y))
+    at = lambda x, y: lambda: click(p, x, y)
     p.hear('felt')
     tell(p, **NOTHING); tell(p, scenery=0, speed=0, tyre1=2600, tyre2=2575, tyre3=2700, tyre4=2650, range=430, partsState=2)
     p.place(*TILE)
     until(p, 'parked again after the part before', lambda: not p.find('car').property('driving'), 25)
     felt('the button of the tile', lambda: p.tap('fullScreen'), 'fullScreen pressed', 'fullScreen tapped')
     felt('the tile beside it', at(300, 700), 'tile pressed', 'tile tapped')
+    felt('the upper button of the tile', lambda: p.tap('openTileSheet'), 'openTileSheet pressed', 'openTileSheet tapped')
+    felt('what it opens, beside the buttons', at(700, 700), 'tileSheet pressed')
+    p.tap('closeTileSheet')
     p.place(*FULL)
     felt('no control', at(300, 500), 'nothing at 300,500')
     felt('outside the app', at(764, 1000), 'nothing at 764,1000')
@@ -1000,8 +1042,8 @@ def fits(p, what):
     """words out of the frame, over each other or too small, and buttons too small for a finger: what the unit's own typeface may do"""
     from PySide6.QtCore import QRectF
     frame, boxes = QRectF(p.get('placeX'), p.get('placeY') - p.get('banner'), p.get('placeWidth'), p.get('placeHeight') + p.get('banner')), []
-    covered = p.find('sheet') in list(seen(p.root))
-    for i in seen(p.find('sheet') if covered else p.root):
+    covers = [i for i in seen(p.root) if i.objectName() in ('sheet', 'tileSheet')]
+    for i in seen(covers[0] if covers else p.root):
         if is_a(i, 'QQuickMouseArea') and min(i.width(), i.height()) < 90: p.bad.append(f'{what}: a button of {i.width():.0f} x {i.height():.0f}')
         if is_a(i, 'QQuickMouseArea') and i.property('name') == '': p.bad.append(f'{what}: a button without a name for the log')
         if not is_a(i, 'QQuickText') or not i.property('text').strip(): continue
@@ -1229,7 +1271,7 @@ def page():
     im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
-    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn, page_touch: part(p)
+    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn, page_tile, page_touch: part(p)
     return p.result()
 
 

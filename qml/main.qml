@@ -177,6 +177,8 @@ Item {
             Rectangle { anchors.fill: tileTap; color: "white"; opacity: tileTap.pressed && tileTap.containsMouse ? 0.07 : 0
                 Behavior on opacity { NumberAnimation { duration: tileTap.pressed ? 70 : 160 } } }
             Knob { objectName: "fullScreen"; x: 632; y: page.race ? 478 : 466; icon: "more"; pale: false; onTapped: root.wantsFullScreen() }
+            Knob { objectName: "openTileSheet"; visible: !car.driving; x: 632; y: 360; icon: "mark"; pale: false; onTapped: tileSheet.shown = true }
+            TileSheet { id: tileSheet; property bool driving: car.driving; onDrivingChanged: if (driving) shown = false }
         }
         property bool pointed: stage.kind === "low" && stage.lit            // the picture itself has the pressure of the low tyre
 
