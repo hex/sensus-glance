@@ -6,9 +6,9 @@ Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit 
 
 **2026.12.1, simulator only.** Nobody has tried it in a car yet.
 
-![Three screens: the car parked with all closed, the car from above with four windows open, and the drive in the Eco look](images/screens.jpg)
+![Three screens: a front left tyre that is low, the car parked at dusk with all closed, and the drive in the Comfort look](images/hero.webp)
 
-Drawn on a PC, with example values.
+All pictures here are the real page, drawn on a PC with example values.
 
 The tile shows what is open, a tyre that is low, the range, the lowest tyre pressure and the fuel use. The full screen has more numbers and, behind its round button, a sheet with the raw ones and the state of each source: [What the page shows](#what-the-page-shows). All changes go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine). The weather comes from the internet: [The weather](#the-weather).
 This version is there to answer four questions about one car: which values does its unit give an app, what do the raw numbers mean, does the app keep running while CarPlay is open, and does the engine answer through the car's gateway?
@@ -54,6 +54,8 @@ The driver drives, a passenger does the rest.
 
 A tap on the lower part of the tile or on its round button opens the full screen. The headline has what matters first: a tyre with less than 2.25 bar, then what is open. With several low tyres the picture shows the lowest. A tap on **Tyres** shows all four pressures. A tap on one of them shows the lowest again, and for three seconds which wheel you tapped.
 
+<img src="images/clip.webp" width="480" alt="A clip: the car is parked, the front left door opens and shuts, then the car drives off and the road moves">
+
 The round button at the top right of the full screen opens the sheet. **Overview** has the numbers in large type, **Appearance** the four looks for the drive, and **Diagnostics** the numbers as the car gives them, the state of each source, the marks for the log and **Ask the engine**. Until the pictures are there the sheet is one page, with Diagnostics and a button for each look:
 
 | Look | Its large number |
@@ -62,6 +64,8 @@ The round button at the top right of the full screen opens the sheet. **Overview
 | **Eco** | the fuel use now |
 | **Polestar** | the turbo pressure, or the average fuel use while that is not known |
 | **Off Road** | the heading |
+
+![The four looks: Comfort, Eco, Polestar and Off Road](images/looks.webp)
 
 The app keeps your choice. It does not follow the car's own drive mode, which it does not know. Nothing gives it the turbo pressure or the temperatures of the coolant and the gearbox yet.
 
@@ -115,6 +119,8 @@ The app also works out where the moon stands and its phase, in the same way.
 | `Refused, status 429` | the service answered, but with no weather | 5 |
 | `Answer not understood, error 0` | cut short, too long, of another form, or with a value that cannot be, such as 100 °C | 6 |
 | `Data by Open-Meteo.com, CC BY 4.0` | the weather is there | 7 |
+
+![The car parked by day, in rain, at dusk and in snow at night](images/weather.webp)
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
