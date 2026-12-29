@@ -3,7 +3,7 @@
  *
  * The unit's DLLs are its own business: a call may be missing, may write more than it did in the one unit where this was read, or may end the app.
  * So a source's first call in a run stands under a mark on the disk, data\asking-<name>, that goes when the call has come back; whoever finds a mark
- * of its own version at the start leaves that source out. Later calls have no mark: one of them that ends the app is asked again by the next run.
+ * of its own version at the start leaves that source out (ends_most: some only after two such ends in a row). Later calls have no mark: one of them that ends the app is asked again by the next run.
  * And a mark says when the app ended, not who ended it: the position's stands until its first call back, while the other sources are asked.
  * The gateway is asked by a tap only, and each of its questions is a first one: its mark stands from before the connection until the check is over.
  * The weather's mark stands from before the unit is asked to let the first request out until that request is over. */
@@ -325,8 +325,9 @@ static Source source[SOURCES] = {
   [WEATHER] = { L"weather", 0, 0, 100, 0, no_fields, ask_weather },
 };
 
-/* How many runs in a row must have ended under its mark, until it is left out. The weather's stands for as long as a request takes: one such end may be the car that was switched off */
-static int ends_most(const Source *s) { return s == source + WEATHER ? 2 : 1; }
+/* How many runs in a row must have ended under its mark, until it is left out. The position's stands for up to 30 s and the weather's for as long as a request takes:
+ * one such end may be the car that was switched off */
+static int ends_most(const Source *s) { return s == source + POSITION || s == source + WEATHER ? 2 : 1; }
 
 /* source_ask_gateway or source_ask_weather begins it, not its turn */
 static int on_call(const Source *s) { return s == source + GATEWAY || s == source + WEATHER; }

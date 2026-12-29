@@ -64,8 +64,9 @@ def decode():
     parts = lambda more, shut: list(of(more=bytes(more), shut=shut and bytes(shut)).part)
     nothing = of()
     shut, unknown, is_shut, is_open = [2, 1, 1, 1, 1, 1, 1, 1, 1, 1], 0, 1, 2
-    return (unlike('tyres 104, 255, 39, 161', tyres(104, 255, 39, 161), [(1, 2600), (0, 0), (0, 0), (0, 0)])
+    return (unlike('tyres 104, 255, 39, 161', tyres(104, 255, 39, 161), [(1, 2600), (0, 0), (1, 975), (0, 0)])
             + unlike('tyres 40, 160, 103, 108', tyres(40, 160, 103, 108), [(1, 1000), (1, 4000), (1, 2575), (1, 2700)])
+            + unlike('tyres 0, 1', tyres(0, 1, 104, 104)[:2], [(0, 0), (1, 25)])
             + unlike('range', distance(0, 0, 0), (1, 750))
             + unlike('range, one unit known', distance(4, 2, 1), (1, 750))
             + unlike('range, no unit known', distance(4, 2, 2), (0, 0))
@@ -159,9 +160,10 @@ def skipped():
     mark.write_bytes(b'0.0.9')
     log, more, _ = app.unit('skipped', '--drive=50.1,20.1,50,90 --exit-after 4')
     bad += more + lacks(log, '[live] Works') + ['the mark is left'] * mark.exists()
-    # the position can only end the app in its call back, long after it was asked for
-    log, more, _ = app.unit('skipped-position', '--drive=50.1,20.1,50,90 --ends position --exit-after 4')
-    bad += more + lacks(log, 'sim: position ends the app')
+    # the position can only end the app in its call back, long after it was asked for. One such end may be the car that was switched off, so it takes two
+    for _ in range(2):
+        log, more, _ = app.unit('skipped-position', '--drive=50.1,20.1,50,90 --ends position --exit-after 4')
+        bad += more + lacks(log, 'sim: position ends the app')
     log, more, _ = app.unit('skipped-position', '--drive=50.1,20.1,50,90 --ends position --exit-after 4')
     bad += more + ['POSITION is asked again'] * ('sim: position ends the app' in log) + lacks(log, '[position] Left out: the app ended while asking it', '[live] Works')
     # a first call back that would come when the mark has gone finds nobody waiting for it

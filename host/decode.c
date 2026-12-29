@@ -3,11 +3,11 @@
 
 static int number(const unsigned char *b) { return (int)(b[0] | b[1] << 8 | b[2] << 16 | (unsigned)b[3] << 24); }
 
-/* 0.025 bar each. 255 is none; the bounds, 1 to 4 bar, keep out what is no tyre's either */
+/* 0.025 bar each. 0 and 255 are none, and more than 4 bar is no tyre's. A flat tyre is known however little is left in it: the page warns of it */
 static Pressure pressure(unsigned char raw)
 {
   Pressure p = { 0, 0 };
-  if (raw >= 40 && raw <= 160) { p.known = 1; p.millibar = raw * 25; }
+  if (raw >= 1 && raw <= 160) { p.known = 1; p.millibar = raw * 25; }
   return p;
 }
 
