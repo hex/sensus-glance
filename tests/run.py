@@ -519,6 +519,30 @@ def engine_ended():
     return bad + more + lacks(log, '[gateway] Left out: the app ended while asking it', 'main.qml gets gatewaySays Left out: the app ended while asking it', 'sim: connections to the gateway: 0')
 
 
+QML_RULES = (                                                   # what it is, and how it looks; the last two look into texts too
+    ('a property with that name', r'\bproperty\s+[\w.<>]+\s+((?:z|right|left|top|bottom|long|on\w*)\b)'), ('on as a name', r'(\b(?:var|function|id\s*:)\s*on\b)'),
+    ('another import than QtQuick 2.0', r'^\s*(import\s+(?!QtQuick 2\.0\s*$).+)'), ('newer JavaScript than ES5', r'(=>|`|\b(?:let|const|class)\s+\w+)'), ('text under 24 pixels', r'(pixelSize\s*:\s*(?:1?\d|2[0-3])\b(?!\.))'),
+    ('SVG', r'([\w-]*\.svg\b)'), ('JPEG', r'([\w-]*\.jpe?g\b)'))
+
+
+def against(text):
+    """the rules that a QML text breaks, and where; what is in its comments does not count"""
+    code = re.sub(r'("(?:\\.|[^"\\\n])*")|//[^\n]*|/\*.*?\*/', lambda m: m[1] or '', text, flags=re.S)
+    bare = re.sub(r'"(?:\\.|[^"\\\n])*"', '""', code)
+    return [f'{what}: {t.strip()}' for i, (what, how) in enumerate(QML_RULES) for t in re.findall(how, code if i > 4 else bare, re.M)]
+
+
+def qml():
+    """no QML file has what Qt 5.1 or the unit is known not to take. First the same search in a text that breaks each rule once"""
+    sample = """import QtQuick 2.0
+import QtQuick.Controls 1.0   // property int left
+Item { property real right: 1; property int lefts; property bool only; function f(on) { var on = 1; let a = "let b"; return a => a }
+Text { font.pixelSize: 23; text: "a.svg" } Text { font.pixelSize: 24 } Image { source: "road-a.jpg" } /* b.jpg */ }"""
+    want = ['a property with that name: right', 'a property with that name: only', 'on as a name: var on', 'another import than QtQuick 2.0: import QtQuick.Controls 1.0',
+            'newer JavaScript than ES5: let a', 'newer JavaScript than ES5: =>', 'text under 24 pixels: pixelSize: 23', 'SVG: a.svg', 'JPEG: road-a.jpg']
+    return unlike('found in the sample', against(sample), want) + [f'{f.name}: {b}' for f in sorted((app.pkg / 'qml').rglob('*.qml')) for b in against(f.read_text(encoding='utf-8'))]
+
+
 def page():
     """what is known, not known and open, in the tile and on the full screen; what the buttons tell the program; pictures of all of it"""
     p = app.page()
@@ -572,7 +596,7 @@ def page():
 
 
 # the parts that take a minute and more begin first, so that the others run beside them
-results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'decode': decode, 'heading': heading, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
+results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'decode': decode, 'qml': qml, 'heading': heading, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
                         'position': position, 'disk': disk, 'shut': shut, 'look': look,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())
