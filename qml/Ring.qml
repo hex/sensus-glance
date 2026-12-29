@@ -9,7 +9,7 @@ Item {
     property int parts: 3
     property real rx: 300
     property real flat: 0.36
-    property int thick: 10
+    property int thick: 8
     property string glow: look.now.glow
     property string core: look.now.core
     width: 748; height: 14 + rx * flat + 50
@@ -28,12 +28,12 @@ Item {
             function arc(a, b, w, ink) { g.lineWidth = w; g.strokeStyle = ink; g.beginPath(); g.arc(0, 0, ring.rx, a, b, true); g.stroke() }
             arc(from, to, ring.thick * 0.5, fade("255,255,255", 0.34))
             for (i = 1; i < ring.parts; i++) { t = from + (to - from) * i / ring.parts; g.lineWidth = 4; g.strokeStyle = "rgba(255,255,255,0.6)"; g.beginPath(); g.moveTo(Math.cos(t) * (ring.rx + 16), Math.sin(t) * (ring.rx + 16)); g.lineTo(Math.cos(t) * (ring.rx + 30), Math.sin(t) * (ring.rx + 30)); g.stroke() }
-            if (ring.known && ring.value > 0.002) { for (i = ring.thick + 60; i > ring.thick; i -= 5) arc(from, now, i, fade(ring.glow, 0.055)); arc(from, now, ring.thick, fade(ring.core, 1)) }
+            if (ring.known && ring.value > 0.002) { for (i = ring.thick + 15; i > ring.thick; i -= 5) arc(from, now, i, fade(ring.glow, 0.055)); arc(from, now, ring.thick, fade(ring.core, 1)) }
         }
     }
     Picture {
         property real t: Math.PI * (0.99 - 0.98 * ring.value)
-        width: 84; height: 54; source: "img/lamp.png"; visible: opacity > 0; opacity: ring.known ? 0.9 * Math.min(1, ring.value * 9) : 0
+        width: 84; height: 54; source: "img/lamp.png"; visible: opacity > 0; opacity: ring.known ? 0.20 * Math.min(1, ring.value * 9) : 0
         x: 374 + Math.cos(t) * ring.rx - width / 2; y: 14 + Math.sin(t) * ring.rx * ring.flat - height / 2
     }
 }
