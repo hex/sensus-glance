@@ -21,6 +21,8 @@ Item {
     signal marked(string what)              // something is being opened, moved or switched at this moment
     signal allShut()                        // all doors and windows are shut now
     signal askGateway()                     // ask the engine once, through the car's gateway
+    signal wantsLook(string mode)           // one of the four words of mode
+    signal wantsRoad(string name)           // its sheets, such as "comfort-day"; "" when no road is needed
 
     // from the program: host/app.c. A number of -1 is not known
     property int tyre1: -1                  // thousandths of a bar
@@ -33,6 +35,19 @@ Item {
     property int tyreRaw4: -1
     property int range: -1                  // in the car's unit, whichever that is
     property int speed: -1                  // km/h
+    property int fuelNow: -1                // tenths of a litre for 100 km
+    property int fuelAverage: -1
+    property int heading: -1                // degrees, 0 is north
+    property int outside: -100              // degrees Celsius; -100 is not known
+    property int turbo: -1000               // hundredths of a bar above the air outside; -1000 is not known, as for the next two
+    property int coolant: -1000             // degrees Celsius
+    property int gearbox: -1000
+    property int lamps: -1                  // 1: the headlamps are on
+    property string mode: "comfort"         // comfort, eco, dynamic, offroad: the look
+    property string hour                    // day, dusk, night
+    property string weather                 // clear, rain, snow
+    property int scenery: 0                 // 0: no pictures; 1: still ones; 2: the moving road too
+    property string roadFiles               // where the sheets of wantsRoad's road are unpacked, ending in its name; "" until they are
     property int partsState: 0              // 0: the car does not give them; 1: it is not known yet how they look when shut; 2: partsOpen is right
     property int partsOpen: 0               // a bit for each of partNames, the first is 1
     property string liveSays                // the state of each source, in words
