@@ -10,25 +10,25 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` comes from `kit/qml`; a file of the same name here would replace it. The top of the file describes its root properties, which `host/app.c` sets, and its signals.
 - `host/`: the program's side: `page.def` names the page's signals and the function for each.
   - `app.c`: the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...), the marks, `data\shut`, and what the page is told.
-  - `sources.c`: the only file that calls the car's functions in the unit's DLLs, and the only one that starts `gateway.c`, `permit.c` and `weather.c`. One table, a row for each source, each with one state.
+  - `sources.c`: the only file that calls the car's functions in the unit's DLLs, and the only one that starts `gateway.c`, `permit.c`, `firewall.c` and `weather.c`. One table, a row for each source, each with one state.
   - `gateway.c`: a network connection inside the car, on a thread of its own: to its gateway, 198.18.32.1 port 13400, with one question to the engine, the absolute manifold pressure.
-  - `permit.c`, `weather.c`: the app's only connection to the internet: the unit's leave for `https://api.open-meteo.com:443/`, then one request over TLS 1.2 (`third_party/bearssl`), checked against the two roots in `weather_roots.h`. `weather_answer.c` reads the answer.
+  - `permit.c`, `weather.c`: the app's only connection to the internet: the unit's leave for `https://api.open-meteo.com:443/`, then one request over TLS 1.2 (`third_party/bearssl`), checked against the two roots in `weather_roots.h`. `firewall.c` opens the unit's firewall for it when that refuses the connection. `weather_answer.c` reads the answer.
   - `decode.c`, `motion.c`, `sky.c`, `moon.c`: raw bytes to values, positions to a speed and a heading, the sun to an hour, and where the moon stands. No Windows in them, nor in `weather_answer.c`.
   - `scenery.c`, `road.c`, `jpeg.c`: how much of the pictures the page may show, one step after the other, each under a mark until it has stood; and a road's sheets, unpacked into bitmaps.
   - `mark.c`, `keep.c`: the marks and the small files in `data\`.
   - `life.c`: the second thread, which writes down that the app lives (`data\alive`), and ends the app when a call of the car has not come back after 30 s.
 - `app.conf`: name, ID and version, for the manifest and the program.
-- `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it, `tests/gateway_sim.py` the gateway it reaches, `tests/weather_sim.py` Open-Meteo and `tests/permit_sim.py` the unit's leave, without a socket on the PC (all GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
+- `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it, `tests/gateway_sim.py` the gateway it reaches, `tests/weather_sim.py` Open-Meteo, `tests/permit_sim.py` the unit's leave and `tests/firewall_sim.py` its firewall, without a socket on the PC (all GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
 - `tools/pictures.py`: copies the pictures and typefaces that `qml/` names out of the mock of the look, which is not in this repository.
 - `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.
 
 ## Rules of this app
 
-- Read only: it calls nothing that changes the car or the unit.
+- Read only: it calls nothing that changes the car, and nothing that changes the unit but for the one rule of the firewall below, which ends with the app.
 - A new call of the car goes through a row in `sources.c`, so that its first call in a run has a mark on the disk before it (`data\asking-<source>`) and it is left out on a unit where `unit_car_calls()` says no. The gateway's row has a mark for each tap, the weather's for the first request of a run. One run that ended under a mark is enough to leave a source out, but two in a row for the position and the weather (`ends_most`), and for the pictures and the moving road (`scenery.c`).
 - The gateway is asked by a tap only, one connection and one question each time, and only while `source_speed()` is known and 0; otherwise a running check is ended. Nothing repeats it, or asks anything else or another address. Ask the maintainer before any of that changes.
 - The weather is asked for only while the page is on the screen, every 30 minutes, 5 after a failure, and only from `api.open-meteo.com`, the one address that `permit.c` names to the unit. Ask the maintainer before another address, or anything about the car, goes out.
-- No rule of the unit's firewall is added or changed. Ask the maintainer first.
+- One rule of the unit's firewall is allowed, `firewall.c`: only after the weather's connection was refused with 10013, once in a run, only for this program, TCP 443 and UDP 53, in a dynamic session that ends with the app. Nothing wider, also not as a fallback, and nothing for the gateway. Ask the maintainer before any of that changes.
 - The position stays inside `sources.c`: not in the log, a mark, a file, or the page. Other apps can read the log. Two exceptions: the request for the weather has it in tenths of a degree, and the page gets the moon's place in whole degrees, which must not go into the log.
 - The page shows an unknown value as a dash, never as 0 or as the last one known.
 - lysviewv2.0, car-data, car-to-ha and SPAppstore may be read for facts only: their licences do not fit this app's MIT.

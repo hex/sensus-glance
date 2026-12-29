@@ -6,10 +6,11 @@
  * of its own version at the start leaves that source out (ends_most: some only after two such ends in a row). Later calls have no mark: one of them that ends the app is asked again by the next run.
  * And a mark says when the app ended, not who ended it: the position's stands until its first call back, while the other sources are asked.
  * The gateway is asked by a tap only, and each of its questions is a first one: its mark stands from before the connection until the check is over.
- * The weather's mark stands from before the unit is asked to let the first request out until that request is over. */
+ * The weather's mark stands from before the unit is asked to let the first request out until that request is over, and again while the firewall is opened. */
 #include "sources.h"
 #include "clock.h"
 #include "decode.h"
+#include "firewall.h"
 #include "gateway.h"
 #include "life.h"
 #include "log.h"
@@ -227,10 +228,11 @@ static int ask_gateway(Source *s, int first)
 /* ---- WEATHER: weather.c's request to Open-Meteo, on a thread of its own, once permit.c has asked the unit to let it out. The place goes into the
  * request in tenths of a degree, some ten kilometres, and nowhere else ---- */
 
-enum { TENTH = 360000 /* of a degree, in the position's own unit */, EVERY_S = 30 * 60, RETRY_S = 5 * 60, OLD_S = 2 * 3600 };
+enum { FIREWALL_MS = 2000 /* until a rule is in force */, TENTH = 360000 /* of a degree, in the position's own unit */, EVERY_S = 30 * 60, RETRY_S = 5 * 60, OLD_S = 2 * 3600 };
 static const wchar_t ASKED_AGAIN[] = L"Asked again, nothing yet";
 static struct {
-  enum { RESTS, DUE, LEAVE, REQUEST } step;              /* LEAVE: the unit has not said yet whether it lets the request out */
+  enum { RESTS, DUE, LEAVE, OPENED, REQUEST } step;      /* LEAVE: the unit has not said yet whether it lets the request out. OPENED: its firewall has a rule now, see opens */
+  DWORD opened_at;
   unsigned rests_from, rests_for;                        /* seconds, by the unit's clock: its ticks may stand still while the car sleeps */
   int known;
   unsigned came;                                         /* when last came, by the unit's clock, which may be set to another zone than UTC */
@@ -281,6 +283,29 @@ static int weather_rests(Source *s, unsigned seconds, const wchar_t *says)
   return 0;
 }
 
+static int weather_request(Source *s)
+{
+  const Place *p = motion.at + motion.count - 1;
+  if (!weather_ask(tenths(p->latitude), tenths(p->longitude))) return weather_rests(s, RETRY_S, L"Not asked: the lookup before it has not ended");
+  weather.step = REQUEST;
+  return 0;
+}
+
+/* The unit has refused the connection although it was asked for its leave: once in a run the app opens the firewall for itself. 1: the request is worth another try */
+static int opens(Source *s)
+{
+  static int tried;
+  if (tried) return 0;
+  tried = 1;
+  if (s->note != WAITING && !mark_put(s->name)) return 0;
+  s->note = WAITING;
+  FirewallAnswer f = firewall_open();
+  if (f.state == FIREWALL_OPEN) ihu_log(L"[weather] the unit's firewall: open for this app");
+  else ihu_log(L"[weather] the unit's firewall: %s, %s, %u", f.state == FIREWALL_REFUSED ? L"refused" : L"cannot be asked", f.step, f.raw);
+  weather.opened_at = GetTickCount();
+  return f.state == FIREWALL_OPEN;
+}
+
 static int ask_weather(Source *s, int first)
 {
   static const wchar_t *const SAID[] = { [PERMIT_UNAVAILABLE] = L"cannot be asked for", [PERMIT_BUSY] = L"another app is asking", [PERMIT_REFUSED] = L"refused", [PERMIT_GIVEN] = L"given", [PERMIT_SILENT] = L"no word in 2 s" };
@@ -294,11 +319,12 @@ static int ask_weather(Source *s, int first)
     PermitAnswer leave = permit_state();
     if (leave.state == PERMIT_WAITING) return 0;
     ihu_log(L"[weather] the unit's leave: %s, %d", SAID[leave.state], leave.raw);       /* without it too: only the connection shows what the unit does */
-    const Place *p = motion.at + motion.count - 1;
-    if (!weather_ask(tenths(p->latitude), tenths(p->longitude))) return weather_rests(s, RETRY_S, L"Not asked: the lookup before it has not ended");
-    weather.step = REQUEST;
+    return weather_request(s);
+  } else if (weather.step == OPENED) {
+    if (GetTickCount() - weather.opened_at >= FIREWALL_MS) return weather_request(s);
   } else if (weather.step == REQUEST && weather_answer(&a)) {
     ihu_log(L"[weather] state %d, error %u, status %d, %u ms", a.state, a.error, a.status, a.ms);
+    if (a.state == WEATHER_BLOCKED && opens(s)) { weather.step = OPENED; return 0; }
     if (a.state == WEATHER_ANSWERED) { weather.known = 1; weather.last = a.weather; weather.came = clock_seconds(); }
     weather_says(&a, says);
     return weather_rests(s, a.state == WEATHER_ANSWERED ? EVERY_S : RETRY_S, says);
@@ -456,11 +482,12 @@ void sources_end(void)
   Source *s = source + POSITION, *asked = source + GATEWAY;
   marks_again();
   if (asked->state == WORKS && gateway_end()) mark_drop(asked->name);
-  if (weather.step == LEAVE || weather.step == REQUEST) {
+  if (weather.step == LEAVE || weather.step == OPENED || weather.step == REQUEST) {
     int over = weather_end();
     permit_end();
     if (over && source[WEATHER].note == WAITING) mark_drop(source[WEATHER].name);
   }
+  firewall_close();
   if (s->state != WORKS) return;
   listen_no_more(s);
   if (s->note == WAITING) mark_drop(s->name);

@@ -88,7 +88,7 @@ It never asks by itself, and never again without another tap. It does not change
 The app asks [Open-Meteo](https://open-meteo.com/) for the weather where the car is, so that the page can show the sky and the light that are really outside, and the temperature.
 **What goes out:** the position in tenths of a degree, which is about ten kilometres, and nothing else about you or the car. No key and no name. As with any connection, the request shows the internet address it comes from.
 **When:** only while the app is on the screen, for the first time some ten seconds after its pictures, then every 30 minutes, or 5 minutes after a failure. Without a position it does not ask.
-**How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. It adds no rule to the unit's firewall: if that blocks the connection, the weather stays unknown. Whether the unit lets it through has not been tried in a car.
+**How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. If the unit's firewall blocks it all the same (error 10013), the app adds a rule there, once in a run, and asks again. The rule is for this app only, for HTTPS (TCP 443) and the lookup of names (UDP 53), and it goes when the app ends. If that does not help either, the weather stays unknown. Nobody has tried any of this in a car.
 
 The page shows no weather that is more than two hours old. Day, dusk and night on the page go by the sun, and dusk is the half hour before and after sunrise and sunset. Their times come with the weather. While there is none, the app works out the hour by itself, from the position and the time of the satellites. Without a position the page shows dusk, or night when the car says that it is night.
 The app also works out where the moon stands and its phase, in the same way.
@@ -116,6 +116,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 | `[mark] 3 Door at 14:02:31 UTC: ...` | a tap on **Door**, with all raw numbers of that moment |
 | `[gateway] state 7, error 0, code 0x62, kPa 101, 53 ms` | how a check of the engine ended: the state from [the table above](#ask-the-engine), the unit's error, the last code of the gateway or the engine, the pressure, and how long it took. `-` is none |
 | `[weather] the unit's leave: given, 0` | what the unit said when the app asked it to let the weather through, and its own number for it |
+| `[weather] the unit's firewall: open for this app` | the connection was blocked, and the app has added its rule. `refused` or `cannot be asked`: there is none, with the step that failed and the unit's number for it |
 | `[weather] state 7, error 0, status 200, 900 ms` | how a request ended: the state from [the table above](#the-weather), the error, the server's status, and how long it took |
 | `[scenery] Up to step 1: memory in use 52 % of 1024 MB` | the page has its pictures (step 1), or may move the road (step 2). `waits` and `Back to step`: too much memory is in use |
 | `[scenery] The pictures: 10 s on the screen, ...` | they have stood, and their mark is gone. `The moving road` has the same line |
@@ -156,7 +157,7 @@ What the marks do not catch:
 
 - Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so.
 - Whether the car's gateway lets a head unit ask the engine, and whether the unit's firewall lets an app reach it.
-- Whether the unit lets the app reach the internet after it was asked to.
+- Whether the unit lets the app reach the internet after it was asked to, and if not, whether the app's own rule in the firewall helps.
 - Which tyre, door and window is which, and in which unit the range is.
 - Whether the unit has the memory and the speed for the pictures and the moving road, and whether it loads a typeface from a file.
 - Whether 0.025 bar is right for this car. The raw number is beside each pressure. 0 and everything over 160 count as unknown, and a tyre with less than 1 bar as low.
@@ -176,4 +177,4 @@ The build, the view program and the simulator are [sensus-kit](https://github.co
 
 ## Licences
 
-This app: MIT, `LICENSE`. That does not cover the pictures of the car in `qml/`: they were made from Volvo's own pictures, which is why nobody publishes this branch. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the three `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is; they are not in the package.
+This app: MIT, `LICENSE`. That does not cover the pictures of the car in `qml/`: they were made from Volvo's own pictures, which is why nobody publishes this branch. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the four `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is; they are not in the package.

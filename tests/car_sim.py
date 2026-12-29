@@ -5,7 +5,7 @@
 # ///
 # SPDX-License-Identifier: GPL-3.0-only
 """car_sim - the kit's tile simulator with a car in it: QtVictoriaIF.dll's car signals and position, AppSettingLib.dll's tyres and fuel, and the
-gateway that ws2.dll reaches (gateway_sim.py), Open-Meteo (weather_sim.py) and the unit's leave to reach it (permit_sim.py).
+gateway that ws2.dll reaches (gateway_sim.py), Open-Meteo (weather_sim.py), the unit's leave to reach it (permit_sim.py) and its firewall (firewall_sim.py).
 
 It takes every option of kit/sim/ihu-tile-sim.py, and those below. Without any of them the car stands, shut, and gives no position.
 The stand-ins follow what was read in one IHU 3.0. They are no proof of what a car does."""
@@ -19,6 +19,7 @@ import sys
 import time
 from pathlib import Path
 
+import firewall_sim
 import permit_sim
 import weather_sim
 from gateway_sim import SCENES, GatewaySim
@@ -35,7 +36,7 @@ SETTINGS = struct.pack('<4B2i', 104, 105, 103, 106, 90, 97)
 RAW = ('live', 'more', 'settings')
 
 
-class CarSim(permit_sim.PermitSim, weather_sim.WeatherSim, GatewaySim, T.TileSim):
+class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.WeatherSim, GatewaySim, T.TileSim):
     own = None                                                # the options below
 
     def __init__(self, o):
@@ -186,6 +187,7 @@ def options():
     ap.add_argument('--gateway', choices=SCENES, default='answer', help='what the gateway does when it is asked')
     ap.add_argument('--weather', choices=weather_sim.SCENES, default='names', help='what Open-Meteo does when it is asked. names: there is no network')
     ap.add_argument('--permit', choices=permit_sim.SCENES, default='given', help='what the unit says when it is asked to let the weather out')
+    ap.add_argument('--firewall', choices=firewall_sim.SCENES, help='what comes of a rule in the unit\'s firewall, after --weather blocked. Without it any rule is a problem')
     ap.add_argument('--ends', choices=(*RAW, 'position', 'gateway', 'weather'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')

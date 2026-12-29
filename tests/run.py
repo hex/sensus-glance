@@ -577,16 +577,30 @@ def weather():
 def weather_none():
     """whatever keeps the weather away is said, the page has none of it, and neither the mark nor the unit's leave stays. No leave is no reason not to try"""
     bad = []
-    for scene, permit, leave, says in (('blocked', 'refused', 'refused, 5', 'Blocked by the unit, error 10013'), ('wrong-name', 'silent', 'no word in 2 s, 1', 'No safe connection, error 56'),
+    for scene, permit, leave, says in (('blocked --firewall missing', 'refused', 'refused, 5', 'Blocked by the unit, error 10013'), ('wrong-name', 'silent', 'no word in 2 s, 1', 'No safe connection, error 56'),
                                        ('expired', 'busy', 'another app is asking, 0', 'No safe connection, error 54'), ('untrusted', 'missing', 'cannot be asked for, 127', 'No safe connection, error 62'),
                                        ('429', 'given', 'given, 0', 'Refused, status 429')):
-        name = f'weather-{scene}'
+        name = f'weather-{scene.split()[0]}'
         log, more, _ = app.unit(name, f'{DRIVES} --weather {scene} --permit {permit} --exit-after 19')
         bad += more + order(log, f"[weather] the unit's leave: {leave}\n", f'main.qml gets weatherSays {says}\n') + unlike(f'{scene}: the weather', [gets(log, n) for n in WEATHER], [[''], ['-100'], ['', 'night']]) + unlike(f'{scene}: the marks', marks(name), [])
     log, more, _ = app.unit('weather-closed', f'{DRIVES} --weather silent --close-at 15')
     bad += more + lacks(log, 'sim: weather waiting', 'sim: permit returned', 'sim: weather closed') + unlike('the marks of an app that is closed while it asks', marks('weather-closed'), [])
     log, more, _ = app.unit('weather-nowhere', '--weather answer --exit-after 15')
     return bad + more + unlike('lookups without a position', log.count('sim: weather lookup'), 0) + lacks(log, 'main.qml gets weatherSays Not asked yet')
+
+
+def weather_firewall():
+    """a refused connection opens the unit's firewall for this app, once in a run, and the weather is asked for again. The rule goes when the app is closed. The simulator checks the rule itself"""
+    log, bad, _ = app.unit('weather-firewall', f'{DRIVES} --weather blocked --firewall open --close-at 24')
+    bad += order(log, 'sim: a mark is put: asking-weather', "[weather] the unit's leave: given, 0", 'sim: weather lookup 1', 'sim: weather firewall open', "[weather] the unit's firewall: open for this app\n", 'sim: weather lookup 2',
+                 '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays Data by Open-Meteo.com, CC BY 4.0', 'sim: weather firewall closed') + unlike('the marks', marks('weather-firewall'), [])
+    for scene, says, lookups in (('blocked', 'open for this app', 2), ('second', 'refused, UDP 53, 5', 1), ('exists', 'refused, sublayer, 2150760457', 1)):
+        name = f'weather-firewall-{scene}'
+        log, more, _ = app.unit(name, f'{DRIVES} --weather blocked --firewall {scene} --close-at 24')
+        bad += more + order(log, f"[weather] the unit's firewall: {says}\n", 'main.qml gets weatherSays Blocked by the unit, error 10013\n') + unlike(f'{scene}: the lookups', log.count('sim: weather lookup'), lookups) + unlike(f'{scene}: the marks', marks(name), [])
+    # five minutes later the connection is refused again, and the firewall is left alone
+    log, more, _ = app.unit('weather-firewall-once', f'{DRIVES} --fixes 8 --weather blocked --firewall second --pause 20,320 --close-at 345')
+    return bad + more + unlike('the lookups five minutes later', log.count('sim: weather lookup'), 2) + unlike('how often the firewall was asked', log.count("[weather] the unit's firewall: "), 1)
 
 
 def weather_ended():
@@ -1052,7 +1066,7 @@ def page():
 
 
 # the parts that take a minute and more begin first, so that the others run beside them
-results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
+results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
                         'position': position, 'disk': disk, 'shut': shut, 'look': look,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())
