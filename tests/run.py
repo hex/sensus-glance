@@ -862,6 +862,51 @@ def page_sheet(p):
     until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)))
 
 
+def page_tabs(p):
+    """What can go wrong unnoticed once the sheet has its three parts, with the first picture: the button that the page asks for is not in front; a button that tells the program nothing;
+    the pictures come and take away what somebody is reading; a card that takes another look than the one it shows, or takes it without the program; an unknown value that reads as a number; road pictures that stay in memory behind the other parts."""
+    marks = 'Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other'
+    roads = lambda: sorted(n for n in held(p) if n.startswith('run/'))
+    front = lambda name: p.find(name) is not None and p.find(name) in list(seen(p.root))
+    tell(p, **NOTHING); tell(p, scenery=1, speed=0, hour='day', partsState=1, tyre1=2600, tyre2=2575, tyre4=1000, tyreRaw1=104, tyreRaw2=103, tyreRaw3=255, tyreRaw4=40, range=750, fuelNow=74, fuelAverage=86, outside=-1)
+    p.place(*FULL)
+    until(p, 'parked again after the part before', lambda: not p.find('car').property('driving') and p.find('stage').property('up') == 1, 25)
+    p.tap('openSheet')
+    until(p, 'the sheet is up', lambda: p.find('sheet').property('y') == 0)
+    p.expect('in front without a baseline', (front('allShut'), front('askGateway')), (True, True))
+    p.tap('closeSheet')
+    until(p, 'the sheet is gone', lambda: not front('sheet'))
+    tell(p, scenery=0, partsState=0)
+    p.tap('openSheet')
+    until(p, 'the sheet is up without pictures', lambda: p.find('sheet').property('y') == 0)
+    tell(p, scenery=1)
+    until(p, 'the pictures come while it is open', lambda: p.find('stage').property('up') == 1)
+    p.expect('what was read stays in front', (front('allShut'), front('fullPosition')), (True, True))
+    p.told.clear()
+    for name in ('allShut', 'askGateway', *('mark' + m for m in marks)): p.tap(name)
+    p.expect('told to the program', p.told, [('allShut',), ('askGateway',), *(('marked', m) for m in marks)])
+    fits(p, 'Diagnostics'); p.shot('sheet-diagnostics')
+    p.tap('tabAppearance')
+    stills = ['run/comfort-day-still.png', 'run/dynamic-night-still.png', 'run/eco-dusk-still.png', 'run/offroad-day-still.png']
+    until(p, 'the four roads', lambda: roads() == stills and all(held(p).values()))
+    p.expect('Diagnostics behind Appearance', front('allShut'), False)
+    p.told.clear()
+    for look in MODES: p.tap('choose' + look)
+    p.expect('told to the program by the cards', p.told, [('wantsLook', m) for m in MODES])
+    p.expect('the look, until the program sets it', p.get('mode'), 'comfort')
+    p.wait(300)
+    fits(p, 'Appearance'); p.shot('sheet-appearance')
+    p.tap('tabOverview')
+    until(p, 'the four roads are gone', lambda: roads() == [])
+    p.wait(300)
+    values = [i for i in seen(p.find('sheet')) if not is_a(i, 'QQuickText') and i.property('text') is not None]
+    at = lambda i: (round(i.mapToScene(i.boundingRect().topLeft()).y()), i.mapToScene(i.boundingRect().topLeft()).x())
+    p.expect('the numbers', [i.property('text') for i in sorted(values, key=at)], ['750', '7.4', '8.6', '\u22121', '\u2013', '\u2013', '2.6', '2.6', '\u2013', '1.0'])
+    fits(p, 'Overview'); p.shot('sheet-overview')
+    p.tap('closeSheet')
+    until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)))
+
+
 def fits(p, what):
     """words out of the frame, over each other or too small, and buttons too small for a finger: what the unit's own typeface may do"""
     from PySide6.QtCore import QRectF
@@ -928,6 +973,11 @@ def page_pictures(p):
         up(p, f'parked, {scene}', [f'img/p-{scene}.png'], watch)
         if scene == 'dusk': until(p, 'birds at dusk', lambda: 'sky/bird.png' in held(p), 8, watch)
         p.shot(f'parked-{scene}')
+    tell(p, hour='day', weather=''); p.place(*TILE)
+    up(p, 'parked by day, in the tile', ['img/p-day.png'], watch)
+    until(p, 'the pale ground of the headline', lambda: held(p).get('img/parked-title.png'), 5, watch)
+    p.shot('tile-parked-day')
+    p.place(*FULL)
     tell(p, hour='', weather='', partsState=2)
     for corner in range(4):
         name = 'Front left', 'Front right', 'Rear left', 'Rear right'
@@ -981,6 +1031,10 @@ def page_pictures(p):
     p.wait(2000)
     p.expect('metres in 2 s at 50 km/h, more than 5', p.find('driving').property('metres') - at > 5, True)
     p.shot('rolls-comfort-day')
+    p.tap('openSheet'); p.wait(500); p.tap('tabAppearance')           # the most that can be in memory: a road that rolls behind the four cards
+    until(p, 'the four roads over the one that rolls', lambda: 'run/eco-dusk-still.png' in held(p) and all(held(p).values()), 20, watch)
+    p.tap('closeSheet')
+    until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)), 5, watch)
     p.expect('the program knows that the road is there', stands[-1:], [2])
     scene = p.find('driving')
     at = scene.property('metres')
@@ -1085,7 +1139,7 @@ def page():
     im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
-    for part in page_words, page_drives, page_sheet, page_fits, page_pictures, page_torn: part(p)
+    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn: part(p)
     return p.result()
 
 

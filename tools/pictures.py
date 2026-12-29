@@ -36,7 +36,7 @@ NAMES = [                                                       # without an end
     *(f'img/water-{s}-{side}' for s in SCENES for side in 'lr'), 'img/mist-lake', 'img/clouds', 'img/clouds-dusk', 'img/cover',
     *(f'img/i-{n}' for n in ICONS), 'img/i-range-l', 'img/i-tyre-w', 'img/i-tyre-a',
     *(f'img/{n}' for n in KNOBS), 'img/mark-l',
-    *(f'img/above/{n}' for n in ('floor', 'snow', 'shade', 'shut', 'bare', 'lid', 'beam')), *(f'img/above/air-{i}' for i in range(5, 10)),
+    'img/parked-title', *(f'img/above/{n}' for n in ('floor', 'snow', 'wet', 'shade', 'sill', 'shut', 'bare', 'lid', 'beam', 'red', 'puddle', 'cabin', 'jamb', 'beads', 'wipers', 'ripple')), *(f'img/above/air-{i}' for i in range(5, 10)),
     *(f'img/above/{n}-{i}' for n in ('leaf', 'leafshade', 'leafline') for i in range(4)),
     *(f'sky/{n}' for n in ('bird', 'moon', 'moonlight', 'stars-comfort', 'stars-dynamic', 'stars-eco')),
     *(f'type/saira-{w}' for w in ('400', '500', 'i600')),
