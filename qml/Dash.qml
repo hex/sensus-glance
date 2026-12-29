@@ -28,6 +28,9 @@ Item {
         return n < from ? "#4C8DFF" : n > to ? "#FF3A32" : "#2FCB6B"
     }
 
+    function room(key) { return key === "fuel" || key === "average" ? 196 : key === "tyres" ? 160 : 150 }      // for one of the numbers at the foot
+    function place(index) { var x = 28; for (var i = 0; i < index; i++) x += room(car.facts[i]); return x }
+
     Loader {
         id: band
         anchors.fill: parent
@@ -63,7 +66,7 @@ Item {
     Item {
         anchors.fill: parent
         visible: root.full
-        Say { objectName: "raceSpeed"; x: 370 - width / 2; y: 131 - baselineOffset; size: 104; lean: true; color: look.low; text: car.shownSpeed }
+        Say { x: 370 - contentWidth / 2; y: 131 - baselineOffset; width: 160; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 60; size: 104; lean: true; color: look.low; text: car.shownSpeed }
         Say { x: 370 - width / 2; y: 133; size: 24; lean: true; color: look.lowSoft; text: "km/h" }
         Item {
             objectName: "figure"
@@ -106,7 +109,7 @@ Item {
                 property string shown: car.table[modelData].shown
                 property string unit: car.table[modelData].unit
                 objectName: "fact"
-                x: 28 + index * 174; y: 172; width: 166; height: 38
+                x: dash.place(index); y: 172; width: dash.room(modelData); height: 38
                 Rectangle { x: 4; y: 3; width: 4; height: 32; radius: 2; color: dash.tone(modelData) }
                 Image { x: 20; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; smooth: true; source: "img/i-" + car.table[modelData].icon + ".png" }
                 Say { id: value; x: 56; anchors.verticalCenter: parent.verticalCenter; size: 32; lean: true; color: look.low; text: parent.shown }

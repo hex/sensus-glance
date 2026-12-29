@@ -29,8 +29,11 @@ QtObject {
 
     // Saira, from its files once pictures are allowed: nobody has seen this unit load a font from a file. Until then, and if it does not, the unit's own.
     property Text own: Text {}
-    property FontLoader strong: FontLoader { source: root.scenery > 0 ? "type/saira-500.ttf" : "" }
-    property FontLoader plain: FontLoader { source: root.scenery > 0 ? "type/saira-400.ttf" : "" }
-    property FontLoader slant: FontLoader { source: root.scenery > 0 ? "type/saira-i600.ttf" : "" }
-    function face(font) { return font.status === FontLoader.Ready ? font.name : own.font.family }
+    property bool allowed: root.scenery > 0
+    property bool asked: false                 // they stay loaded: Qt complains about a FontLoader that is given nothing again
+    onAllowedChanged: if (allowed) asked = true
+    property FontLoader strong: FontLoader { source: look.asked ? "type/saira-500.ttf" : "" }
+    property FontLoader plain: FontLoader { source: look.asked ? "type/saira-400.ttf" : "" }
+    property FontLoader slant: FontLoader { source: look.asked ? "type/saira-i600.ttf" : "" }
+    function face(font) { return allowed && font.status === FontLoader.Ready ? font.name : own.font.family }
 }

@@ -4,6 +4,7 @@ import QtQuick 2.0
 
 QtObject {
     id: car
+    objectName: "car"
 
     // Which of the car's tyres, doors and windows, counted from 0, is at the front left, front right, rear left and rear right.
     // It is the order of one other Volvo (Lysview has it); nobody has checked it in this car. This is the only place to change it.
@@ -65,7 +66,7 @@ QtObject {
     property string stands: (parked ? "Parked" : "") + (parked && air ? ", " : "") + air
     property string title: low.length === 1 ? corners[low[0]] + " tyre is low" : low.length ? low.length + " tyres are low"
         : open.length ? openNames[0] + " open" : root.partsState === 2 ? "All closed" : root.partsState === 1 ? "Tap All is shut now" : parked ? "Parked" : "Car Data"
-    property string second: low.length && open.length ? "Open: " + listed(0) : open.length > 1 ? "Also open: " + listed(1)
+    property string second: low.length && open.length ? "Open: " + listed(0) : openNames.length > 1 ? "Also open: " + listed(1)
         : driving ? shownSpeed + " km/h, range " + shownRange : wrong || root.partsState === 2 ? stands : root.partsState === 1 ? "Under the round button, once all is shut" : air
 
     // ---- numbers ----
