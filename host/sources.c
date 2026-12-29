@@ -165,6 +165,7 @@ static int ask_position(Source *s, int first)
 }
 
 Speed source_speed(void) { return motion_speed(&motion, GetTickCount()); }
+Heading source_heading(void) { return motion_heading(&motion, GetTickCount()); }
 
 /* ---- GATEWAY: gateway.c's one question to the engine, on a thread of its own. It waits for a tap, and each tap's question has a mark ---- */
 

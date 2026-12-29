@@ -11,6 +11,15 @@ static Pressure pressure(unsigned char raw)
   return p;
 }
 
+/* 0 is what a car that stands gives; from 100 litres on it is no use of fuel */
+static Fuel fuel(const unsigned char *raw)
+{
+  Fuel f = { 0, 0 };
+  int n = number(raw);
+  if (n > 0 && n < 1000) { f.known = 1; f.tenths = n; }
+  return f;
+}
+
 /* 4, 2 and 2 stand for unknown units: the car has not filled in the block yet */
 static Range range(const unsigned char *live)
 {
@@ -31,8 +40,12 @@ int parts_given(const unsigned char *more)
 void decode(const Blocks *from, Snapshot *to)
 {
   static const Range unknown;
-  for (int i = 0; i < TYRES; i++) to->tyre[i] = pressure(from->tyres ? from->tyres[i] : 255);
+  static const Fuel none;
+  for (int i = 0; i < TYRES; i++) to->tyre[i] = pressure(from->settings ? from->settings[i] : 255);
+  to->fuel_now = from->settings ? fuel(from->settings + TYRES) : none;
+  to->fuel_average = from->settings ? fuel(from->settings + TYRES + 4) : none;
   to->range = from->live ? range(from->live) : unknown;
+  to->hour = !from->live ? HOUR_UNKNOWN : from->live[4] == 1 ? HOUR_NIGHT : from->live[4] == 0 ? HOUR_DAY : HOUR_UNKNOWN;
   int known = parts_given(from->more) && from->shut;
   for (int i = 0; i < PARTS; i++) to->part[i] = !known ? PART_UNKNOWN : from->more[i] == from->shut[i] ? PART_SHUT : PART_OPEN;
 }

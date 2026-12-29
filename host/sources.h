@@ -11,7 +11,7 @@ typedef enum {
   SKIPPED,                                               /* a run before ended while its mark was on the disk */
   ODD                                                    /* its block has not the known size: raw bytes only */
 } SourceState;
-enum { SETTINGS_BYTES = 12, RAW_TEXT = 220, SAYS_TEXT = 80 };
+enum { RAW_TEXT = 220, SAYS_TEXT = 80 };
 
 void sources_begin(void);                                /* once: leaves out those whose mark a run before has left */
 int sources_beat(void);                                  /* asks one that is due. 1: a value or a state is another than before */
@@ -19,6 +19,7 @@ void sources_ask_now(void);                              /* all that have answer
 void source_ask_gateway(void);                           /* after a tap, and only then: one question to the engine, if the car is known to stand still */
 const BYTE *source_block(SourceId id);                   /* the bytes of its known block, or 0 */
 void source_raw(SourceId id, wchar_t to[RAW_TEXT]);      /* its raw numbers, each group after the place of its first byte */
-Speed source_speed(void);                                /* from POSITION. The position itself stays in sources.c: nobody else gets it */
+Speed source_speed(void);                                /* this and the next are from POSITION. The position itself stays in sources.c: nobody else gets it */
+Heading source_heading(void);
 void sources_end(void);
 void source_says(SourceId id, wchar_t to[SAYS_TEXT]);    /* its state in plain words */

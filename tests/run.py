@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+HOUR_UNKNOWN, HOUR_DAY, HOUR_NIGHT = 0, 1, 2                     # host/decode.h
 KIT = Path(os.environ.get('KIT') or HERE.parent / 'kit')
 sys.path.insert(0, str(KIT / 'sim'))
 import ihu_app  # noqa: E402
@@ -30,26 +31,36 @@ app = ihu_app.App(sys.argv[1], sys.argv[2], sys.argv[3:])
 def unlike(what, got, want): return [] if got == want else [f'{what}: {got!r}, not {want!r}']
 
 
-def live(units=(0, 0, 0), distance=750):
+def live(units=(0, 0, 0), distance=750, hour=0):
     """the 40 bytes of GetInfo"""
-    return struct.pack('<ib4B3x7i', 2, 0, 1, 1, 1, 1, *units, 97, 33, 506, distance)
+    return struct.pack('<ib4B3x7i', 2, hour, 1, 1, 1, 1, *units, 97, 33, 506, distance)
+
+
+def built_here(name):
+    """host/<name>.c, which knows no Windows, built for this computer -> (the library, what is wrong)"""
+    lib = app.out / f'{name}.so'
+    p = subprocess.run(['clang', '-shared', '-fPIC', '-Wall', '-Werror', '-o', str(lib), str(HERE.parent / f'host/{name}.c')], capture_output=True, text=True)
+    return (None, [p.stderr]) if p.returncode else (ctypes.CDLL(str(lib)), [])
 
 
 def decode():
     """host/decode.c, built for this computer: what the raw bytes mean"""
     pair = ctypes.c_int * 2                                         # known, value
-    class Blocks(ctypes.Structure): _fields_ = [(n, ctypes.c_char_p) for n in ('live', 'more', 'tyres', 'shut')]
-    class Snapshot(ctypes.Structure): _fields_ = [('tyre', pair * 4), ('range', pair), ('part', ctypes.c_int * 10)]
-    lib = app.out / 'decode.so'
-    p = subprocess.run(['clang', '-shared', '-fPIC', '-Wall', '-Werror', '-o', str(lib), str(HERE.parent / 'host/decode.c')], capture_output=True, text=True)
-    if p.returncode: return [p.stderr]
+    class Blocks(ctypes.Structure): _fields_ = [(n, ctypes.c_char_p) for n in ('live', 'more', 'settings', 'shut')]
+    class Snapshot(ctypes.Structure): _fields_ = [('tyre', pair * 4), ('fuel_now', pair), ('fuel_average', pair), ('range', pair), ('hour', ctypes.c_int), ('part', ctypes.c_int * 10)]
+    lib, why = built_here('decode')
+    if why: return why
     def of(**blocks):
         s = Snapshot()
-        ctypes.CDLL(str(lib)).decode(ctypes.byref(Blocks(**blocks)), ctypes.byref(s))
-        return [tuple(t) for t in s.tyre], tuple(s.range), list(s.part)
-    tyres = lambda *raw: of(tyres=bytes(raw))[0]
-    distance = lambda *units: of(live=live(units))[1]
-    parts = lambda more, shut: of(more=bytes(more), shut=shut and bytes(shut))[2]
+        lib.decode(ctypes.byref(Blocks(**blocks)), ctypes.byref(s))
+        return s
+    settings = lambda tyres=(104, 105, 103, 106), now=90, average=97: of(settings=struct.pack('<4B2i', *tyres, now, average))
+    tyres = lambda *raw: [tuple(t) for t in settings(tyres=raw).tyre]
+    fuel = lambda now, average: (tuple((s := settings(now=now, average=average)).fuel_now), tuple(s.fuel_average))
+    distance = lambda *units: tuple(of(live=live(units)).range)
+    hour = lambda b: of(live=live(hour=b)).hour
+    parts = lambda more, shut: list(of(more=bytes(more), shut=shut and bytes(shut)).part)
+    nothing = of()
     shut, unknown, is_shut, is_open = [2, 1, 1, 1, 1, 1, 1, 1, 1, 1], 0, 1, 2
     return (unlike('tyres 104, 255, 39, 161', tyres(104, 255, 39, 161), [(1, 2600), (0, 0), (0, 0), (0, 0)])
             + unlike('tyres 40, 160, 103, 108', tyres(40, 160, 103, 108), [(1, 1000), (1, 4000), (1, 2575), (1, 2700)])
@@ -60,7 +71,44 @@ def decode():
             + unlike('parts as in the baseline, with another climate', parts(shut + [5, 5, 1, 0], shut), [is_shut] * 10)
             + unlike('door 1 and the roof differ', parts([1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0], shut), [is_open] + [is_shut] * 8 + [is_open])
             + unlike('ten zeros where the parts should be', parts([0] * 14, shut), [unknown] * 10)
-            + unlike('nothing is given', of(), ([(0, 0)] * 4, (0, 0), [unknown] * 10)))
+            + unlike('fuel now, average', fuel(90, 97), ((1, 90), (1, 97)))
+            + unlike('fuel 1, 999', fuel(1, 999), ((1, 1), (1, 999)))
+            + unlike('fuel 0, 1000', fuel(0, 1000), ((0, 0), (0, 0)))
+            + unlike('fuel -1, 97', fuel(-1, 97), ((0, 0), (1, 97)))
+            + unlike('hour of 1, 0, -1, 2', [hour(b) for b in (1, 0, -1, 2)], [HOUR_NIGHT, HOUR_DAY, HOUR_UNKNOWN, HOUR_UNKNOWN])
+            + unlike('nothing is given', ([tuple(t) for t in nothing.tyre], tuple(nothing.fuel_now), tuple(nothing.fuel_average), tuple(nothing.range), nothing.hour, list(nothing.part)),
+                     ([(0, 0)] * 4, (0, 0), (0, 0), (0, 0), HOUR_UNKNOWN, [unknown] * 10)))
+
+
+def heading():
+    """host/motion.c, built for this computer: which way the car goes. 1000 thousandths of an arcsecond of latitude are 30.9 m; at 60 degrees north
+    those of longitude are half as long. 0 is north, 90 east; under 5 km/h, and three seconds after the last place, it is not known"""
+    class Place(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('longitude', 'latitude', 'second')]
+    class Motion(ctypes.Structure): _fields_ = [('at', Place * 4), ('count', ctypes.c_int), ('came', ctypes.c_uint)]
+    class Heading(ctypes.Structure): _fields_ = [('known', ctypes.c_int), ('degrees', ctypes.c_int)]
+    lib, why = built_here('motion')
+    if why: return why
+    lib.motion_add.argtypes, lib.motion_heading.argtypes, lib.motion_heading.restype = [ctypes.POINTER(Motion), Place, ctypes.c_uint], [ctypes.POINTER(Motion), ctypes.c_uint], Heading
+    def goes(north, east, latitude=60, later=0):
+        """two seconds from one place to the next, asked `later` ms after the second"""
+        m, start = Motion(), latitude * 3600000
+        lib.motion_add(ctypes.byref(m), Place(90000000, start, 10), 5000)
+        lib.motion_add(ctypes.byref(m), Place(90000000 + east, start + north, 12), 7000)
+        h = lib.motion_heading(ctypes.byref(m), 7000 + later)
+        return h.degrees if h.known else None
+    n = 1000
+    bad = unlike('north, east, south, west', [goes(n, 0), goes(0, 2 * n), goes(-n, 0), goes(0, -2 * n)], [0, 90, 180, 270])
+    bad += unlike('north-east, south-east, south-west, north-west', [goes(n, 2 * n), goes(-n, 2 * n), goes(-n, -2 * n), goes(n, -2 * n)], [45, 135, 225, 315])
+    bad += unlike('30 degrees, 60 degrees, and a hair west of north', [goes(1732, 2000), goes(1000, 3464), goes(5000, -20)], [30, 60, 0])
+    bad += unlike('south of the equator', goes(n, 2 * n, latitude=-60), 45)
+    bad += unlike('at 5 km/h and at 4', [goes(90, 0), goes(72, 0)], [0, None])                      # 90 are 2.78 m, in two seconds
+    return bad + unlike('3 s and 3.1 s after the last place', [goes(n, 0, later=3000), goes(n, 0, later=3100)], [0, None]) + unlike('standing', goes(0, 0), None)
+
+
+def gets(log, name):
+    """what the page is told of one property, one after the other, the same again left out"""
+    told = re.findall(rf'^sim: main\.qml gets {name} ?(.*)$', log, re.M)
+    return [t for i, t in enumerate(told) if not i or t != told[i - 1]]
 
 
 def lacks(log, *texts): return [f'no {t!r} in the log' for t in texts if t not in log]
@@ -132,6 +180,7 @@ def mark():
     if not re.search(r'main\.qml gets markSays Mark 1: Door, \d\d:\d\d:\d\d UTC', log): bad.append('the page is not told of the mark')
     shut = app.data('mark') / 'shut'
     bad += unlike('data/shut', shut.exists() and shut.read_bytes(), bytes([2, 1, 1, 1, 1, 1, 1, 1, 1, 1]))
+    bad += unlike('fuel now and on average', [gets(log, 'fuelNow'), gets(log, 'fuelAverage')], [['-1', '90', '91'], ['-1', '97']]) + unlike('the hour', gets(log, 'hour'), ['', 'day', ''])
     order = [t for t in re.findall(r'main\.qml gets (parts\w+ \d+)', log)]
     told = [t for i, t in enumerate(order) if t not in order[:i]]
     return bad + unlike('the parts on the page', told, ['partsState 0', 'partsOpen 0', 'partsState 1', 'partsState 2', 'partsOpen 1'])
@@ -198,7 +247,7 @@ def killed():
 
 def placeless(text):
     """the lines of a run without what the clock and the speed put into them, and without those that only a slow computer gets"""
-    clock = r'^ *\d+\.\d{3} |^\[\d+\] |\d{4}-\d\d-\d\d|\d\d:\d\d:\d\d UTC|\d+ s after the unit started|(?<=gets speed )-?\d+'
+    clock = r'^ *\d+\.\d{3} |^\[\d+\] |\d{4}-\d\d-\d\d|\d\d:\d\d:\d\d UTC|\d+ s after the unit started|(?<=gets speed )-?\d+|(?<=gets heading )-?\d+'
     return {re.sub(clock, '#', ln) for ln in text.splitlines() if not re.search(r'\] asking took \d+ ms$', ln)}
 
 
@@ -213,6 +262,8 @@ def private():
         bad += more + unlike('what is said of the position', sorted(set(lines_with(log, '[position]') + lines_with(log, 'main.qml gets positionSays'))), ['Asked, nothing yet', 'It comes', 'Not asked yet'])
         speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
         if not speeds or any(abs(n - kmh) > 2 for n in speeds): bad.append(f'the speed is {speeds}, not {kmh}')
+        ways = [int(n) for n in gets(log, 'heading')]
+        if not ways or any(abs((n - heading + 180) % 360 - 180) > 1 for n in ways): bad.append(f'the heading is {ways}, not {heading:.1f}')
 
         # the drive is shorter than 0.02 degrees of latitude; so near to the start, no number may be found in any usual unit
         near = [(abs(d) - w, abs(d) + w) for d, w in ((lat, 0.02), (lon, 0.02 / math.cos(math.radians(lat))))]
@@ -228,7 +279,7 @@ def private():
             b = f.read_bytes()
             if f.suffix == '.log':
                 texts.append(b.decode('ascii'))
-                found = betrays(texts[-1]) + re.findall('speed|km/h', texts[-1])
+                found = betrays(texts[-1]) + re.findall('speed|km/h|heading', texts[-1])
             else: found = [n for (n,) in struct.iter_unpack('<i', b[:len(b) // 4 * 4]) if inside(n, 3.6e6)]
             bad += [f'{f.name} shows the position: {t}' for t in found]
         if not (app.data(name) / 'alive').exists() or not list(root.rglob('CarData.log')): bad.append('there are no files to look through')
@@ -243,8 +294,9 @@ def position():
     log, bad, _ = app.unit('position-closed', '--close-at 3')
     bad += lacks(log, '[position] Asked, nothing yet', 'sim: nobody waits for the position') + [f'{m} is left after the app was closed' for m in marks('position-closed')]
     log, more, _ = app.unit('position-stops', '--drive=50.1,20.1,90,45 --fixes 6 --exit-after 14')
-    speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
-    return bad + more + unlike('the speeds, the last of them after the positions stopped', speeds, [90, -1])
+    bad += more + unlike('the speeds and headings, the last of them after the positions stopped', [gets(log, 'speed'), gets(log, 'heading')], [['90', '-1'], ['45', '-1']])
+    log, more, _ = app.unit('position-slow', '--drive=50.1,20.1,4,45 --exit-after 8')
+    return bad + more + unlike('the speeds and headings at 4 km/h', [gets(log, 'speed'), gets(log, 'heading')], [['4'], []])
 
 
 def hung():
@@ -363,7 +415,7 @@ def page():
 
 
 # the parts that take a minute and more begin first, so that the others run beside them
-results = app.together({'gap': gap, 'hung': hung, 'skipped': skipped, 'private': private, 'decode': decode, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
+results = app.together({'gap': gap, 'hung': hung, 'skipped': skipped, 'private': private, 'decode': decode, 'heading': heading, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
                         'position': position, 'disk': disk, 'shut': shut,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())

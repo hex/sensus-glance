@@ -54,16 +54,20 @@ static void show(void)
 {
   static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [GATEWAY] = "gatewaySays" };
   static const char *const TYRE[TYRES] = { "tyre1", "tyre2", "tyre3", "tyre4" }, *const TYRE_RAW[TYRES] = { "tyreRaw1", "tyreRaw2", "tyreRaw3", "tyreRaw4" };
-  const Blocks from = { source_block(LIVE), source_block(MORE), source_block(SETTINGS) /* its tyres come first */, shut_known ? shut : 0 };
+  static const wchar_t *const HOUR[] = { [HOUR_UNKNOWN] = L"", [HOUR_DAY] = L"day", [HOUR_NIGHT] = L"night" };
+  const Blocks from = { source_block(LIVE), source_block(MORE), source_block(SETTINGS), shut_known ? shut : 0 };
   Snapshot car;
   wchar_t says[SAYS_TEXT], raw[RAW_TEXT];
   int open = 0;
   decode(&from, &car);
   for (int i = 0; i < TYRES; i++) {
     tile_set(TYRE[i], car.tyre[i].known ? car.tyre[i].millibar : NONE);
-    tile_set(TYRE_RAW[i], from.tyres ? from.tyres[i] : NONE);
+    tile_set(TYRE_RAW[i], from.settings ? from.settings[i] : NONE);
   }
   tile_set("range", car.range.known ? car.range.amount : NONE);
+  tile_set("fuelNow", car.fuel_now.known ? car.fuel_now.tenths : NONE);
+  tile_set("fuelAverage", car.fuel_average.known ? car.fuel_average.tenths : NONE);
+  tell("hour", HOUR[car.hour]);
   for (int i = 0; i < PARTS; i++) open |= (car.part[i] == PART_OPEN) << i;
   tile_set("partsState", !parts_given(from.more) ? PARTS_NONE : !from.shut ? PARTS_NEED_SHUT : PARTS_KNOWN);
   tile_set("partsOpen", open);
@@ -72,12 +76,14 @@ static void show(void)
   source_raw(MORE, raw); tell("moreRaw", raw);
 }
 
-static void show_speed(void)
+static void show_way(void)
 {
-  static int told = NONE;
+  static int speed = NONE, heading = NONE;               /* as the page has them */
   Speed s = source_speed();
-  int now = s.known ? s.kmh : NONE;
-  if (now != told) tile_set("speed", told = now);
+  Heading h = source_heading();
+  int kmh = s.known ? s.kmh : NONE, degrees = h.known ? h.degrees : NONE;
+  if (kmh != speed) tile_set("speed", speed = kmh);
+  if (degrees != heading) tile_set("heading", heading = degrees);
 }
 
 /* ---- what the page asks for ---- */
@@ -136,7 +142,7 @@ void on_beat(void)
 {
   life_beat();
   if (sources_beat()) show();
-  show_speed();
+  show_way();
 }
 
 void on_placed(const TilePlace *place) { life_state(place->state); }
