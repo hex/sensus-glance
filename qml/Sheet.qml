@@ -22,16 +22,16 @@ Rectangle {
     Item {
         visible: sheet.rich
         width: 630; height: 100
-        Repeater { model: ["Overview", "Appearance", "Diagnostics"]
+        Repeater { model: ["Overview", "Appearance", "Diagnostics", "Profile"]
             Item {
-                x: 16 + index * 202; width: 202; height: 98
+                x: 8 + index * 156; width: 156; height: 98
                 objectName: "tab" + modelData
-                Say { id: caption; anchors.centerIn: parent; text: modelData; size: 26; strong: sheet.tab === index; color: sheet.tab === index ? "#FFFFFF" : "#ADBDCC" }
+                Say { id: caption; anchors.centerIn: parent; text: modelData; size: 24; strong: sheet.tab === index; color: sheet.tab === index ? "#FFFFFF" : "#ADBDCC" }
                 Press { artwork: caption; onClicked: sheet.tab = index }
             }
         }
         Rectangle { x: 28; y: 96; width: 692; height: 1; color: "#354352" }
-        Rectangle { x: 40 + sheet.tab * 202; y: 94; width: 154; height: 3; color: look.accent
+        Rectangle { x: 18 + sheet.tab * 156; y: 94; width: 136; height: 3; color: look.accent
             Behavior on x { NumberAnimation { duration: 210; easing.type: Easing.OutCubic } } }
     }
     Line { objectName: "fullBefore"; visible: !sheet.rich; x: 20; y: 4; width: 600; value: root.beforeSays }
@@ -40,6 +40,7 @@ Rectangle {
         id: body
         width: 748; height: 856
         NumberAnimation { id: arrive; target: body; property: "opacity"; from: 0.6; to: 1; duration: 175 }
+        Loader { active: sheet.visible && root.placeWidth > 0 && sheet.rich && sheet.tab === 3; source: "Profile.qml" }
         Overview { visible: sheet.rich && sheet.tab === 0 }
         Loader { active: sheet.visible && root.placeWidth > 0 && sheet.rich && sheet.tab === 1; source: "Appearance.qml" }
         Item {

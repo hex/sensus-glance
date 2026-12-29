@@ -135,6 +135,43 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
     # ---- the unit's settings. The kit's constructor writes 256 bytes into the object ----
     def q_0APS_UserDataSetting(self, this, *_): self.objects.add(this); return super().q_0APS_UserDataSetting(this)
     def q_1APS_UserDataSetting(self, this, *_): self.objects.discard(this); return 0
+    def q_0APS_SystemSetting(self, this, *_):
+        self.objects.add(this)
+        return this
+    def q_1APS_SystemSetting(self, this, *_):
+        self.objects.remove(this)
+        return 0
+
+    def GetProcAddressW(self, mod, name, *_):
+        if self.own.partial_profile and self.wstr(name).startswith(('?GetEngine@', '?GetVINCurrent@')):
+            return self.no(127)
+        return super().GetProcAddressW(mod, name)
+
+    def q_GetVINCurrent_APS_UserDataSetting(self, this, *_):
+        if this not in self.objects: self.problem('model year asked without settings')
+        vin = this + 64
+        self.wr(vin, self.own.vin.encode() + b'\0')
+        return vin
+
+    def config(code):
+        def read(self, this, *_):
+            if this not in self.objects: self.problem('configuration asked without system settings')
+            self.ends('profile')
+            print(f'sim: configuration read {code}', flush=True)
+            return 0xAB00 | code
+        return read
+
+    q_GetVehicleType_APS_SharedMemoryCarConfigGetter = config(42)
+    q_GetEngine_APS_SharedMemoryCarConfigGetter = config(23)
+    q_GetPropulsionType_APS_SharedMemoryCarConfigGetter = config(3)
+    q_GetGearbox_APS_SharedMemoryCarConfigGetter = config(5)
+    q_GetIHULevel_APS_SharedMemoryCarConfigGetter = config(4)
+    q_GetRadioAmpAndSpeakerSystem_APS_SharedMemoryCarConfigGetter = config(7)
+    q_GetSteeringWheelPosition_APS_SharedMemoryCarConfigGetter = config(1)
+    q_GetCombinedInstrument_APS_SharedMemoryCarConfigGetter = config(2)
+    q_GetHeadUpDisplay_APS_SharedMemoryCarConfigGetter = config(0)
+    q_GetTelematicModule_APS_SharedMemoryCarConfigGetter = config(255)
+
     def setting(self, this):
         if this not in self.objects: self.problem('a setting is asked of an object that was not made')
         self.ends('settings')
@@ -211,7 +248,9 @@ def options():
     ap.add_argument('--weather', choices=weather_sim.SCENES, default='names', help='what Open-Meteo does when it is asked. names: there is no network')
     ap.add_argument('--permit', choices=permit_sim.SCENES, default='given', help='what the unit says when it is asked to let the weather out')
     ap.add_argument('--firewall', choices=firewall_sim.SCENES, help='what comes of a rule in the unit\'s firewall, after --weather blocked. Without it any rule is a problem')
-    ap.add_argument('--ends', choices=(*RAW, 'position', 'gateway', 'weather'), help='asking for it ends the app')
+    ap.add_argument('--partial-profile', action='store_true', help='the unit has no function for the engine code and none for the VIN')
+    ap.add_argument('--vin', default='TESTONLY0L1234567', help="the car's VIN. Its tenth character stands for the model year")
+    ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'gateway', 'weather'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--slow-end', type=float, default=0, metavar='SECONDS', help='the car takes as long until nobody waits for the position any more')
     ap.add_argument('--loads', type=float, default=0.3, metavar='SECONDS', help='the page needs as long to load the pictures it was given')

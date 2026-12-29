@@ -83,7 +83,7 @@ static void show_sky(Hour by_car)
 
 static void show(void)
 {
-  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [GATEWAY] = "gatewaySays", [WEATHER] = "weatherSays" };
+  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [GATEWAY] = "gatewaySays", [WEATHER] = "weatherSays", [PROFILE] = "profileSays" };
   static const char *const TYRE[TYRES] = { "tyre1", "tyre2", "tyre3", "tyre4" }, *const TYRE_RAW[TYRES] = { "tyreRaw1", "tyreRaw2", "tyreRaw3", "tyreRaw4" };
   const Blocks from = { source_block(LIVE), source_block(MORE), source_block(SETTINGS), shut_known ? shut : 0 };
   Snapshot car;
@@ -102,6 +102,12 @@ static void show(void)
   tile_set("partsState", !parts_given(from.more) ? PARTS_NONE : !from.shut ? PARTS_NEED_SHUT : PARTS_KNOWN);
   tile_set("partsOpen", open);
   for (int i = 0; i < SOURCES; i++) { source_says(i, says); tell(SAYS[i], says); }
+  static const char *const profile_names[PROFILE_FIELDS] = {
+    "vehicleType", "engineCode", "propulsionCode", "gearboxCode", "unitCode", "audioCode",
+    "steeringCode", "instrumentCode", "hudCode", "telematicsCode", "modelYear"
+  };
+  for (int i = 0; i < PROFILE_FIELDS; i++)
+    tile_set(profile_names[i], source_profile(i));
   source_raw(LIVE, raw); tell("liveRaw", raw);
   source_raw(MORE, raw); tell("moreRaw", raw);
 }
@@ -184,6 +190,26 @@ void ask_engine(void)
   show();
 }
 
+/* Stable indices into the manual choices in Profile.qml. Zero means unspecified. */
+enum { MODELS = 10, TRIMS = 10 };
+
+void want_profile(int model, int trim)
+{
+  if (model < 0 || model >= MODELS || trim < 0 || trim >= TRIMS) return;
+  BYTE choice[2] = { model, trim };
+  tile_set("profileSaved", keep_write(L"profile", choice, sizeof choice));
+  tile_set("modelIndex", model);
+  tile_set("trimIndex", trim);
+}
+
+static void profile_load(void)
+{
+  BYTE choice[2];
+  if (keep_read(L"profile", choice, sizeof choice) != sizeof choice || choice[0] >= MODELS || choice[1] >= TRIMS) return;
+  tile_set("modelIndex", choice[0]);
+  tile_set("trimIndex", choice[1]);
+}
+
 /* ---- the moments ---- */
 
 void on_start(void)
@@ -194,6 +220,7 @@ void on_start(void)
   shut_load();
   show_look(look_load());
   tile_set("paintIndex", paint_load());
+  profile_load();
   sources_begin();
   scenery_begin();
   show();

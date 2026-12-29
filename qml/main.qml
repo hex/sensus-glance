@@ -23,6 +23,7 @@ Item {
     signal askGateway()                     // ask the engine once, through the car's gateway
     signal wantsLook(string mode)           // one of the four words of mode
     signal wantsPaint(int choice)           // the place of a colour in finishes
+    signal wantsProfile(int model, int trim)        // their places in the lists of Profile.qml
     signal wantsRoad(string name)           // its sheets, such as "comfort-day"; "" when no road is needed
     signal stands(int much)                 // of the scenery, on the screen: 0 nothing, 1 the pictures, 2 the moving road too
     signal felt(string what)                // what has the finger, for the log: every area that takes one says so, or the touch seems lost
@@ -49,6 +50,20 @@ Item {
     property string mode: "comfort"         // comfort, eco, dynamic, offroad: the look
     property int paintIndex: 0              // the car's colour, a place in finishes; 0: the pictures as they are
     property int paintSaved: 1              // 0: the disk did not take the choice
+    property int modelIndex: 0              // chosen by hand, a place in the lists of Profile.qml; 0: not chosen
+    property int trimIndex: 0
+    property int profileSaved: 1            // 0: the disk did not take the choice
+    property int modelYear: -1              // by the tenth character of the VIN
+    property int vehicleType: -1            // the car's own codes, as for the next nine: nobody has published what they mean
+    property int engineCode: -1
+    property int propulsionCode: -1
+    property int gearboxCode: -1
+    property int unitCode: -1
+    property int audioCode: -1
+    property int steeringCode: -1
+    property int instrumentCode: -1
+    property int hudCode: -1
+    property int telematicsCode: -1
     property string hour                    // day, dusk, night
     property string weather                 // clear, rain, snow
     property int moonHeight: -1000          // degrees above the horizon; -1000: nobody knows where it stands, as for the next three
@@ -65,6 +80,7 @@ Item {
     property string positionSays
     property string gatewaySays             // the engine's answer, or why there is none
     property string weatherSays             // what became of the last question for the weather
+    property string profileSays
     property string liveRaw                 // their raw numbers, each group after the place of its first byte
     property string moreRaw
     property string beforeSays              // how the run before ended

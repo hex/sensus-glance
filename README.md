@@ -10,7 +10,7 @@ Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit 
 
 All pictures here are the real page, drawn on a PC with example values.
 
-The tile shows what is open, a tyre that is low, the range, the lowest tyre pressure and the fuel use. The full screen has more numbers and, behind its round button, a sheet with the raw ones and the state of each source: [What the page shows](#what-the-page-shows). Parked, the upper round button of the tile opens the part of it that the parked session needs, on the tile itself. All changes go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine). The weather comes from the internet: [The weather](#the-weather).
+The tile shows what is open, a tyre that is low, the range, the lowest tyre pressure and the fuel use. The full screen has more numbers and, behind its round button, a sheet with the raw ones and the state of each source: [What the page shows](#what-the-page-shows). Parked, the upper round button of the tile opens the part of it that the parked session needs, on the tile itself. Changes to the live readings go to a log, which copies itself to a USB stick. One button asks the engine for one more value, over the network inside the car: [Ask the engine](#ask-the-engine). The weather comes from the internet: [The weather](#the-weather).
 This version is there to answer four questions about one car: which values does its unit give an app, what do the raw numbers mean, does the app keep running while CarPlay is open, and does the engine answer through the car's gateway?
 
 > [!CAUTION]
@@ -32,7 +32,7 @@ Without internet in the car, Homebrew also installs from a stick (**Repositories
 
 All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car.
 
-1. Open Glance and tap the lower part of the tile for the full screen, then the round button at its top right for the sheet. Once the pictures are there the sheet has three parts, and what follows is in **Diagnostics**. Leave that open until the **Position** line no longer says "Asked, nothing yet", which takes a little over half a minute at most, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives. If the full screen takes no taps, use the upper round button of the tile instead: it opens the same lines, **All is shut now**, **Ask the engine** and the marks for steps 2 to 5 and 8.
+1. Open Glance and tap the lower part of the tile for the full screen, then the round button at its top right for the sheet. Once the pictures are there the sheet has four parts, and what follows is in **Diagnostics**. Leave that open until the **Position** line no longer says "Asked, nothing yet", which takes a little over half a minute at most, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives. If the full screen takes no taps, use the upper round button of the tile instead: it opens the same lines, **All is shut now**, **Ask the engine** and the marks for steps 2 to 5 and 8.
 2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut. If it answers "Not kept: the car does not give the doors", the unit gave none, or ten zeros, which the app takes for not filled in: the `[more]` line of the log has them.
 3. Open one door, tap **Door**, wait three seconds, shut it. Do the same with each door, then with the windows, the tailgate and the roof (**Other**). Write down which one you opened and what the app calls it: its "Door 1" may be any of your doors. The headline behind the sheet names a corner instead, and takes Door 1 for the front left, 2 for the front right, 3 for the rear left and 4 for the rear right: write down whether that is so.
 4. With your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change.
@@ -56,7 +56,7 @@ A tap on the lower part of the tile or on its round button opens the full screen
 
 <img src="images/clip.webp" width="480" alt="A clip: the car is parked, the front left door opens and shuts, then the car drives off and the road moves">
 
-The round button at the top right of the full screen opens the sheet. **Overview** has the numbers in large type, **Appearance** the four looks for the drive, and **Diagnostics** the numbers as the car gives them, the state of each source, the marks for the log and **Ask the engine**. The upper round button of the tile, there while the car is parked, opens the lines, the marks and the two large buttons of **Diagnostics** without the full screen. Until the pictures are there the sheet is one page, with Diagnostics and a button for each look:
+The round button at the top right of the full screen opens the sheet. **Overview** has the numbers in large type, **Appearance** the four looks for the drive, **Profile** the car itself, and **Diagnostics** the numbers as the car gives them, the state of each source, the marks for the log and **Ask the engine**. The upper round button of the tile, there while the car is parked, opens the lines, the marks and the two large buttons of **Diagnostics** without the full screen. Until the pictures are there the sheet is one page, with Diagnostics and a button for each look:
 
 | Look | Its large number |
 |---|---|
@@ -70,6 +70,10 @@ The round button at the top right of the full screen opens the sheet. **Overview
 Choose the colour of the car in the sheet, under **Appearance**: White, Blue, Graphite or Sage. White is the car of the pictures. The others lie over it and are not Volvo's exact paints.
 
 The app keeps your choice. It does not follow the car's own drive mode, which it does not know. Nothing gives it the turbo pressure or the temperatures of the coolant and the gearbox yet.
+
+With pictures enabled, open the round button and tap **Profile**. Use the arrows to choose the model, trim and paint. Changing the model clears the trim. Model and trim are saved labels. Paint changes the existing XC40 picture.
+
+On supported units the app asks Sensus once per launch for ten configuration codes and reads the tenth character of the vehicle identification number (VIN) for the model year. A dash means no reading. Codes such as 0 and 255 are shown as received. We have no verified table to turn them into model or trim names. The app writes neither the VIN, the year nor the codes to disk or the log. Only the manual choices are saved in `data/profile` and `data/paint`. This has only been tested in the simulator.
 
 The pictures come step by step, so that a unit with little memory keeps a page that works:
 
@@ -128,7 +132,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 
 ## The log
 
-`Glance.log` on the stick is the last run, `Glance-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed that the app works out from it. The `[live]` numbers have the car's own average speed. A tap on **Ask the engine** while the car moves is written down as that.
+`Glance.log` on the stick is the last run, `Glance-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed that the app works out from it. Nor is anything of the VIN, the model year or the codes of the equipment. The `[live]` numbers have the car's own average speed. A tap on **Ask the engine** while the car moves is written down as that.
 
 | Line | Means |
 |---|---|

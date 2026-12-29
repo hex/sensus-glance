@@ -195,7 +195,7 @@ def other_unit():
     """on another unit than a 3.2 none of the car's functions is called"""
     asked = 'sim: the car is asked: '
     log, bad, _ = app.unit('other-unit-control', '--exit-after 4')
-    bad += unlike('functions called on a 3.2', len(set(ln for ln in log.splitlines() if ln.startswith(asked))), 13)
+    bad += unlike('functions called on a 3.2', len(set(ln for ln in log.splitlines() if ln.startswith(asked))), 26)
     log, more, _ = app.unit('other-unit', '--unit 3.0 --exit-after 4')
     return bad + more + [ln for ln in log.splitlines() if ln.startswith(asked)] + lacks(log, 'main.qml gets liveSays Not asked: this is not an IHU 3.2')
 
@@ -249,6 +249,28 @@ def shut():
     def older(root): (app.data(root.parent.name) / 'shut').write_bytes(bytes([1] * 10))
     log, more, _ = app.unit('shut-full', '--full-at 1 --signal 2,allShut --exit-after 4', older)
     return bad + more + ['on a full disk it does not say Kept'] * (not re.search(r'main\.qml gets shutSays Kept at \d\d:\d\d:\d\d UTC', log)) + unlike('data/shut on a full disk', (app.data('shut-full') / 'shut').read_bytes(), real)
+
+
+def profile():
+    name = 'profile'
+    log, bad, disk = app.unit(name, '--signal 2,wantsProfile,1,2 --signal 3,marked,Door --signal 4,allShut --exit-after 6')
+    bad += lacks(log, 'main.qml gets vehicleType 42', 'main.qml gets engineCode 23', 'main.qml gets modelYear 2020',
+                 'main.qml gets instrumentCode 2', 'main.qml gets hudCode 0', 'main.qml gets telematicsCode 255',
+                 'main.qml gets profileSays Works')
+    bad += unlike('one configuration read per field', log.count('sim: configuration read '), 10)
+    for token in ('TESTONLY', 'L1234567'):
+        if token in log or any(token.encode(encoding) in f.read_bytes() for f in disk.rglob('*') if f.is_file()
+                               for encoding in ('ascii', 'utf-16le')):
+            bad.append('VIN in log, page or files')
+    bad += unlike('manual choices', (app.data(name) / 'profile').read_bytes(), bytes([1, 2]))
+    log, more, _ = app.unit(name, '--partial-profile --exit-after 4')
+    bad += more + lacks(log, 'main.qml gets modelIndex 1', 'main.qml gets trimIndex 2', 'main.qml gets vehicleType 42',
+                        'main.qml gets profileSays Partial reading')
+    if 'main.qml gets modelYear 2020' in log or 'main.qml gets engineCode 23' in log: bad.append('invented partial profile')
+    log, more, _ = app.unit('profile-ended', '--ends profile --exit-after 5')
+    bad += more + unlike('profile mark after interruption', marks('profile-ended'), ['asking-profile'])
+    log, more, _ = app.unit('profile-ended', '--exit-after 5')
+    return bad + more + lacks(log, '[profile] Left out', '[settings] Works') + unlike('skipped profile', log.count('sim: configuration read '), 0)
 
 
 def look():
@@ -489,13 +511,19 @@ def placeless(text):
 
 
 def private():
-    """the position is nowhere, in no form, while the speed that is worked out from it is right. The same drive from another place leaves the same lines"""
+    """the position is nowhere, in no form, while the speed that is worked out from it is right. The same drive from another place leaves the same lines.
+    So does another car: of its VIN only the model year is on the page, and nothing in the log and the files"""
     lat, lon = random.uniform(35, 65) * random.choice((1, -1)), random.uniform(20, 170) * random.choice((1, -1))
     kmh, heading = random.randint(40, 130), random.uniform(0, 360)
     elsewhere = -math.copysign((abs(lat) - 20) % 30 + 35, lat), -math.copysign((abs(lon) + 55) % 150 + 20, lon)      # 15 and 75 degrees away, in the other halves of the world
+    vin = lambda year: ''.join(random.choices('ABCDEFGHJKLMNPRSTUVWXYZ0123456789', k=9)) + year + ''.join(random.choices('ABCDEFGHJKLMNPRSTUVWXYZ0123456789', k=7))
     bad, lines = [], []
-    for name, (lat, lon) in ('private', (lat, lon)), ('private-elsewhere', elsewhere):
-        log, more, root = app.unit(name, f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --signal 8,marked,Door --weather answer --exit-after 20')
+    for name, (lat, lon), car, year in ('private', (lat, lon), vin('L'), '2020'), ('private-elsewhere', elsewhere, vin('H'), '2017'):
+        log, more, root = app.unit(name, f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --vin {car} --signal 8,marked,Door --weather answer --exit-after 20')
+        bad += unlike('the model year', gets(log, 'modelYear'), ['-1', year])
+        pieces = [car[i:i + 5].encode(form) for i in range(len(car) - 4) for form in ('ascii', 'utf-16le')]
+        for what, b in ('the output', log.encode()), *((f.name, f.read_bytes()) for f in root.rglob('*') if f.is_file()):
+            bad += [f'{what} shows the VIN: {t}' for t in pieces if t in b]
         bad += lacks(log, '[weather] state 7, error 0, status 200, ')      # the simulator looks at the place in the request
         bad += more + unlike('what is said of the position', sorted(set(lines_with(log, '[position]') + lines_with(log, 'main.qml gets positionSays'))), ['Asked, nothing yet', 'It comes', 'Not asked yet'])
         speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
@@ -521,9 +549,9 @@ def private():
             else: found = [n for (n,) in struct.iter_unpack('<i', b[:len(b) // 4 * 4]) if inside(n, 3.6e6)]
             bad += [f'{f.name} shows the position: {t}' for t in found]
         if not (app.data(name) / 'alive').exists() or not list(root.rglob('Glance.log')): bad.append('there are no files to look through')
-        page = '\n'.join(ln for ln in log.splitlines() if 'main.qml gets' in ln)
+        page = '\n'.join(ln for ln in log.splitlines() if 'main.qml gets' in ln and 'gets modelYear' not in ln)
         lines.append(set().union(*map(placeless, [page, *texts[1:]])))      # what the app wrote, without the simulator's own lines
-    # a number in a form that nobody thought of is still another number from another place
+    # a number in a form that nobody thought of is still another number from another place, or of another car
     return bad + [f'only from one of the two places: {t}' for t in sorted(lines[0] ^ lines[1])]
 
 
@@ -559,7 +587,7 @@ def disk():
     A disk that does not delete a mark at first: the mark goes later, so that the next run asks that source again"""
     log, bad, _ = app.unit('full-disk', '--fail full --exit-after 4')
     bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')] + [f'{m} is left' for m in marks('full-disk') + scenery_marks('full-disk')]
-    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-position', 'asking-pictures'])
+    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-profile', 'asking-position', 'asking-pictures'])
     bad += lacks(log, *(f'main.qml gets {s}Says Not asked: the disk takes no mark' for s in ('live', 'more', 'settings', 'position')), '--exit-after reached')
     log, more, _ = app.unit('stuck-marks', '--drive=50.1,20.1,50,90 --marks-stay 3 --exit-after 6')
     return bad + more + lacks(log, '[live] Works', '[position] It comes') + [f'{m} is left' for m in marks('stuck-marks')]
@@ -927,7 +955,7 @@ def page_sheet(p):
 
 
 def page_tabs(p):
-    """What can go wrong unnoticed once the sheet has its three parts, with the first picture: the button that the page asks for is not in front; a button that tells the program nothing;
+    """What can go wrong unnoticed once the sheet has its parts, with the first picture: the button that the page asks for is not in front; a button that tells the program nothing;
     the pictures come and take away what somebody is reading; a card that takes another look than the one it shows, or takes it without the program; an unknown value that reads as a number; road pictures that stay in memory behind the other parts."""
     marks = 'Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other'
     roads = lambda: sorted(n for n in held(p) if n.startswith('run/'))
@@ -1263,21 +1291,48 @@ def page_fits(p):
                 p.find('car').setProperty('driving', False)
 
 
+def page_profile(p):
+    """What can go wrong unnoticed: an arrow changes another choice than its own, or keeps a trim of the model before; a long name lies over its neighbour."""
+    p.place(*FULL)
+    tell(p, scenery=1, speed=0, partsState=2, profileSays='Partial reading', modelYear=2020, vehicleType=42, instrumentCode=2)
+    p.tap('openSheet')
+    until(p, 'profile sheet', lambda: p.find('sheet').property('y') == 0)
+    press(p, 'tabProfile')
+    until(p, 'profile loaded', lambda: p.find('vehicleProfile') is not None, 2)
+    p.wait(300)
+    fits(p, 'vehicle profile')
+    p.told.clear()
+    press(p, 'nextModel')
+    tell(p, modelIndex=1, trimIndex=1)
+    press(p, 'nextTrim')
+    tell(p, trimIndex=2)
+    press(p, 'prevPaint')
+    p.expect('profile selections', p.told, [('wantsProfile', 1, 0), ('wantsProfile', 1, 2), ('wantsPaint', len(p.get('finishes').toVariant()) - 1)])
+    p.shot('vehicle-profile')
+    tell(p, modelIndex=9, trimIndex=6, profileSaved=0, profileSays='Left out: the app ended while asking it')
+    p.wait(250)
+    fits(p, 'profile with long labels')
+    press(p, 'nextModel')
+    p.expect('reset trim on model change', p.told[-1:], [('wantsProfile', 0, 0)])
+    p.tap('closeSheet')
+    until(p, 'profile closed', lambda: not p.find('sheet').isVisible())
+
+
 def page():
     """qml/ in the PC's Qt 6. Each part says what it is for: what could go wrong there without anybody noticing"""
     p = app.page()
     if p.bad: return p.result()
-    p.hear('marked', 'allShut', 'askGateway', 'wantsLook', 'wantsPaint', 'wantsRoad')
+    p.hear('marked', 'allShut', 'askGateway', 'wantsLook', 'wantsPaint', 'wantsProfile', 'wantsRoad')
     im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
-    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn, page_tile, page_touch: part(p)
+    for part in page_words, page_drives, page_sheet, page_tabs, page_fits, page_pictures, page_torn, page_tile, page_touch, page_profile: part(p)
     return p.result()
 
 
 # the parts that take a minute and more begin first, so that the others run beside them
 results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
-                        'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint,
+                        'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread

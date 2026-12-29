@@ -6,7 +6,7 @@
 #include "motion.h"
 #include "sky.h"
 #include "weather.h"
-typedef enum { LIVE, MORE, SETTINGS, POSITION, GATEWAY, WEATHER, SOURCES } SourceId;
+typedef enum { LIVE, MORE, SETTINGS, PROFILE, POSITION, GATEWAY, WEATHER, SOURCES } SourceId;
 typedef enum {
   UNTRIED,
   WORKS,
@@ -14,6 +14,11 @@ typedef enum {
   SKIPPED,                                               /* a run before ended while its mark was on the disk */
   ODD                                                    /* its block has not the known size: raw bytes only */
 } SourceState;
+typedef enum {
+  VEHICLE_TYPE, ENGINE_CODE, PROPULSION, GEARBOX_CODE, HEAD_UNIT, AUDIO_SYSTEM,
+  STEERING, INSTRUMENT, HEAD_UP, TELEMATICS, MODEL_YEAR, PROFILE_FIELDS
+} ProfileField;
+int source_profile(ProfileField field);                   /* raw equipment code or calendar year, -1 if unavailable */
 enum { RAW_TEXT = 220, SAYS_TEXT = 80 };
 
 void sources_begin(void);                                /* once: leaves out those whose mark a run before has left */

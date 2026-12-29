@@ -7,6 +7,7 @@ Each version says what it was tried on: a car with its IHU version, or the simul
 - Simulator only.
 - The log says which touches reach the app and what on the page takes them, for the open tile and for the full screen. The first car that ran the app, with an IHU 3.2, took no taps on the full screen, and the log could not say why.
 - A second round button on the tile, while the car is parked: it opens **All is shut now**, **Ask the engine**, the marks and the state of each source on the tile itself, without the full screen.
+- **Profile**, a fourth part of the sheet: model, trim and colour, chosen by hand, the model year, and the car's own codes for its equipment, as numbers. For the year the app reads the tenth character of the VIN, and nothing of the VIN is in the log or in a file.
 
 ## 2026.12.2
 

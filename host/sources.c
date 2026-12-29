@@ -341,12 +341,67 @@ const Weather *source_weather(unsigned *now)
   return &weather.last;
 }
 
+/* Only the year leaves this function. Do not copy or change the pointer target, which may belong to the DLL. */
+static BYTE model_year(HANDLE dll)
+{
+  const BYTE *(*current)(void *) = (void *)GetProcAddressW(dll, L"?GetVINCurrent@APS_UserDataSetting@@QAAPAUAPS_VINCURRENT@@XZ");
+  void *(*make)(void *) = (void *)GetProcAddressW(dll, settings_needs[0].name);
+  void (*drop)(void *) = (void *)GetProcAddressW(dll, settings_needs[1].name);
+  if (!current || !make || !drop) return 0;
+  memset(room, 0, sizeof room);
+  make(room);
+  const BYTE *vin = current(room);
+  BYTE year = 0;
+  if (vin) {
+    static const char codes[] = "ABCDEFGHJKLMNPRSTVWXY"; /* 2010 onwards, I, O, Q and U omitted */
+    for (int i = 0; codes[i]; i++)
+      if (codes[i] == vin[9]) { year = 10 + i; break; }
+  }
+  drop(room);
+  for (int i = 0; i < ROOM; i++) ((volatile BYTE *)room)[i] = 0;
+  return year;
+}
+
+#define CONFIG(name) L"?Get" L##name L"@APS_SharedMemoryCarConfigGetter@@QAAEXZ"
+static int ask_profile(Source *s, int first)
+{
+  static const wchar_t *const names[MODEL_YEAR] = {
+    CONFIG("VehicleType"), CONFIG("Engine"), CONFIG("PropulsionType"), CONFIG("Gearbox"), CONFIG("IHULevel"),
+    CONFIG("RadioAmpAndSpeakerSystem"), CONFIG("SteeringWheelPosition"), CONFIG("CombinedInstrument"),
+    CONFIG("HeadUpDisplay"), CONFIG("TelematicModule")
+  };
+  HANDLE dll = LoadLibraryW(L"AppSettingLib.dll");
+  if (!dll) return -1;
+  void *(*make)(void *) = (void *)GetProcAddressW(dll, L"??0APS_SystemSetting@@QAA@XZ");
+  void (*drop)(void *) = (void *)GetProcAddressW(dll, L"??1APS_SystemSetting@@UAA@XZ");
+  int known = 0;
+  if (make && drop) {
+    memset(room, 0, sizeof room);
+    make(room);
+    for (int i = 0; i < MODEL_YEAR; i++) {
+      int (*read_code)(void *) = (void *)GetProcAddressW(dll, names[i]);
+      if (!read_code) continue;
+      s->raw[i] = (BYTE)read_code(room);
+      s->raw[PROFILE_FIELDS + i] = 1;                   /* zero and 255 may themselves be codes */
+      known++;
+    }
+    drop(room);
+  }
+  s->raw[MODEL_YEAR] = model_year(dll);
+  if (s->raw[MODEL_YEAR]) { s->raw[PROFILE_FIELDS + MODEL_YEAR] = 1; known++; }
+  if (!known) return -1;
+  if (known < PROFILE_FIELDS) s->note = L"Partial reading";
+  return 2 * PROFILE_FIELDS;
+}
+#undef CONFIG
+
 /* ---- the table ---- */
 
 static Source source[SOURCES] = {
   [LIVE] = { L"live", L"QtVictoriaIF.dll", live_needs, 1000, LIVE_BYTES, live_fields, ask_signals },
   [MORE] = { L"more", L"QtVictoriaIF.dll", more_needs, 1000, MORE_BYTES, more_fields, ask_signals },
   [SETTINGS] = { L"settings", L"AppSettingLib.dll", settings_needs, 2000, SETTINGS_BYTES, settings_fields, ask_settings },
+  [PROFILE] = { L"profile", 0, 0, 0, 2 * PROFILE_FIELDS, no_fields, ask_profile },
   [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, no_fields, ask_position },
   [GATEWAY] = { L"gateway", 0, 0, 100, 0, no_fields, ask_gateway },
   [WEATHER] = { L"weather", 0, 0, 100, 0, no_fields, ask_weather },
@@ -363,7 +418,7 @@ static int on_call(const Source *s) { return s == source + GATEWAY || s == sourc
 
 static int found(Source *s)                              /* all that it needs is there */
 {
-  if (!s->dll) return 1;                                 /* gateway.c, permit.c and weather.c look for their own */
+  if (!s->dll) return 1;                                 /* sources with optional functions look for their own */
   HANDLE dll = LoadLibraryW(s->dll);
   if (!dll) { ihu_log(L"[%s] %s: error %u", s->name, s->dll, GetLastError()); return 0; }
   for (Function *f = s->needs; f->name; f++)
@@ -433,6 +488,7 @@ int sources_beat(void)
   DWORD now = GetTickCount();
   if (now - again >= AGAIN_MS) { again = now; marks_again(); }
   for (Source *s = source; s < source + SOURCES; s++) {
+    if (s == source + PROFILE && (s->state != UNTRIED || s->note)) continue;
     if (s->state == ABSENT || s->state == SKIPPED || now - s->asked < s->every) continue;
     if (s->state == UNTRIED && on_call(s)) continue;
     s->asked = now;
@@ -444,7 +500,7 @@ int sources_beat(void)
 void sources_ask_now(void)
 {
   for (Source *s = source; s < source + SOURCES; s++) {
-    if (s->state != WORKS && s->state != ODD) continue;
+    if (s == source + PROFILE || (s->state != WORKS && s->state != ODD)) continue;
     s->asked = GetTickCount();
     turn(s);
   }
@@ -500,6 +556,13 @@ void sources_end(void)
 /* ---- telling ---- */
 
 const BYTE *source_block(SourceId id) { return source[id].state == WORKS ? source[id].raw : 0; }
+
+int source_profile(ProfileField field)
+{
+  const BYTE *data = source_block(PROFILE);
+  if (!data || !data[PROFILE_FIELDS + field]) return -1;
+  return data[field] + (field == MODEL_YEAR ? 2000 : 0);
+}
 
 void source_raw(SourceId id, wchar_t to[RAW_TEXT])
 {
