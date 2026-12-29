@@ -313,12 +313,16 @@ def package(name, **sheets):
     for sheet, b in sheets.items(): (run / f'{sheet.replace("_", "-")}.jpg').write_bytes(b)
 
 
+CORNERS = """import sys
+from PySide6.QtGui import QImage
+im = QImage(sys.argv[1]); w, h = im.width(), im.height()
+print(w, h, *(im.pixelColor(x, y).name() for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)) if w))"""
+
+
 def corners(path):
-    """a picture's size and the colours of its corners, as Qt reads it"""
-    from PySide6.QtGui import QImage
-    im = QImage(str(path))
-    w, h = im.width(), im.height()
-    return (w, h), [(c.red(), c.green(), c.blue()) for c in (im.pixelColor(x, y) for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)))] if w else []
+    """a picture's size and the colours of its corners, as Qt reads it: in a process of its own, for this one's Qt belongs to page() and the first thread"""
+    w, h, *colours = subprocess.run([sys.executable, '-c', CORNERS, str(path)], capture_output=True, text=True, check=True).stdout.split()
+    return (int(w), int(h)), [tuple(bytes.fromhex(c[1:])) for c in colours]
 
 
 def shows(path, size, *colours):
@@ -356,15 +360,19 @@ def road():
 
 def road_wishes():
     """the page gets the road that it wants last, and never the name of one whose files are gone. One that it no longer wants is no longer on trial"""
-    package('road-wishes', comfort_day_b=SHEET, eco_day_b=OTHER)
+    package('road-wishes', comfort_day_as0=SHEET, comfort_day_b=SHEET, eco_day_b=OTHER)
     log, bad, _ = app.unit('road-wishes', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --signal 13.6,wantsRoad,eco-day --signal 14.2,wantsRoad,comfort-day --signal 18,wantsRoad,eco-day --exit-after 21')
-    bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day'])
+    bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day']) + order(log, '[road] comfort-day: stopped after 1 sheets', '[road] comfort-day: 2 sheets, 1 of them were there')
     bad += unlike('the files', sorted(f.name for f in (app.data('road-wishes') / 'road').iterdir()), ['eco-day-b.bmp'])
     package('road-parked', comfort_day_b=SHEET)
     long = 'comfort-' * 5
     log, more, _ = app.unit('road-parked', f'{ROLLS} --signal 12.4,wantsRoad,..\\comfort --signal 12.6,wantsRoad,Comfort-day --signal 12.8,wantsRoad,{long} --signal 13,wantsRoad,comfort-day --signal 16,wantsRoad, --exit-after 18')
     bad += more + unlike('the roads of a car that stops', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '']) + unlike('its marks', scenery_marks('road-parked'), [])
     bad += unlike('names that are none', log.count('[scenery] The page wants a road that has no road\'s name'), 3) + unlike('the roads that were unpacked', len(re.findall(r'\] \[road\]|\d \[road\]', log)), 1)
+    for name, over in ('road-parked-early', '--signal 14,wantsRoad,'), ('road-hidden-early', '--state 14,2'):      # while the first of its two sheets is written
+        package(name, comfort_day_as0=SHEET, comfort_day_b=SHEET)
+        log, more, _ = app.unit(name, f'{ROLLS} --slow-sheet 3 --signal 13,wantsRoad,comfort-day {over} --exit-after 18')
+        bad += more + unlike(f'{name}, the road', lines_with(log, '[road]'), ['comfort-day: stopped after 1 sheets']) + unlike('its name on the page', gets(log, 'roadFiles'), []) + unlike('its marks', scenery_marks(name), [])
     package('road-memory', comfort_day_b=SHEET)
     log, more, _ = app.unit('road-memory', f'{ROLLS} --memory 12.5,70 --memory 16,69 --signal 13,wantsRoad,comfort-day --exit-after 18')
     at = seconds(log, '[road] comfort-day: 1 sheets')
@@ -496,11 +504,11 @@ def hung():
 
 
 def disk():
-    """a disk that takes no mark: none of the car's functions is called, and each source tries its mark once and leaves nothing of it.
+    """a disk that takes no mark: none of the car's functions is called, and each source tries its mark once and leaves nothing of it, and so do the pictures.
     A disk that does not delete a mark at first: the mark goes later, so that the next run asks that source again"""
     log, bad, _ = app.unit('full-disk', '--fail full --exit-after 4')
-    bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')] + [f'{m} is left' for m in marks('full-disk')]
-    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-position'])
+    bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')] + [f'{m} is left' for m in marks('full-disk') + scenery_marks('full-disk')]
+    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-position', 'asking-pictures'])
     bad += lacks(log, *(f'main.qml gets {s}Says Not asked: the disk takes no mark' for s in ('live', 'more', 'settings', 'position')), '--exit-after reached')
     log, more, _ = app.unit('stuck-marks', '--drive=50.1,20.1,50,90 --marks-stay 3 --exit-after 6')
     return bad + more + lacks(log, '[live] Works', '[position] It comes') + [f'{m} is left' for m in marks('stuck-marks')]
@@ -585,6 +593,30 @@ def weather_again():
     return bad + more + unlike('the weather of a car that slept', [gets(log, n) for n in WEATHER[:2]], [['', 'snow', '', 'snow'], ['-100', '-3', '-100', '-3']])
 
 
+QML_RULES = (                                                   # what it is, and how it looks; the last two look into texts too
+    ('a property with that name', r'\bproperty\s+[\w.<>]+\s+((?:z|right|left|top|bottom|long|on\w*)\b)'), ('on as a name', r'(\b(?:var|function|id\s*:)\s*on\b)'),
+    ('another import than QtQuick 2.0', r'^\s*(import\s+(?!QtQuick 2\.0\s*$).+)'), ('newer JavaScript than ES5', r'(=>|`|\b(?:let|const|class)\s+\w+)'), ('text under 24 pixels', r'(pixelSize\s*:\s*(?:1?\d|2[0-3])\b(?!\.))'),
+    ('SVG', r'([\w-]*\.svg\b)'), ('JPEG', r'([\w-]*\.jpe?g\b)'))
+
+
+def against(text):
+    """the rules that a QML text breaks, and where; what is in its comments does not count"""
+    code = re.sub(r'("(?:\\.|[^"\\\n])*")|//[^\n]*|/\*.*?\*/', lambda m: m[1] or '', text, flags=re.S)
+    bare = re.sub(r'"(?:\\.|[^"\\\n])*"', '""', code)
+    return [f'{what}: {t.strip()}' for i, (what, how) in enumerate(QML_RULES) for t in re.findall(how, code if i > 4 else bare, re.M)]
+
+
+def qml():
+    """no QML file has what Qt 5.1 or the unit is known not to take. First the same search in a text that breaks each rule once"""
+    sample = """import QtQuick 2.0
+import QtQuick.Controls 1.0   // property int left
+Item { property real right: 1; property int lefts; property bool only; function f(on) { var on = 1; let a = "let b"; return a => a }
+Text { font.pixelSize: 23; text: "a.svg" } Text { font.pixelSize: 24 } Image { source: "road-a.jpg" } /* b.jpg */ }"""
+    want = ['a property with that name: right', 'a property with that name: only', 'on as a name: var on', 'another import than QtQuick 2.0: import QtQuick.Controls 1.0',
+            'newer JavaScript than ES5: let a', 'newer JavaScript than ES5: =>', 'text under 24 pixels: pixelSize: 23', 'SVG: a.svg', 'JPEG: road-a.jpg']
+    return unlike('found in the sample', against(sample), want) + [f'{f.name}: {b}' for f in sorted((app.pkg / 'qml').rglob('*.qml')) for b in against(f.read_text(encoding='utf-8'))]
+
+
 def page():
     """what is known, not known and open, in the tile and on the full screen; what the buttons tell the program; pictures of all of it"""
     p = app.page()
@@ -638,7 +670,7 @@ def page():
 
 
 # the parts that take a minute and more begin first, so that the others run beside them
-results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'weather-parse': weather_parse, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
+results = app.together({'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': weather_parse, 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark,
                         'position': position, 'disk': disk, 'shut': shut, 'look': look,
                         'engine': engine, 'engine-blocked': engine_blocked, 'engine-parked': engine_parked, 'engine-ended': engine_ended})
 results.update(app.usual())
