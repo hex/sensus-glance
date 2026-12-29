@@ -99,6 +99,7 @@ class WeatherSim:
     weather_closed = True
     weather_error = 0
     weather_lookups = 0
+    weather_refused = False
     weather_threads = threading.local()
 
     def load(self, d):
@@ -161,7 +162,14 @@ class WeatherSim:
     def weather_connect(self, sock, address, size, *_):
         if not self.weather_nonblocking or sock != SOCKET or size != 16 or self.rd(address, 8) != bytes.fromhex('0200 01bb c0000201'):
             self.problem('unexpected weather connection')
-        self.weather_error = 10013 if self.scene_weather == 'blocked' else 10035
+        if self.scene_weather == 'blocked':
+            lets = getattr(self, 'firewall_lets', None)
+            if not lets or not lets(6, 443):
+                self.weather_refused = True
+                self.weather_error = 10013
+                return -1
+            self.scene_weather = 'answer'
+        self.weather_error = 10035
         self.weather_server = Server(self.scene_weather, self.own.drive[:2], int(self.utc()))
         self.weather_waits = False
         return -1
