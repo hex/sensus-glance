@@ -94,7 +94,7 @@ static DWORD allow(Blob *app, BYTE transport, WORD port)
   };
   Weight highest = ~0ULL;
   Filter rule = {
-    .display.name = L"Car Data weather", .flags = CLEAR_ACTION_RIGHT,
+    .display.name = L"Glance weather", .flags = CLEAR_ACTION_RIGHT,
     .layer = connect_v4, .sublayer = weather, .weight = { UINT64_VALUE, { .weight = &highest } },
     .count = 3, .conditions = conditions, .action = PERMIT
   };
@@ -109,7 +109,7 @@ static FirewallAnswer install(Blob *app)
   DWORD raw = api.open(0, 10, 0, &session, &opened);
   if (raw || !opened) return (FirewallAnswer){ FIREWALL_REFUSED, L"session", raw };
   engine = opened;
-  Sublayer layer = { .key = weather, .display.name = L"Car Data weather", .weight = 0xffff };
+  Sublayer layer = { .key = weather, .display.name = L"Glance weather", .weight = 0xffff };
   raw = api.add(engine, &layer, 0);
   if (raw) return (FirewallAnswer){ FIREWALL_REFUSED, L"sublayer", raw };
   raw = allow(app, 6, 443);

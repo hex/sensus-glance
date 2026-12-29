@@ -5,7 +5,7 @@ import QtQuick 2.0
 Item {
     width: 748; height: 856
     Say { x: 32; y: 126; size: 36; strong: true; text: "Driving display"; color: "white" }
-    Say { x: 34; y: 186; size: 24; color: look.lowSoft; text: "Choose how Car Data looks while driving." }
+    Say { x: 34; y: 186; size: 24; color: look.lowSoft; text: "Choose how Glance looks while driving." }
     Repeater {
         model: ["comfort", "eco", "dynamic", "offroad"]
         Item {

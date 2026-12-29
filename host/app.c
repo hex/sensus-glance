@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * Car Data's side of the program: the moments that the kit's tile.cpp calls (kit/host/tile.h), and what the page is told. */
+ * Glance's side of the program: the moments that the kit's tile.cpp calls (kit/host/tile.h), and what the page is told. */
 #include "clock.h"
 #include "decode.h"
 #include "keep.h"

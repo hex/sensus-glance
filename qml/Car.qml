@@ -65,7 +65,7 @@ QtObject {
     property string air: root.outside === -100 ? "" : signed(root.outside) + " °C outside"
     property string stands: (parked ? "Parked" : "") + (parked && air ? ", " : "") + air
     property string title: low.length === 1 ? corners[low[0]] + " tyre is low" : low.length ? low.length + " tyres are low"
-        : open.length ? openNames[0] + " open" : root.partsState === 2 ? "All closed" : root.partsState === 1 ? "Tap All is shut now" : parked ? "Parked" : "Car Data"
+        : open.length ? openNames[0] + " open" : root.partsState === 2 ? "All closed" : root.partsState === 1 ? "Tap All is shut now" : parked ? "Parked" : "Glance"
     property string second: low.length && open.length ? "Open: " + listed(0) : openNames.length > 1 ? "Also open: " + listed(1)
         : driving ? shownSpeed + " km/h, range " + shownRange : wrong || root.partsState === 2 ? stands : root.partsState === 1 ? "Under the round button, once all is shut" : air
 

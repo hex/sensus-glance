@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Car Data. The unit has Qt 5.1: QtQuick 2.0 and ES5 JavaScript only, no QtQuick.Controls.
+// Glance. The unit has Qt 5.1: QtQuick 2.0 and ES5 JavaScript only, no QtQuick.Controls.
 // The window covers the whole screen and is see-through; the kit's host/tile.cpp says which part of it is ours.
 import QtQuick 2.0
 

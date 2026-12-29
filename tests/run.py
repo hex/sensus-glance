@@ -205,7 +205,7 @@ def mark():
     now = {'live': '0100000001010201010000000000000000000000000000006200000022000000fa000000e4020000', 'more': '0101010101010101010100000000', 'settings': '676967ff5b00000061000000'}
     then = ' '.join(f'--then 3.5,{what},{raw}' for what, raw in now.items())
     log, bad, root = app.unit('mark', f'--signal 2,allShut {then} --signal 3.5,marked,Door --signal 4,marked,Other --exit-after 6')
-    stick = next(iter((root / 'UH1').glob('CarData.log')), None)
+    stick = next(iter((root / 'UH1').glob('Glance.log')), None)
     lines = [ln for ln in (stick.read_text() if stick else '').splitlines() if '[mark]' in ln]
     want = r'\[\d+\] \[mark\] 1 Door at \d\d:\d\d:\d\d UTC: live 0:1 4:1 5:1 2 1 1 9:0 0 0 12:0 0 0 24:98 34 250 740; more 0:1 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0; settings tyres 103 105 103 255 fuel 91 97'
     if len(lines) != 2 or not re.fullmatch(want, lines[0]) or '[mark] 2 Other at ' not in lines[1]: bad.append(f'the marks on the stick are {lines}')
@@ -491,7 +491,7 @@ def private():
                 found = betrays(texts[-1]) + re.findall('speed|km/h|heading', texts[-1])
             else: found = [n for (n,) in struct.iter_unpack('<i', b[:len(b) // 4 * 4]) if inside(n, 3.6e6)]
             bad += [f'{f.name} shows the position: {t}' for t in found]
-        if not (app.data(name) / 'alive').exists() or not list(root.rglob('CarData.log')): bad.append('there are no files to look through')
+        if not (app.data(name) / 'alive').exists() or not list(root.rglob('Glance.log')): bad.append('there are no files to look through')
         page = '\n'.join(ln for ln in log.splitlines() if 'main.qml gets' in ln)
         lines.append(set().union(*map(placeless, [page, *texts[1:]])))      # what the app wrote, without the simulator's own lines
     # a number in a form that nobody thought of is still another number from another place
@@ -513,7 +513,7 @@ def hung():
     Qt's thread standing still for as long with no call open is the unit's doing, and the app goes on"""
     log, bad, root = app.unit('hung', '--slow 0,100 --exit-after 40')
     bad = [b for b in bad if b != 'exit code 3'] + ['the app did not end itself'] * ('exit code 3' not in bad)
-    stick = ''.join(f.read_text() for f in (root / 'UH1').glob('CarData.log'))
+    stick = ''.join(f.read_text() for f in (root / 'UH1').glob('Glance.log'))
     bad += lacks(stick, '[alive] A call of the car has not come back for 30 s: the app ends') + unlike('the mark', marks('hung'), ['asking-live'])
     log, more, _ = app.unit('hung', '--exit-after 4')
     bad += more + lacks(log, '[live] Left out: the app ended while asking it', '[more] Works')
@@ -766,7 +766,7 @@ def page_words(p):
         p.expect(f'title, {what}', text_of(p, 'title'), title)
         p.expect(f'second line, {what}', text_of(p, 'second'), second)
     p.place(*TILE)
-    says('nothing known', 'Car Data', '')
+    says('nothing known', 'Glance', '')
     p.expect('numbers, nothing known', numbers(p, 'fact') + numbers(p, 'figure'), [])
     says('stands', 'Parked', '', speed=0)
     says('without a baseline', 'Tap All is shut now', 'Under the round button, once all is shut', speed=0, partsState=1, partsOpen=1)

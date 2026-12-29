@@ -1,6 +1,6 @@
 # Other people's parts
 
-The start-up code and system library of `cardata.exe` are from the [OpenIHU SDK](https://github.com/x119/OpenIHU):
+The start-up code and system library of `glance.exe` are from the [OpenIHU SDK](https://github.com/x119/OpenIHU):
 
 MIT License
 
@@ -24,7 +24,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The same licence, with these copyright lines, covers two more parts of `cardata.exe`:
+The same licence, with these copyright lines, covers two more parts of `glance.exe`:
 
 - [BearSSL](https://bearssl.org/), the TLS client: Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>
 - [stb_image](https://github.com/nothings/stb), which reads JPEG: Copyright (c) 2017 Sean Barrett. It is also in the public domain, for whoever prefers that.

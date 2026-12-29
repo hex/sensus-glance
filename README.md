@@ -1,4 +1,4 @@
-# Car Data for the Sensus
+# Glance for the Sensus
 
 Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 with Qt 5.1).
 
@@ -20,13 +20,13 @@ This branch has pictures of a Volvo in it and is not published, so no repository
 
 All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car.
 
-1. Open Car Data and tap the lower part of the tile for the full screen, then the round button at its top right for the sheet. Once the pictures are there the sheet has three parts, and what follows is in **Diagnostics**. Leave that open until the **Position** line no longer says "Asked, nothing yet", which takes a little over half a minute at most, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives.
+1. Open Glance and tap the lower part of the tile for the full screen, then the round button at its top right for the sheet. Once the pictures are there the sheet has three parts, and what follows is in **Diagnostics**. Leave that open until the **Position** line no longer says "Asked, nothing yet", which takes a little over half a minute at most, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Position** say what the unit gives.
 2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut. If it answers "Not kept: the car does not give the doors", the unit gave none, or ten zeros, which the app takes for not filled in: the `[more]` line of the log has them.
 3. Open one door, tap **Door**, wait three seconds, shut it. Do the same with each door, then with the windows, the tailgate and the roof (**Other**). Write down which one you opened and what the app calls it: its "Door 1" may be any of your doors. The headline behind the sheet names a corner instead, and takes Door 1 for the front left, 2 for the front right, 3 for the rear left and 4 for the rear right: write down whether that is so.
 4. With your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change.
 5. Turn the light switch one step at a time and tap **Lights** after each.
 6. Close the sheet and tap **Tyres**, which then shows all four. Compare them with the car's own display, corner by corner.
-7. Open CarPlay for two minutes, then Car Data again. Compare the line about the run before with your photo: the first of the sheet, or the one beside **Ask the engine** in **Diagnostics**. If it has another time now, the unit ended the app meanwhile, in good order or without a word. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
+7. Open CarPlay for two minutes, then Glance again. Compare the line about the run before with your photo: the first of the sheet, or the one beside **Ask the engine** in **Diagnostics**. If it has another time now, the unit ended the app meanwhile, in good order or without a word. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
 8. Stay parked, with **Diagnostics** open. When the **Position** line says "It comes" and a speed of 0 is shown, tap **Ask the engine**. Wait until the **Engine** line no longer says "Asked, nothing yet", half a minute at most, and take a photo of it.
 9. Wait 15 seconds and take the stick out.
 
@@ -34,9 +34,9 @@ All doors, the tailgate, the windows and the roof are shut, and an empty USB sti
 
 The driver drives, a passenger does the rest.
 
-1. Put the stick in, open Car Data and leave it on the full screen for five minutes. The passenger looks whether the road moves smoothly, then opens **Diagnostics** in the sheet, compares the speed with the car's, and taps a mark when something happens.
+1. Put the stick in, open Glance and leave it on the full screen for five minutes. The passenger looks whether the road moves smoothly, then opens **Diagnostics** in the sheet, compares the speed with the car's, and taps a mark when something happens.
 2. Open CarPlay for at least ten minutes.
-3. Park, open Car Data again and read the line about the run before, as in step 7 above. Wait 15 seconds and take the stick out.
+3. Park, open Glance again and read the line about the run before, as in step 7 above. Wait 15 seconds and take the stick out.
 
 ## What the page shows
 
@@ -108,7 +108,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 
 ## The log
 
-`CarData.log` on the stick is the last run, `CarData-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed that the app works out from it. The `[live]` numbers have the car's own average speed. A tap on **Ask the engine** while the car moves is written down as that.
+`Glance.log` on the stick is the last run, `Glance-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed that the app works out from it. The `[live]` numbers have the car's own average speed. A tap on **Ask the engine** while the car moves is written down as that.
 
 | Line | Means |
 |---|---|
@@ -170,7 +170,7 @@ Linux with clang, lld, llvm, make and uv; ImageMagick for the icons.
     git submodule update --init     once, for the kit
     make test          builds, then runs it in the simulator: every line must say PASS
     make run           by hand in the simulator, which has no car: it prints PROBLEM where the app looks for one
-    tests/car_sim.py build/pkg/cardata.exe --id 0x9A      by hand, with a car
+    tests/car_sim.py build/pkg/glance.exe --id 0x9A      by hand, with a car
     make dist          dist/: the package as a zip
 
 The build, the view program and the simulator are [sensus-kit](https://github.com/hex/sensus-kit), pinned in `kit/`.
