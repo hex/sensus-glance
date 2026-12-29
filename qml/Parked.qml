@@ -20,6 +20,10 @@ Item {
 
     Item {
         width: 748; height: 935; y: root.full ? -44 : -236
+        // Follow the car through the fade. Keep the sky and instruments level.
+        id: lakeside
+        property real lift: stage.wanted.indexOf("above ") === 0 || stage.before === "above" && stage.wanted === stage.has ? 1 - stage.up : 0
+        transform: Translate { y: (root.full ? -12 : 4) * lakeside.lift }
         Picture { id: picture; anchors.fill: parent; source: "img/p-" + parked.scene + ".png" }
         Calm { scene: parked.scene; running: parked.seen }
         Sky { parked: true; strip: !root.full; scene: parked.scene }
