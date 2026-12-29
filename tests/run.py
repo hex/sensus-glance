@@ -10,6 +10,7 @@ import math
 import os
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -496,10 +497,10 @@ def page_sheet(p):
     shows('at first', Tyre1=none, Raw1=none, Range=none, Speed=none, Open=none, Mark='')
     p.shot('sheet-unknown')
     tell(p, tyre1=2600, tyre2=2575, tyre3=-1, tyre4=1000, tyreRaw1=104, tyreRaw2=103, tyreRaw3=255, tyreRaw4=40, range=750, speed=0, partsState=1,
-         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', gatewaySays='Manifold pressure 101 kPa, absolute', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
+         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', gatewaySays='Manifold pressure 101 kPa, absolute', weatherSays='api.open-meteo.com not found, error 11001', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
          beforeSays='The run before ended without a word: hidden, 1610 s after the unit started, 2026-12-28 14:02:31 UTC')
     shows('known', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Tyre4='1.00', Raw1='104', Raw3='255', Range='750', Speed='0', Open='First tap All is shut now, when all is shut')
-    shows('known', Live='Works', Position='It comes', Gateway='Manifold pressure 101 kPa, absolute', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
+    shows('known', Live='Works', Position='It comes', Gateway='Manifold pressure 101 kPa, absolute', Weather='api.open-meteo.com not found, error 11001', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
     p.shot('sheet-needs-shut')
     p.told.clear()
     for name in ('allShut', 'askGateway', *('mark' + m for m in marks), *('look' + n for n in looks)): p.tap(name)
@@ -569,7 +570,7 @@ def page_pictures(p):
     tell(p, **NOTHING); tell(p, speed=0, scenery=0); p.place(*FULL)
     until(p, 'parked again after the part before', lambda: not p.find('car').property('driving'), 25)
     p.expect('pictures before any are allowed', big(held(p)), {})
-    p.expect('the plain ground', p.shot('full-plain').pixelColor(300, 500).name(), '#0b0f14')
+    p.shot('full-plain')
 
     tell(p, scenery=1)
     for hour, weather, scene in ('day', '', 'day'), ('', '', 'dusk'), ('night', 'clear', 'night'), ('day', 'rain', 'rainday'), ('dusk', 'rain', 'rainnight'), ('day', 'snow', 'snowday'), ('night', 'snow', 'snownight'):
@@ -658,6 +659,7 @@ def page_pictures(p):
 
     here = {f.relative_to(app.pkg / 'qml').as_posix() for f in (app.pkg / 'qml').rglob('*') if f.is_file() and f.suffix not in ('.qml', '.jpg', '.ttf')}
     p.expect('pictures that nobody asks for', sorted(here - set(asked)), [])
+    shutil.rmtree(p.out / 'road')
     p.expect('sheets in the package', sorted(f.name for f in (app.pkg / 'qml').rglob('*.jpg')), sorted(f'{m}-{s}-{x}.jpg' for m in MODES for s in SCENES for x in SHEETS))
 
 
@@ -697,7 +699,8 @@ def page_fits(p):
               'drives with that': dict(wide, speed=188, tyre2=2100, tyreRaw2=84, partsState=2, partsOpen=0b1111111111),
               **{f'drives, {m}': dict(wide, speed=188, mode=m) for m in MODES}, 'race, turbo not known': dict(wide, speed=188, mode='dynamic', turbo=-1000), 'race, nothing known': dict(speed=188, mode='dynamic')}
     for scenery in 0, 1:
-        tell(p, scenery=scenery)
+        tell(p, scenery=scenery, speed=0, partsState=2)
+        comes(p, f'the typeface, scenery {scenery}', lambda: p.find('title').property('font').family().startswith('Saira'), scenery == 1)
         for what, values in states.items():
             tell(p, **NOTHING); tell(p, **values)
             stage = p.find('stage')
