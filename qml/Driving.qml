@@ -113,6 +113,10 @@ Item {
         Sky { scene: drive.scene; place: drive.mode; visible: dark && root.full }
         Ground { mode: drive.mode; painted: !drive.rough && !drive.snow; bright: !drive.dark; beam: drive.beam; wave: drive.wave }
         Weather { kind: drive.rain ? "rain" : drive.snow ? "snow" : "clear"; metres: drive.metres; seconds: drive.seconds; pace: drive.pace; night: drive.night }
+        // On a dry road, the dark spot under each rear tyre.
+        Repeater { model: drive.rain || drive.snow ? 0 : 2
+            Picture { x: (index ? 532 : 210) - width / 2; y: 672 - height / 2; width: 148; height: 56; source: "img/contact.png"; opacity: 1 - drive.through; visible: opacity > 0 }
+        }
         // Too little air: a light on the road at that corner.
         Picture {
             id: spot
