@@ -4,7 +4,7 @@
 
 Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 with Qt 5.1).
 
-**2026.12.2, simulator only.** Nobody has tried it in a car yet.
+**2026.12.3, simulator only.** 2026.12.2 ran in one car, an XC40 with an IHU 3.2. Its tile took taps, its full screen took none. This version logs the touches, to find out why.
 
 ![Three screens: a front left tyre that is low, the car parked at dusk with all closed, and the drive in the Comfort look](images/hero.webp)
 
@@ -25,7 +25,7 @@ You need [Homebrew](https://github.com/aaayd/SPAppstore) on the unit, an IHU 3.2
 
 New versions show up there as updates. With **Update in the background** in Homebrew's settings, which is off at first, the car installs them by itself when it starts. Each one is the full download again.
 
-Without internet in the car, Homebrew also installs from a stick (**Repositories**, **Install from USB**), but takes only a `.vbf` there. Its own `tools/deploy-vbf.py` makes one out of the unzipped package, for this app one of 188 MB, and Homebrew wants three times that as free space. Nobody has tried either way in a car yet.
+Without internet in the car, Homebrew also installs from a stick (**Repositories**, **Install from USB**), but takes only a `.vbf` there. Its own `tools/deploy-vbf.py` makes one out of the unzipped package, for this app one of 188 MB, and Homebrew wants three times that as free space. This way worked in one car, an XC40 with an IHU 3.2. Nobody has tried the download over the internet in a car yet.
 [What changed in each version](CHANGELOG.md).
 
 ## The parked session, about 10 minutes
@@ -110,7 +110,7 @@ It never asks by itself, and never again without another tap. It does not change
 The app asks [Open-Meteo](https://open-meteo.com/) for the weather where the car is, so that the page can show the sky and the light that are really outside, and the temperature.
 **What goes out:** the position in tenths of a degree, which is about ten kilometres, and nothing else about you or the car. No key and no name. As with any connection, the request shows the internet address it comes from.
 **When:** only while the app is on the screen, for the first time some ten seconds after its pictures, then every 30 minutes, or 5 minutes after a failure. Without a position it does not ask.
-**How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. If the unit's firewall blocks the lookup of the name or the connection all the same (error 10013), the app adds a rule there, once in a run, and asks again. The rule is for this app only, for HTTPS (TCP 443) and the lookup of names (UDP 53), and it goes when the app ends. If that does not help either, the weather stays unknown. Nobody has tried any of this in a car.
+**How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. If the unit's firewall blocks the lookup of the name or the connection all the same (error 10013), the app adds a rule there, once in a run, and asks again. The rule is for this app only, for HTTPS (TCP 443) and the lookup of names (UDP 53), and it goes when the app ends. If that does not help either, the weather stays unknown. Whether any of this works in a car is not known yet.
 
 The page shows no weather that is more than two hours old. Day, dusk and night on the page go by the sun, and dusk is the half hour before and after sunrise and sunset. Their times come with the weather. While there is none, the app works out the hour by itself, from the position and the time of the satellites. Without a position the page shows dusk, or night when the car says that it is night.
 The app also works out where the moon stands and its phase, in the same way.

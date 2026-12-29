@@ -2,16 +2,16 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
-## Next version
+## 2026.12.3
 
 - Simulator only.
-- The log says which touches reach the app and what on the page takes them, for the open tile and for the full screen. The first car that ran the app, with an IHU 3.2, took no taps on the full screen, and the log could not say why.
+- The log says which touches reach the app and what on the page takes them, for the open tile and for the full screen. In the first car that ran the app, an XC40 with an IHU 3.2, the full screen of 2026.12.2 took no taps, and its log has no lines for touches.
 - A second round button on the tile, until the car drives: it opens **All is shut now**, **Ask the engine**, the marks and the states of **Diagnostics** on the tile itself, without the full screen.
 - **Profile**, a fourth part of the sheet: model, trim and colour, chosen by hand, the model year, and the car's own codes for its equipment, as numbers. For the year the app reads the tenth character of the VIN, and nothing of the VIN is in the log or in a file.
 
 ## 2026.12.2
 
-- Simulator only.
+- It ran in one car, an XC40 with an IHU 3.2: the tile took taps, the full screen took none.
 - The car has four colours to choose from under **Appearance**: White, Blue, Graphite and Sage. They are not Volvo's exact paints, and from above the open doors and some edges stay white for now.
 - The gauge in Comfort and Eco glows less.
 - On a dry road each rear tyre has a dark spot under it, so the car sits on the road better.
