@@ -15,7 +15,7 @@ Item {
                 id: swatch
                 objectName: "paint" + modelData
                 property bool selected: root.paintIndex === index
-                width: 174; height: 142
+                width: 696 / root.finishes.length; height: 142
                 Item {
                     id: chip
                     anchors.fill: parent

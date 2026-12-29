@@ -23,11 +23,6 @@ Item {
     signal askGateway()                     // ask the engine once, through the car's gateway
     signal wantsLook(string mode)           // one of the four words of mode
     signal wantsPaint(int choice)           // the place of a colour in finishes
-    property int paintIndex: 0              // 0: the pictures as they are
-    property int paintSaved: 1              // 0: the disk did not take the choice
-    // Keep these indices stable for the saved preference.
-    property var finishes: ["White", "Blue", "Graphite", "Sage"]
-    property var paints: ["#e6e9ed", "#06457b", "#202933", "#477467"]
     signal wantsRoad(string name)           // its sheets, such as "comfort-day"; "" when no road is needed
     signal stands(int much)                 // of the scenery, on the screen: 0 nothing, 1 the pictures, 2 the moving road too
 
@@ -51,6 +46,8 @@ Item {
     property int gearbox: -1000
     property int lamps: -1                  // 1: the headlamps are on
     property string mode: "comfort"         // comfort, eco, dynamic, offroad: the look
+    property int paintIndex: 0              // the car's colour, a place in finishes; 0: the pictures as they are
+    property int paintSaved: 1              // 0: the disk did not take the choice
     property string hour                    // day, dusk, night
     property string weather                 // clear, rain, snow
     property int moonHeight: -1000          // degrees above the horizon; -1000: nobody knows where it stands, as for the next three
@@ -74,6 +71,9 @@ Item {
     property string shutSays                // what became of the last allShut
 
     property var partNames: ["Door 1", "Door 2", "Door 3", "Door 4", "Tailgate", "Window 1", "Window 2", "Window 3", "Window 4", "Roof"]
+    // The colours of the car. data\paint keeps the place in the list: add at the end only, and raise PAINT_COUNT in host/app.c.
+    property var finishes: ["White", "Blue", "Graphite", "Sage"]
+    property var paints: ["#e6e9ed", "#06457b", "#202933", "#477467"]
 
     function number(n) { return n < 0 ? "\u2013" : "" + n }
     function bar(n) { return n < 0 ? "\u2013" : (Math.round(n / 10) / 100).toFixed(2) }

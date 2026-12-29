@@ -128,11 +128,9 @@ Item {
             width: rear ? 300 : 210; height: width * 0.36; x: (rear ? east ? 527 : 217 : east ? 467 : 276) - width / 2; y: (rear ? 674 : 519) - height / 2
             source: "img/glow.png"
         }
-        Picture { x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean; width: 720 * 748 / 1280; height: 700 * 748 / 1280; source: "car/" + drive.name + ".png"; opacity: 1 - 0.66 * drive.through }
-        BodyPaint {
-            panel: "rear"; scene: drive.scene; strength: 1 - drive.through
-            x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean
-            width: 720 * 748 / 1280; height: 700 * 748 / 1280
+        Picture { x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean; width: 720 * 748 / 1280; height: 700 * 748 / 1280; source: "car/" + drive.name + ".png"; opacity: 1 - 0.66 * drive.through
+            // In the picture, which moves with the road: Qt 5.1 paints a canvas again each time its own place changes.
+            BodyPaint { panel: "rear"; scene: drive.scene; strength: 1 - drive.through; anchors.fill: parent }
         }
         Shine { mode: drive.mode; scene: drive.scene; y: drive.bodyY; rotation: drive.bodyLean; width: 748; height: 935; at: drive.step; soft: drive.soft; opacity: 1 - drive.through; visible: opacity > 0 }
         Picture { x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean; width: 720 * 748 / 1280; height: 700 * 748 / 1280; source: drive.through > 0 ? "car/glass.png" : ""; opacity: drive.through }

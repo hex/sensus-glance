@@ -711,7 +711,7 @@ ICONS = {f'img/{n}{end}.png' for n in ('mark', 'more', 'close') for end in ('', 
 MODES, SCENES = ('comfort', 'eco', 'dynamic', 'offroad'), ('day', 'dusk', 'night', 'rainday', 'rainnight', 'snowday', 'snownight')
 SHEETS = ('a', 'b', 'as0', 'as1', 'bs0', 'bs1')                 # of one road
 NOTHING = dict(tyre1=-1, tyre2=-1, tyre3=-1, tyre4=-1, tyreRaw1=-1, tyreRaw2=-1, tyreRaw3=-1, tyreRaw4=-1, range=-1, speed=-1, fuelNow=-1, fuelAverage=-1, heading=-1,
-               outside=-100, turbo=-1000, coolant=-1000, gearbox=-1000, lamps=-1, mode='comfort', hour='', weather='', partsState=0, partsOpen=0,
+               outside=-100, turbo=-1000, coolant=-1000, gearbox=-1000, lamps=-1, mode='comfort', paintIndex=0, paintSaved=1, hour='', weather='', partsState=0, partsOpen=0,
                moonHeight=-1000, moonDirection=-1000, moonPhase=-1000, moonTilt=-1000)
 FULL, TILE, HIDDEN = (10, 56, 748, 856, 1), (8, 499, 748, 397, 0), (10, 56, 0, 856, 1)
 
@@ -942,6 +942,7 @@ def page_tabs(p):
     for finish in ('Blue', 'Graphite', 'Sage', 'White'): press(p, 'paint' + finish)
     p.expect('told to the program by the colours', p.told, [('wantsPaint', n) for n in (1, 2, 3, 0)])
     p.expect('the colour, until the program sets it', p.get('paintIndex'), 0)
+    tell(p, paintSaved=0)
     p.wait(300)
     fits(p, 'Appearance'); p.shot('sheet-appearance')
     press(p, 'tabOverview')
@@ -1015,7 +1016,7 @@ def page_pictures(p):
     p.expect('pictures before any are allowed', big(held(p)), {})
     p.shot('full-plain')
 
-    tell(p, scenery=1)
+    tell(p, scenery=1, paintIndex=1)                            # a colour, so that each scene paints its bodywork
     for hour, weather, scene in ('day', '', 'day'), ('', '', 'dusk'), ('night', 'clear', 'night'), ('day', 'rain', 'rainday'), ('dusk', 'rain', 'rainnight'), ('day', 'snow', 'snowday'), ('night', 'snow', 'snownight'):
         tell(p, hour=hour, weather=weather)
         up(p, f'parked, {scene}', [f'img/p-{scene}.png'], watch)

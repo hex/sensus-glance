@@ -23,6 +23,7 @@ Item {
     onLiveChanged: if (live && stage.before === "parked") up.restart()
     NumberAnimation { id: up; target: above; property: "rise"; from: 0; to: 1; duration: 840; easing.type: Easing.OutCubic }
     function swing(i) { return doors.count > i && doors.itemAt(i) ? doors.itemAt(i).swing : 0 }
+    function ajar(i) { return swing(i) > 0.05 }
     property real cabinLight: Math.max(swing(0), swing(1), swing(2), swing(3), lid.raised)
     property real lamps: car.lamps ? 1 : 0
     Behavior on lamps { NumberAnimation { duration: 350 } }
@@ -83,15 +84,14 @@ Item {
             Repeater { model: 4
                 Item {
                     property var box: [index % 2 ? 375 : 0, index > 1 ? 543 : 320, 165, index > 1 ? 177 : 223]
-                    property bool bare: doors.itemAt(index) !== null && doors.itemAt(index).swing > 0.05
+                    property bool bare: above.ajar(index)
                     Piece { box: parent.box; source: "bare"; visible: parent.bare }
                     Piece { box: parent.box; source: "shut"; visible: !parent.bare }
                 }
             }
             BodyPaint {
                 panel: "above"; width: 540; height: 960
-                opened: (above.swing(0) > 0.05 ? 1 : 0) | (above.swing(1) > 0.05 ? 2 : 0) |
-                        (above.swing(2) > 0.05 ? 4 : 0) | (above.swing(3) > 0.05 ? 8 : 0)
+                opened: (above.ajar(0) ? 1 : 0) | (above.ajar(1) ? 2 : 0) | (above.ajar(2) ? 4 : 0) | (above.ajar(3) ? 8 : 0)
             }
             // The open roof picture covers the rain on the sliding pane.
             Picture { x: 105; y: 110; width: 330; height: 540; source: above.wet ? "img/above/beads.png" : "" }

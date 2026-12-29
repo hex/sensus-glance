@@ -3,22 +3,21 @@
 import QtQuick 2.0
 
 Canvas {
-    id: finish
     property string panel
     property string scene
     property int opened: 0
     property real strength: 1
     property int choice: root.paintIndex
-    visible: choice > 0 && choice < root.paints.length
+    visible: choice > 0 && opacity > 0
     opacity: strength * (scene.indexOf("night") >= 0 ? 0.32 : scene === "dusk" ? 0.43 : scene.indexOf("snow") === 0 ? 0.49 : 0.70)
     onChoiceChanged: requestPaint()
     onOpenedChanged: requestPaint()
     onVisibleChanged: if (visible) requestPaint()
     onPaint: {
+        if (!visible) return                // before the context, which takes memory for the whole canvas
         var g = getContext("2d")
         g.reset()
         g.clearRect(0, 0, width, height)
-        if (!visible) return
         g.fillStyle = root.paints[choice]
         function gloss(start, end) {
             var colour = root.paints[choice]
@@ -72,7 +71,6 @@ Canvas {
             g.fillStyle = fade
             g.fillRect(0, 0, 720, 700)
         } else if (panel === "above") {
-            g.scale(width / 540, height / 960)
             shape([[94,320],[94,170],[104,111,200,89],[333,89],[428,108,443,178],[446,320],
                    [420,320],[401,260,270,259],[142,259,120,320]])
             for (var side = 0; side < 2; side++) {
@@ -86,7 +84,6 @@ Canvas {
             }
             shape([[154,834],[267,863,386,834],[386,850],[270,896,154,850]])
         } else if (panel === "lid") {
-            g.scale(width / 540, height / 220)
             shape([[91,0],[136,0],[145,36],[134,89],[109,79],[103,39],[94,61]])
             shape([[449,0],[404,0],[395,36],[406,89],[431,79],[437,39],[446,61]])
             shape([[155,122],[268,134,385,122],[398,150],[392,185],[270,215,148,185],[142,151]])
