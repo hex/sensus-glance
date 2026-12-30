@@ -10,9 +10,9 @@ Column {
     // while one is asked for, or on its way, nothing holds them up
     property string reason: ["The server answers", "Asked, nothing yet", "Asked again, nothing yet"].indexOf(root.packsSays) < 0 ? root.packsSays : ""
     visible: root.scenery === 0 && (!taken || root.stillsHave < root.stillsAll)
-    x: 64; width: 620; spacing: 9
+    x: 20; width: 708; spacing: 9                      // as wide as the rows of the sheet: the longest reason has 55 letters, and the unit's own typeface may be wider than a PC's
 
-    Say { objectName: "missingTitle"; width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 32; text: missing.taken ? "Loading the pictures" : "This unit takes no pictures" }
+    Say { objectName: "missingTitle"; width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 32; text: !missing.taken ? "This unit takes no pictures" : missing.reason ? "Pictures are missing" : "Loading the pictures" }
     Say { objectName: "missingMuch"; visible: missing.taken; width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 27; color: look.soft; text: root.megabytes(root.stillsHave, root.stillsAll) }
     Rectangle {
         id: line

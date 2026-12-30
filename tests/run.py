@@ -785,6 +785,7 @@ def packs_refused():
         name = f'refused-{what}'
         with AT_ONCE: log, bad, _ = own.unit(name, f'{FETCHES} {scenes},answer --pause 14,{later} --exit-after {later + 26}')
         bad += unlike(f'{what}: the requests', fetched(log, packs), asked) + unlike(f'{what}: the packs', packs_there(own, name, dict((f'{n}.pack', b) for n, b in packs)), sorted(f'{packs[i][0]}.pack' for i in set(asked) - set(left_out)))
+        if set(asked) == set(range(len(packs))): bad += unlike(f'{what}: what the page gets at the end', gets(log, 'packsSays')[-1:], [REFUSED])
         return bad + unlike(f'{what}: what the log says', [t for t in lines_with(log, '[packs]') if t.startswith('state')], [*failures]) + lacks(log, '--exit-after reached')
 
     three = 'state 6, error 0, status 404', 'state 6, error 0, status 302', 'state 6, error 0, status 200'
@@ -1316,6 +1317,7 @@ SHEETS = ('a', 'b', 'as0', 'as1', 'bs0', 'bs1')                 # of one road
 NOTHING = dict(tyre1=-1, tyre2=-1, tyre3=-1, tyre4=-1, tyreRaw1=-1, tyreRaw2=-1, tyreRaw3=-1, tyreRaw4=-1, range=-1, speed=-1, fuelNow=-1, fuelAverage=-1, heading=-1,
                outside=-100, turbo=-1000, coolant=-1000, gearbox=-1000, lamps=-1, mode='comfort', paintIndex=0, paintSaved=1, hour='', weather='', partsState=0, partsOpen=0,
                moonHeight=-1000, moonDirection=-1000, moonPhase=-1000, moonTilt=-1000, picturesTaken=1, picturesHave=0, picturesAll=0, stillsHave=0, stillsAll=0, packsSays='')
+REFUSED = 'The server refused the rest. Next try at the next start'     # the longest that host/sources.c says of the pictures
 FULL, TILE, HIDDEN = (10, 56, 748, 856, 1), (8, 499, 748, 397, 0), (10, 56, 0, 856, 1)
 
 
@@ -1414,13 +1416,13 @@ def page_words(p):
     says('tyres 2 and 3 low', '2 tyres are low', 'Parked', speed=0, tyre2=2000, tyreRaw2=80, tyre3=2100, tyreRaw3=84)
 
     # while pictures are missing the middle of the page says so, and only then: not when there are none for another reason
-    title, much, stick = 'Loading the pictures', '3 of 11 MB', 'Or copy the folder Glance-pictures to a USB stick'
+    title, held, much, stick = 'Loading the pictures', 'Pictures are missing', '3 of 11 MB', 'Or copy the folder Glance-pictures to a USB stick'
     missing, network = dict(speed=0, stillsHave=3180, stillsAll=10551), 'raw.githubusercontent.com not found, error 11001'
     for what, values, words, bar in (
             ('all is there', dict(speed=0, stillsHave=10551, stillsAll=10551), [], None), ('a picture is missing, and the others are shown', dict(missing, scenery=1), [], None),
             ('they come', dict(missing, packsSays='The server answers'), [title, much, stick], 0.3), ('asked', dict(missing, packsSays='Asked, nothing yet'), [title, much, stick], 0.3),
-            ('asked again', dict(missing, packsSays='Asked again, nothing yet'), [title, much, stick], 0.3), ('there is a reason', dict(missing, packsSays=network), [title, much, network, stick], 0.3),
-            ('missing in the drive', dict(missing, speed=84, packsSays=network), [title, much], None),
+            ('asked again', dict(missing, packsSays='Asked again, nothing yet'), [title, much, stick], 0.3), ('there is a reason', dict(missing, packsSays=network), [held, much, network, stick], 0.3),
+            ('they come in the drive', dict(missing, speed=84, packsSays='The server answers'), [title, much], None), ('a reason in the drive', dict(missing, speed=84, packsSays=network), [held, much], None),
             ('none are taken', dict(missing, picturesTaken=0, packsSays='Not asked yet'), ['This unit takes no pictures'], None), ('none are taken in the drive', dict(speed=84, picturesTaken=0), ['This unit takes no pictures'], None)):
         tell(p, **NOTHING); tell(p, **{'scenery': 0, **values})
         for place in TILE, FULL:
@@ -1557,7 +1559,7 @@ def page_sheet(p):
     shows('known', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Tyre4='1.00', Raw1='104', Raw3='255', Range='750', Speed='0', Open='First tap All is shut now, when all is shut')
     shows('known', Live='Works', Position='It comes', Motion='It comes and fits the position', Weather='api.open-meteo.com not found, error 11001', Pictures='31 of 42 MB. The server answers', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
     p.shot('sheet-needs-shut')
-    tell(p, packsSays='What is missing was refused, and waits for the next run')
+    tell(p, packsSays=REFUSED)
     p.expect('a long reason is cut', p.find('fullPictures').property('truncated'), False)
     p.expect('the lines of a long reason', p.find('fullPictures').property('lineCount'), 2)
     p.told.clear()
@@ -1885,11 +1887,11 @@ def page_torn(p):
 def page_fits(p):
     """What the unit's own typeface may do: words out of the frame, over each other, too small. And buttons that are too small for a finger."""
     wide = dict(tyre1=2600, tyre2=2575, tyre3=2700, tyre4=2650, tyreRaw1=104, tyreRaw2=103, tyreRaw3=108, tyreRaw4=106, range=1040, fuelNow=248, fuelAverage=108, heading=225, outside=-18, coolant=104, gearbox=112, turbo=-40)
+    missing = dict(stillsHave=3180, stillsAll=10551, packsSays=REFUSED)
     states = {'nothing known': {}, 'needs a baseline': dict(speed=0, partsState=1), 'parked': dict(wide, speed=0, partsState=2),
               'low and open': dict(wide, speed=0, tyre2=2100, tyreRaw2=84, partsState=2, partsOpen=0b1111111111), 'one open': dict(wide, speed=0, partsState=2, partsOpen=0b0000000010),
               'drives with that': dict(wide, speed=188, tyre2=2100, tyreRaw2=84, partsState=2, partsOpen=0b1111111111),
-              'pictures missing': dict(wide, speed=0, partsState=2, stillsHave=3180, stillsAll=10551, packsSays='What is missing was refused, and waits for the next run'),
-              'pictures missing, drives': dict(wide, speed=188, stillsHave=3180, stillsAll=10551), 'no pictures taken': dict(wide, speed=0, partsState=2, picturesTaken=0),
+              'pictures missing': dict(wide, **missing, speed=0, partsState=2), 'pictures missing, drives': dict(wide, **missing, speed=188), 'no pictures taken': dict(wide, speed=0, partsState=2, picturesTaken=0),
               **{f'drives, {m}': dict(wide, speed=188, mode=m) for m in MODES}, 'race, turbo not known': dict(wide, speed=188, mode='dynamic', turbo=-1000), 'race, nothing known': dict(speed=188, mode='dynamic')}
     for scenery in 0, 1:
         tell(p, scenery=scenery, speed=0, partsState=2)
@@ -1902,6 +1904,7 @@ def page_fits(p):
                 until(p, f'it is up, {what}', lambda: stage.property('has') == stage.property('wanted') and stage.property('up') == scenery)
                 p.wait(700)                                     # the numbers come in
                 fits(p, f'{what}, {"tile" if place is TILE else "full"}, {"Saira" if scenery else "the own typeface"}')
+                if what == 'pictures missing': p.expect(f'the lines of the longest reason, {"tile" if place is TILE else "full"}, scenery {scenery}', p.find('missingReason').property('lineCount'), 1)
                 p.shot(f'fits-{scenery}-{what.replace(" ", "-").replace(",", "")}-{"tile" if place is TILE else "full"}')
             if values.get('speed') == 188:
                 tell(p, speed=0)

@@ -426,7 +426,7 @@ const Weather *source_weather(unsigned *now)
 /* ---- PACKS: fetch.c's requests for the packs of pictures that are not on the disk yet, one after the other ---- */
 
 enum { PACKS_LOOK_MS = 200, REFUSED_ROW = 3, ROOM_S = 10 /* from one look at a full disk to the next */ };
-static const wchar_t ALL_THERE[] = L"All pictures are there", NO_ROOM[] = L"Not asked: too little room on the disk", ALL_REFUSED[] = L"What is missing was refused, and waits for the next run";
+static const wchar_t ALL_THERE[] = L"All pictures are there", NO_ROOM[] = L"Not asked: too little room on the disk", ALL_REFUSED[] = L"The server refused the rest. Next try at the next start";
 static struct {
   RoadName wanted, ahead;                                /* by the page: these come after the still pictures */
   int pack;                                              /* the one that is under way */
