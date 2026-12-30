@@ -2,6 +2,7 @@
 // The car from above, for what stands open: each door swings on its hinge, the lid rises, open windows and the open roof show the
 // inside. The front points to the left, as in the picture of the parked car.
 import QtQuick 2.0
+import "Maths.js" as Maths
 
 Item {
     id: above
@@ -44,14 +45,14 @@ Item {
         // Rain lands on the ground, under the car and its shadows.
         Repeater { model: above.wet ? 22 : 0
             Picture {
-                property real seed: (index * 0.618034) % 1
-                property real run: above.seconds / (0.65 + 0.48 * seed) + (index * 0.38197) % 1
+                property real seed: Maths.rest(index * 0.618034, 1)
+                property real run: above.seconds / (0.65 + 0.48 * seed) + Maths.rest(index * 0.38197, 1)
                 property int turn: Math.floor(run)
                 property real part: run - turn
                 source: "img/above/ripple.png"
                 width: (8 + 24 * part) * (0.7 + 0.5 * seed); height: width
                 x: (index * 131 + turn * 277) % 748 - width / 2
-                y: 120 + (index * 211 + turn * 389) % (above.height - 230) - height / 2
+                y: 120 + Maths.rest(index * 211 + turn * 389, above.height - 230) - height / 2
                 rotation: index * 137 + turn * 53
                 opacity: Math.min(1, part * 8) * (1 - part)
             }
@@ -132,15 +133,15 @@ Item {
     // From above the flakes recede as they drift across the roof.
     Repeater { model: above.white ? 46 : 0
         Picture {
-            property real seed: (index * 0.618034) % 1
-            property real run: above.seconds / (1.8 + 1.8 * seed) + (index * 0.41421) % 1
+            property real seed: Maths.rest(index * 0.618034, 1)
+            property real run: above.seconds / (1.8 + 1.8 * seed) + Maths.rest(index * 0.41421, 1)
             property int turn: Math.floor(run)
             property real part: run - turn
             source: "img/drop.png"
             width: (6 + 6 * seed) * (1 - 0.65 * part); height: width * 1.65
             x: (index * 131 + turn * 277) % 810 - 55 + (30 + 26 * seed) * part
-            y: (index * 211 + turn * 389) % above.height + 8 * Math.sin(run * 5 + index)
-            rotation: 65 + 24 * Math.sin(index + run * 3)
+            y: Maths.rest(index * 211 + turn * 389, above.height) + 8 * Maths.sine(run * 5 + index)
+            rotation: 65 + 24 * Maths.sine(index + run * 3)
             opacity: 0.82 * Math.min(1, part * 6) * (1 - part) * (y < 125 || y > above.height - 115 ? 0.25 : 1)
         }
     }

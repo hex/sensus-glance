@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // A compass on the ground around the car: up is where the car goes.
 import QtQuick 2.0
+import "Maths.js" as Maths
 
 Item {
     id: rose
@@ -13,8 +14,8 @@ Item {
         Item {
             property real a: (index * 15 - rose.heading) * Math.PI / 180
             property bool main: index % 6 === 0
-            property real up: Math.cos(a)
-            x: 374 + Math.sin(a) * rose.rx; y: 14 - up * rose.rx * rose.flat
+            property real up: Maths.cosine(a)
+            x: 374 + Maths.sine(a) * rose.rx; y: 14 - up * rose.rx * rose.flat
             opacity: Math.max(0, Math.min(1, (0.32 - up) * 5))
             Rectangle { visible: !parent.main; width: index % 3 === 0 ? 7 : 4; height: width * 0.6; radius: height / 2; x: -width / 2; y: -height / 2; color: look.accent; opacity: index % 3 === 0 ? 1 : 0.6 }
             Picture { visible: parent.main; width: 120; height: 64; x: -60; y: -32; source: "img/glow.png"; opacity: 0.5 }

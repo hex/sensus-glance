@@ -2,6 +2,7 @@
 // The car on the road, from behind. The road, the camera and the light on the ground follow the look. Until the program has unpacked the sheets
 // of the moving road, and on a unit that does not take them, the road stands still.
 import QtQuick 2.0
+import "Maths.js" as Maths
 
 Item {
     id: drive
@@ -50,7 +51,7 @@ Item {
     property real metres: 0                    // the same without an end
     property real seconds: 0
     property real turned: 0                    // of the tyres, in pictures: 64 in a turn, a tyre rolls 2.21 m in one
-    property real step: gone / (rough ? 0.4 : 1) % 30                    // which picture of the loop
+    property real step: Maths.rest(gone / (rough ? 0.4 : 1), 30)         // which picture of the loop
     property real soft: Math.max(0, Math.min(1, (pace * 3.6 - 30) / 35))      // the shutter: 0 up to 30 km/h, 1 from 65
     property real blur: Math.max(0, Math.min(1, (pace * 3.6 - 2) / 8))        // of the tread, from 2 to 10 km/h
     property real beat: 0
@@ -58,7 +59,7 @@ Item {
     NumberAnimation on beat { from: 0; to: 1; duration: 1000; loops: Animation.Infinite; running: drive.seen && (drive.pace > 0 || drive.rain || drive.snow) }
     onBeatChanged: {
         var now = Date.now(), t = Math.max(0, Math.min(0.25, (now - last) / 1000)), way = t * pace     // the unit may set its clock back
-        last = now; seconds += t; metres += way; gone = (gone + way) % 60; turned = (turned + way * 28.94) % 16
+        last = now; seconds += t; metres += way; gone = Maths.rest(gone + way, 60); turned = Maths.rest(turned + way * 28.94, 16)
         for (var rest = t; rest > 0; rest -= 0.008) ride(Math.min(rest, 0.008))
     }
     // The wheels follow the ground, the springs keep most of it from the body, which rises and leans slowly.
@@ -73,7 +74,7 @@ Item {
     property real bump: rough ? 2.0 : 0.5
     property real bodyY: -body * bump * 1.6
     property real bodyLean: lean * (rough ? 0.34 : 0.10)
-    function ground(s, side) { return 0.34 * Math.sin(s * 0.349 + side * 0.5) + 0.22 * Math.sin(s * 0.203 + side * 0.9) + 0.26 * Math.sin(s * 1.31 + side * 1.9) + 0.18 * Math.sin(s * 2.9 + side * 2.6) }
+    function ground(s, side) { return 0.34 * Maths.sine(s * 0.349 + side * 0.5) + 0.22 * Maths.sine(s * 0.203 + side * 0.9) + 0.26 * Maths.sine(s * 1.31 + side * 1.9) + 0.18 * Maths.sine(s * 2.9 + side * 2.6) }
     function ride(t) {
         var s = metres * (rough ? 2.2 : 1)
         rough1 = ground(s, 0); rough2 = ground(s, 1); rough3 = ground(s + 2.702, 0); rough4 = ground(s + 2.702, 1)
@@ -140,7 +141,7 @@ Item {
             light: drive.rough && !drive.snow ? "mud-" + (drive.scene === "dusk" ? "dusk" : drive.night ? "night" : "day") : drive.scene === "snowday" ? "snow" : drive.night ? "night" : drive.scene === "dusk" ? drive.mode === "dynamic" ? "red" : "dusk" : "day"
         }
         Spray {
-            kind: drive.rain ? "wet" : drive.snow ? "snow" : drive.rough ? "dust" : ""; run: drive.metres * 1.05 % 24; opacity: Math.max(0, Math.min(1, (drive.pace - 2) / 18))
+            kind: drive.rain ? "wet" : drive.snow ? "snow" : drive.rough ? "dust" : ""; run: Maths.rest(drive.metres * 1.05, 24); opacity: Math.max(0, Math.min(1, (drive.pace - 2) / 18))
             strength: (drive.snow ? 0.66 : drive.rain ? 0.40 : 0.5) * (drive.night ? 0.22 : drive.scene === "dusk" ? 0.42 : 1)
         }
         Weather { front: true; kind: drive.rain ? "rain" : drive.snow ? "snow" : "clear"; metres: drive.metres; seconds: drive.seconds; pace: drive.pace; night: drive.night }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // What the rear tyres throw up: water, powder, or the dust of a track. Both sides play the same pictures, far apart in time.
 import QtQuick 2.0
+import "Maths.js" as Maths
 
 Item {
     id: spray
@@ -11,7 +12,7 @@ Item {
     Repeater { model: spray.kind === "" ? 0 : 2
         Item {
             id: side
-            property real at: (spray.run + index * 11) % 24
+            property real at: Maths.rest(spray.run + index * 11, 24)
             clip: true; width: 240; height: 200; x: (index ? 526.5 : 217) - 120; y: 660 - 39
             transform: Scale { origin.x: 120; xScale: index ? 1 : -1 }
             Repeater { model: 2

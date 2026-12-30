@@ -8,6 +8,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 ## Layout
 
 - `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` comes from `kit/qml`; a file of the same name here would replace it. The top of the file describes its root properties, which `host/app.c` sets, and its signals.
+- `qml/Maths.js`: sine, cosine, power and the rest of a division, from what the unit's JavaScript engine gets right.
 - `host/`: the program's side: `page.def` names the page's signals and the function for each.
   - `app.c`: the moments of `kit/host/tile.h` (`on_start`, `on_beat`, ...), the marks, `data\shut`, and what the page is told.
   - `sources.c`: the only file that calls the car's functions in the unit's DLLs, and the only one that starts `permit.c`, `firewall.c` and `weather.c`. One table, a row for each source, each with one state.
@@ -33,6 +34,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - The position stays inside `sources.c`: not in the log, a mark, a file, or the page. Other apps can read the log. Two exceptions: the request for the weather has it in tenths of a degree, and the page gets the moon's place in whole degrees, which must not go into the log.
 - The VIN: `model_year` in `sources.c` reads its tenth character, for the model year, and nothing else of it. The page gets the year and the codes of the car's equipment; the log, a mark and a file get neither of them, nor any part of the VIN. The library's own copy of the VIN stays in the app's memory: the app does not wipe it. Ask the maintainer before more of it is read, or anything of it goes elsewhere.
 - The page shows an unknown value as a dash, never as 0 or as the last one known.
+- No file in `qml/` uses `Math.sin`, `cos`, `tan`, `log` or `pow`, or `%` on a number that may have a fraction or more than 32 bits: once the unit's engine (V8 3.15.2) has compiled a function that runs often, they come out wrong. [sensus-apps](https://github.com/Enzo-Amorim/sensus-apps/tree/main/nearby) found that in an ARM emulator. `Maths.js` has what the page needs, and the `qml` part of the tests refuses the others.
 - lysviewv2.0, car-data, car-to-ha and SPAppstore may be read for facts only: their licences do not fit this app's MIT.
 
 ## Build and test

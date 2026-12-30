@@ -2,6 +2,7 @@
 // The Polestar display, on the picture under the car: the shift lights of a racing wheel; for the rest it follows the Performance theme
 // of Volvo's driver display: italic numbers, red bands that come out of the dark, a yellow mark at the value.
 import QtQuick 2.0
+import "Maths.js" as Maths
 
 Item {
     id: dash
@@ -46,7 +47,7 @@ Item {
             // A band that rises towards the middle: red up to the value and out of black, a yellow mark at the value, white ticks below.
             function draw(g, from, to, foot, low, high) {
                 var w = to - from, at = from + w * value, i, f, x
-                function rise(x) { return low + (high - low) * Math.pow((x - from) / w, 1.3) }
+                function rise(x) { return low + (high - low) * Maths.power((x - from) / w, 1.3) }
                 function shape(end) { g.beginPath(); g.moveTo(from, foot); for (i = 0; i <= 20; i++) { x = from + (end - from) * i / 20; g.lineTo(x, foot - rise(x)) } g.lineTo(end, foot); g.closePath() }
                 shape(to); g.fillStyle = "rgba(255,255,255,0.07)"; g.fill()
                 if (value > 0.01) {

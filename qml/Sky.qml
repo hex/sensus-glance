@@ -2,6 +2,7 @@
 // The night above the road or above the parked car: stars, and the moon where it really stands, in its phase of today. At dusk a flock flies past, once.
 // The picture is 748 points wide for 140 degrees of the sky, more than a camera would see, so that the moon is there more often.
 import QtQuick 2.0
+import "Maths.js" as Maths
 
 Item {
     id: sky
@@ -13,7 +14,7 @@ Item {
     property bool dusk: scene === "dusk"
     property bool night: scene === "night"
     property var moon: root.moonHeight === -1000 ? null : ({ height: root.moonHeight, direction: root.moonDirection, phase: root.moonPhase, tilt: root.moonTilt })
-    property real side: { if (!moon) return 0; var a = (moon.direction - root.heading - (parked ? 136 : 0)) % 360; return a > 180 ? a - 360 : a < -180 ? a + 360 : a }
+    property real side: { if (!moon) return 0; var a = Maths.rest(moon.direction - root.heading - (parked ? 136 : 0), 360); return a > 180 ? a - 360 : a }
     property real moonX: 374 + side / 70 * 280
     Behavior on moonX { NumberAnimation { duration: 700; easing.type: Easing.InOutQuad } }
     property real moonY: !moon ? 0 : !parked ? 214 - Math.min(60, moon.height) * 1.15 : strip ? 276 - Math.min(60, moon.height) * 0.3 : 300 - Math.min(60, moon.height) * 2
@@ -32,7 +33,7 @@ Item {
         opacity: sky.seen ? 1 : 0; visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 900 } }
         sourceComponent: Item {
-            Picture { width: 300; height: 300; x: -150; y: -150; source: "sky/moonlight.png"; opacity: (1 - Math.cos(sky.moon.phase * Math.PI / 180)) / 2 * (sky.night ? 1 : 0.6) }
+            Picture { width: 300; height: 300; x: -150; y: -150; source: "sky/moonlight.png"; opacity: (1 - Maths.cosine(sky.moon.phase * Math.PI / 180)) / 2 * (sky.night ? 1 : 0.6) }
             Item { width: 20; height: 20; x: -10; y: -10; clip: true; rotation: sky.moon.tilt
                 Picture { property int nr: Math.round(sky.moon.phase / 6) % 60; width: 200; height: 120; x: -(nr % 10) * 20; y: -Math.floor(nr / 10) * 20; source: "sky/moon.png" } }
         }

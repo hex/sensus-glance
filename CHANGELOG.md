@@ -2,6 +2,11 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
+## Next version
+
+- Simulator only.
+- Rain, snow, birds, the moving road, the compass, the ring and the moon no longer depend on arithmetic that the unit's JavaScript engine gets wrong once it runs often. That engine did so in an ARM emulator. Nobody has seen it in a car.
+
 ## 2026.12.4
 
 - Simulator only.

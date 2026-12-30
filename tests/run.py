@@ -742,28 +742,51 @@ def weather_again():
     return side_by_side(failed, old)
 
 
-QML_RULES = (                                                   # what it is, and how it looks; the last two look into texts too
+QML_RULES = (                                                   # what it is, and how it looks; the last three look into texts too
     ('a property with that name', r'\bproperty\s+[\w.<>]+\s+((?:z|right|left|top|bottom|long|on\w*)\b)'), ('on as a name', r'(\b(?:var|function|id\s*:)\s*on\b)'),
-    ('another import than QtQuick 2.0', r'^\s*(import\s+(?!QtQuick 2\.0\s*$).+)'), ('newer JavaScript than ES5', r'(=>|`|\b(?:let|const|class)\s+\w+)'), ('text under 24 pixels', r'(pixelSize\s*:\s*(?:1?\d|2[0-3])\b(?!\.))'),
-    ('SVG', r'([\w-]*\.svg\b)'), ('JPEG', r'([\w-]*\.jpe?g\b)'))
+    ('newer JavaScript than ES5', r'(=>|`|\b(?:let|const|class)\s+\w+)'), ('text under 24 pixels', r'(pixelSize\s*:\s*(?:1?\d|2[0-3])\b(?!\.))'),
+    ('wrong in the unit, ask Maths.js', r'(\bMath\s*\.\s*(?:sin|cos|tan|log|pow)\b)'),
+    ('another import than QtQuick 2.0 and a script beside it', r'^\s*(import\s+(?!QtQuick 2\.0\s*$|"\w+\.js" as \w+\s*$).+)'), ('SVG', r'([\w-]*\.svg\b)'), ('JPEG', r'([\w-]*\.jpe?g\b)'))
+COUNTERS = {'index', 'i', 'n', 'delta', 'length'}               # these names are whole numbers everywhere in qml/, and so is what is declared as int
 
 
-def against(text):
-    """the rules that a QML text breaks, and where; what is in its comments does not count"""
+def rests(code, whole):
+    """every % in it that may get a number with a fraction: the unit gets that wrong too. The innermost brackets first, each of which then stands as a whole number, 0, or as another one, 0.5"""
+    sure = lambda t: '/' not in t and all(w.isdigit() or w.rsplit('.')[-1] in whole for w in re.findall(r'[\w.]+', t))
+    def among(text):
+        for m in re.finditer('%', text):
+            left, right = re.search(r'(?:[\w.]+\s*[*/]\s*)*[\w.]+\s*$', text[:m.start()]), re.match(r'\s*[\w.]+', text[m.end():])
+            if not left or not right or not sure(left[0]) or not sure(right[0]): yield f'{left[0].strip() if left else "?"} % {right[0].strip() if right else "?"}'
+    found = []
+    while m := re.search(r'([\w.]*)\(([^()]*)\)', code):
+        found += among(m[2])
+        code = code[:m.start()] + ('0' if m[1] in ('Math.floor', 'Math.round', 'Math.ceil') or not m[1] and sure(m[2]) else '0.5') + code[m.end():]
+    return found + list(among(code))
+
+
+def against(text, whole):
+    """the rules that a QML text or a script breaks, and where; what is in its comments does not count"""
     code = re.sub(r'("(?:\\.|[^"\\\n])*")|//[^\n]*|/\*.*?\*/', lambda m: m[1] or '', text, flags=re.S)
     bare = re.sub(r'"(?:\\.|[^"\\\n])*"', '""', code)
-    return [f'{what}: {t.strip()}' for i, (what, how) in enumerate(QML_RULES) for t in re.findall(how, code if i > 4 else bare, re.M)]
+    return [f'{what}: {t.strip()}' for i, (what, how) in enumerate(QML_RULES) for t in re.findall(how, code if i > 4 else bare, re.M)] + [f'% on a fraction, ask Maths.js: {t}' for t in rests(bare, whole)]
 
 
 def qml():
-    """no QML file has what Qt 5.1 or the unit is known not to take. First the same search in a text that breaks each rule once"""
+    """no file in qml/ has what Qt 5.1 or the unit is known not to take or to get wrong. First the same search in a text that breaks each rule"""
     sample = """import QtQuick 2.0
+import "Maths.js" as Maths
 import QtQuick.Controls 1.0   // property int left
 Item { property real right: 1; property int lefts; property bool only; function f(on) { var on = 1; let a = "let b"; return a => a }
-Text { font.pixelSize: 23; text: "a.svg" } Text { font.pixelSize: 24 } Image { source: "road-a.jpg" } /* b.jpg */ }"""
-    want = ['a property with that name: right', 'a property with that name: only', 'on as a name: var on', 'another import than QtQuick 2.0: import QtQuick.Controls 1.0',
-            'newer JavaScript than ES5: let a', 'newer JavaScript than ES5: =>', 'text under 24 pixels: pixelSize: 23', 'SVG: a.svg', 'JPEG: road-a.jpg']
-    return unlike('found in the sample', against(sample), want) + [f'{f.name}: {b}' for f in sorted((app.pkg / 'qml').rglob('*.qml')) for b in against(f.read_text(encoding='utf-8'))]
+Text { font.pixelSize: 23; text: "a.svg" } Text { font.pixelSize: 24 } Image { source: "road-a.jpg" } /* b.jpg */
+function g(a) { return Math.sin(a) + Math.sqrt(a) + Math . pow(a, 2) }
+function h(a) { return (index * 3 + a.lefts) % 8 * 1.5 + (Math.floor(a / 0.4) - 1) % (2 * index) + [index % 2 ? a : 0, "5 % a"].length }
+function k(a) { return a % 2 + index * 0.6 % 1 + (index / 3) % 4 + index % a.height + [1][0] % 2 + Math.max(index, 1) % 7 } }"""
+    want = ['a property with that name: right', 'a property with that name: only', 'on as a name: var on', 'newer JavaScript than ES5: let a', 'newer JavaScript than ES5: =>', 'text under 24 pixels: pixelSize: 23',
+            'wrong in the unit, ask Maths.js: Math.sin', 'wrong in the unit, ask Maths.js: Math . pow', 'another import than QtQuick 2.0 and a script beside it: import QtQuick.Controls 1.0', 'SVG: a.svg', 'JPEG: road-a.jpg',
+            *(f'% on a fraction, ask Maths.js: {t}' for t in ('a % 2', 'index * 0.6 % 1', '0.5 % 4', 'index % a.height', '? % 2', '0.5 % 7'))]
+    files = {f.name: f.read_text(encoding='utf-8') for f in sorted((app.pkg / 'qml').rglob('*')) if f.suffix in ('.qml', '.js')}
+    whole = COUNTERS | set(re.findall(r'\bproperty int (\w+)', ''.join(files.values()))) - set(re.findall(r'\bproperty real (\w+)', ''.join(files.values())))
+    return unlike('found in the sample', against(sample, COUNTERS | {'lefts'}), want) + [f'{name}: {b}' for name, text in files.items() for b in against(text, whole)]
 
 
 def items(item):
@@ -936,6 +959,34 @@ def page_words(p):
         p.expect(f'the one number, {what}', numbers(p, 'figure'), [want])
     tell(p, mode='comfort', partsState=2, partsOpen=0b10000, range=430)
     p.expect('drives with the tailgate open', (text_of(p, 'title'), text_of(p, 'second')), ('Tailgate open', '84 km/h, range 430'))
+
+
+def page_maths(p):
+    """What can go wrong unnoticed: a door's leaf, a wave or a drop stands a little beside its place, and that only at some angles, or after a long drive. Maths.js against Python's own
+    mathematics, over what the page asks of it: the waves of a road after 600 km, parts of 0 to 1 to the powers that a drop and a band have, and the numbers from which the drops get their places"""
+    import json
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlComponent
+    asks = QQmlComponent(p.view.engine())
+    asks.setData(b"""import QtQuick 2.0
+import "Maths.js" as Maths
+Item { property string what; property string rows: "[]"
+    property string said: JSON.stringify(JSON.parse(rows).map(function (r) { return ({ sine: Maths.sine, cosine: Maths.cosine, power: Maths.power, rest: Maths.rest })[what].apply(null, r) })) }""",
+                 QUrl.fromLocalFile(str((app.pkg / 'qml/asks.qml').resolve())))
+    maths = asks.create()
+    if not maths: p.bad.append(f'Maths.js does not load: {asks.errorString()}'); return
+    def near(what, rows, right, apart):
+        """the row that is the furthest from what is right"""
+        for name, v in ('rows', '[]'), ('what', what), ('rows', json.dumps(rows)): maths.setProperty(name, v)
+        off, row, got = max((math.inf if g is None else abs(g - right(*r)), r, g) for r, g in zip(rows, json.loads(maths.property('said')), strict=True))
+        if off > apart: p.bad.append(f'{what} of {row}: {got}, not {right(*row)}')
+    dice = random.Random(1)
+    angles = [[a * math.pi / 4 + b] for a in range(-12, 13) for b in (-1e-9, 0, 1e-9)] + [[dice.uniform(-8, 8)] for _ in range(2000)] + [[dice.uniform(-4e6, 4e6)] for _ in range(2000)]
+    near('sine', angles, math.sin, 1e-7)
+    near('cosine', angles, math.cos, 1e-7)
+    near('power', [[b, e] for e in (0.7, 1.3) for b in (0, 1e-6, 0.03, 1, *(dice.random() for _ in range(1000)))], math.pow, 1e-5)
+    near('rest', [[dice.uniform(-1e6, 1e6), b] for b in (1, 2.6, 16, 24, 30, 38, 60, 360) for _ in range(500)] + [[7, 7], [0, 60], [-7, 7]], lambda a, b: a % b, 1e-9)
+    near('rest', [[dice.randrange(1, 2147483647) * 16807, 2147483647] for _ in range(2000)], lambda a, b: a % b, 0)
 
 
 def page_drives(p):
@@ -1289,7 +1340,7 @@ def page_pictures(p):
     comes(p, 'pictures after the step back to none', lambda: big(held(p)), {})
     comes(p, 'the typeface after the step back to none', lambda: p.find('title').property('font').family().startswith('Saira'), False)
 
-    here = {f.relative_to(app.pkg / 'qml').as_posix() for f in (app.pkg / 'qml').rglob('*') if f.is_file() and f.suffix not in ('.qml', '.jpg', '.ttf')}
+    here = {f.relative_to(app.pkg / 'qml').as_posix() for f in (app.pkg / 'qml').rglob('*') if f.is_file() and f.suffix not in ('.qml', '.js', '.jpg', '.ttf')}
     p.expect('pictures that nobody asks for', sorted(here - set(asked)), [])
     shutil.rmtree(p.out / 'road')
     p.expect('sheets in the package', sorted(f.name for f in (app.pkg / 'qml').rglob('*.jpg')), sorted(f'{m}-{s}-{x}.jpg' for m in MODES for s in SCENES for x in SHEETS))
@@ -1388,7 +1439,7 @@ def page(*parts):
     return p.result()
 
 
-PAGES = {'page-drives': (page_words, page_drives, page_sheet, page_tabs), 'page-fits': (page_fits,), 'page-pictures': (page_pictures,), 'page-tile': (page_torn, page_profile, page_tile, page_touch)}
+PAGES = {'page-drives': (page_words, page_maths, page_drives, page_sheet, page_tabs), 'page-fits': (page_fits,), 'page-pictures': (page_pictures,), 'page-tile': (page_torn, page_profile, page_tile, page_touch)}
 
 
 def page_apart(name):

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Eleven birds in a loose line, far away: they cross the sky in 17 s and are gone.
 import QtQuick 2.0
+import "Maths.js" as Maths
 
 Item {
     id: flock
@@ -13,8 +14,8 @@ Item {
             id: bird
             property real t: flock.way * 17
             property real big: 17 - 7 * flock.way                          // they fly away from us
-            property bool glides: Math.sin(t * 0.8 + index * 2.3) > 0.55
-            x: 790 - 900 * flock.way + modelData[0] * big / 13 + 3 * Math.sin(t * 0.9 + index); y: 176 - 64 * Math.sin(flock.way * 2.1) + modelData[1] * big / 17 + 2 * Math.sin(t * 1.3 + index * 1.7)
+            property bool glides: Maths.sine(t * 0.8 + index * 2.3) > 0.55
+            x: 790 - 900 * flock.way + modelData[0] * big / 13 + 3 * Maths.sine(t * 0.9 + index); y: 176 - 64 * Maths.sine(flock.way * 2.1) + modelData[1] * big / 17 + 2 * Maths.sine(t * 1.3 + index * 1.7)
             width: big; height: big; clip: true
             Picture { width: bird.big * 8; height: bird.big; x: -(bird.glides ? 1 : Math.floor(bird.t * 26 + modelData[2]) % 8) * bird.big; source: "sky/bird.png"; opacity: 0.86 }
         }
