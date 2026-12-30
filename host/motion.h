@@ -18,7 +18,12 @@ typedef struct {
   int believed, row;                                     /* row: of places that speak against believed */
   int steady_kmh, steady_degrees;
   unsigned steady;                                       /* since when kmh and degrees have been about these */
+  unsigned stood;                                        /* since when it says 0 */
+  int drives;                                            /* places in a row at 20 km/h or more while it says 0 */
+  double own_m, places_m;                                /* how far the car went by its numbers and by the places, since both have come without a pause */
+  int turns, along;                                      /* places with a heading since then, and those of them that its direction fitted */
 } Told;
+typedef struct { int known, percent, length, direction; } Fit;       /* known: the way is long enough to tell. percent: its way, of the position's. length, direction: they fit */
 
 void told_add(Told *t, unsigned both, unsigned now_ms);  /* both: the speed in the upper half, the direction in the lower */
 void told_weigh(Told *t, const Motion *m, unsigned now_ms); /* after each place that motion_add took */
@@ -26,3 +31,4 @@ int told_comes(const Told *t, unsigned now_ms);          /* a number that a car 
 int told_counts(const Told *t, unsigned now_ms);         /* and it is believed: the next two give the car's own */
 Speed told_speed(const Told *t, const Motion *m, unsigned now_ms); /* the car's own while it counts, else by the places */
 Heading told_heading(const Told *t, const Motion *m, unsigned now_ms); /* the same: by the places not known under 5 km/h, the car's own also while it stands */
+Fit told_fit(const Told *t);                             /* how its way compares with the position's. Its percent is for the log: it tells neither of the ways */

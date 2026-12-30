@@ -131,7 +131,7 @@ def told():
     the car's 0 stands while it drives; when one source takes over from the other, a car that stands seems to drive; because the places are late, a right number is dropped or a wrong one believed"""
     class Place(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('longitude', 'latitude', 'second')]
     class Motion(ctypes.Structure): _fields_ = [('at', Place * 4), ('count', ctypes.c_int), ('came', ctypes.c_uint)]
-    class Told(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('kmh', 'degrees')] + [('came', ctypes.c_uint)] + [(n, ctypes.c_int) for n in ('believed', 'row', 'steady_kmh', 'steady_degrees')] + [('steady', ctypes.c_uint)]
+    class Told(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('kmh', 'degrees')] + [('came', ctypes.c_uint)] + [(n, ctypes.c_int) for n in ('believed', 'row', 'steady_kmh', 'steady_degrees')] + [('steady', ctypes.c_uint), ('stood', ctypes.c_uint), ('drives', ctypes.c_int), ('own_m', ctypes.c_double), ('places_m', ctypes.c_double), ('turns', ctypes.c_int), ('along', ctypes.c_int)]
     class Known(ctypes.Structure): _fields_ = [('known', ctypes.c_int), ('value', ctypes.c_int)]
     lib, why = built_here('motion')
     if why: return why
@@ -162,8 +162,23 @@ def told():
     # 2.25 km through a city in 400 s: every 112 m it stands for seven seconds, and never keeps a speed for six. The car's number is 2 more than it drives
     block = [9, 18, 27, 36, 45, 45, 45, 45, 45, 36, 27, 18, 9, *[0] * 7]
     city, astray = [(1, v, v and v + 2) for v in block * 20], ((2, -3), (-3, 1), (1, 3), (-2, -2), (3, 2), (0, -3), (-1, 0))
+    # the way alone decides in these: 180 and 150 km/h in turns, three seconds each, are never steady. 1500 m at 165 km/h take 33 s, and the places are behind by their delay
+    fast, own = [180, 180, 180, 150, 150, 150], lambda got, said: next((i for i, (g, (_, _, n)) in enumerate(zip(got, said)) if n and g == n), None)      # the first second with the car's number on the page
+    brakes = each(fast * 7 + [144, 108, 72, 36, *[0] * 10] + [60, 60, 60, 90, 90, 90] * 4, 1 / 1.04)
+    slows = [(1, 180, None)] * 10 + [(1, v, v + 2) for v in [180] * 3 + [150] * 3 + [120] * 3 + [90] * 3 + [60, 60, 60, 45, 45, 45] * 20]
+    stays = lambda got, n: any(got[i:i + 5] == [n] * 5 for i in range(len(got)))      # the five seconds at 45 km/h, as the car says them
+    off_fast = [0] * 5 + [30, 60, 90, 120, 150] + fast * 14
+    parked = [(1, 0, 0)] * 59 + [(1, 72, 0)]
     return (unlike('the car says 52, the places 50', shown(drives)[1], [None, *[50] * 9, 52, 52, 52, 52])
             + unlike('the last 450 m of a city drive, with places up to 3 s late and 3 m off', [shown(*city, late=n, off=astray)[1][-80:] for n in range(4)], [[v and v + 2 for v in block * 4]] * 4)
+            + unlike('and after an hour in which it was parked and its places jumped 20 m every minute', shown(*parked * 60, *city, late=3, off=astray)[1][-80:], [v and v + 2 for v in block * 4])
+            + unlike('the same drive, the way 90 degrees beside: never the car\'s 47', [stays(shown(*((1, v, n, 900) for _, v, n in city), late=n, off=astray)[1], 47) for n in range(4)], [False] * 4)
+            + unlike('a number 4 % too high counts after 1500 m, with a hard stop from 180 behind it', [own(shown(*brakes, late=n)[1], brakes) for n in range(4)], [33, 34, 35, 36])
+            + unlike('and is on the page after the stop', shown(*brakes, late=3)[1][-12:], [62, 62, 62, 94, 94, 94] * 2)
+            + unlike('it begins at 180 and slows down: the places have 225 m more at the most', [own(shown(*slows, late=n)[1], slows) for n in range(4)], [91, 88, 86, 83])
+            + unlike('miles, knots and metres a second, driving off hard to 180, and 3.8 km on', [[own(shown(*(said := each(off_fast, unit)), late=n)[1], said) for n in range(4)] for unit in (1.609, 1.852, 3.6)], [[None] * 4] * 3)
+            + unlike('miles, twice through the city: never the car\'s 28', [stays(shown(*each(block * 40, 1.609), late=n, off=astray)[1], 28) for n in range(4)], [False] * 4)
+            + unlike('a tenth of a km/h for 2 km, and a hundredth', [shown((300, 25, 250))[0], shown((3000, 3, 300))[0]], [[None, 25], [None, 3]])
             + unlike('miles, metres a second, a hundredth of a km/h', [shown((30, 50, n))[0] for n in (31, 14, 5000)], [[None, 50]] * 3)
             + unlike('a tenth of a km/h, at 25', shown((30, 25, 250))[0], [None, 25])
             + unlike('the way 90 degrees beside, and one of no compass', [shown((30, 50, 52, w))[0] for w in (900, 3601)], [[None, 50]] * 2)
