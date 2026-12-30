@@ -18,7 +18,7 @@ This version is there to answer three questions about one car: which values does
 
 ## Install
 
-You need [Homebrew](https://github.com/aaayd/SPAppstore) on the unit, an IHU 3.2, and about 500 MB of free space there. The download is about 170 MB. Do this while parked:
+You need [Homebrew](https://github.com/aaayd/SPAppstore) on the unit, an IHU 3.2, and about 500 MB of free space there. The download is about 170 MB. Later the app writes the pictures of up to four roads beside it, some 210 MB, but only while 660 MB of the disk are free: [the road ahead](#the-road-ahead). Do this while parked:
 
 1. In Homebrew, open **Repositories**, tap **Add repository** and type `hex/sensus-glance`. **Discover**, on the same tab, lists it too.
 2. Install **Glance** from the **Apps** tab.
@@ -82,6 +82,18 @@ The pictures come step by step, so that a unit with little memory keeps a page t
 
 From 85 % on, the app goes back one step and waits at least a minute before it tries again.
 
+### The road ahead
+
+The package has the pictures of each moving road packed, and the app unpacks them on the unit's disk before the road can move. In one XC40 with an IHU 3.2 that took most of a minute with 2026.12.2, and it began only when the car drove, so the road stood still at the start of the drive.
+
+Now the app unpacks the road that the next drive needs before the car drives: the one of the look you chose, of the hour and of the weather. It does so while it is hidden behind another app, and on the screen while the car is parked. On the screen it waits until the pictures have stood for ten seconds and the weather has been asked once. It starts only below 70 % of the memory in use, and stops from 85 % on. It needs the hour. While that is not known, which mostly means that no position has come, the road is unpacked when the car drives, as before. Behind another app it does not ask for the weather and takes the sky for clear.
+
+A road that the page wants at this moment goes first. If another one is being unpacked then, that ends after the picture in hand, which can take some seconds.
+
+The disk keeps four unpacked roads at most, some 52 MB each. When a fifth needs room, the one that was unpacked first goes, but never the one on the page. With less than 660 MB free, or when the unit does not say how much is free, the disk keeps one road and the one on the page. That leaves the 564 MB that Homebrew wants for an update of this app from a stick.
+
+All of this is simulator only. The `[road]` line of the log says how long the unpacking took in a car and where the time went.
+
 Which tyre, door and window is at which corner is the order of another Volvo, and nobody has checked it in this car. It is in one place, `order` in `qml/Car.qml`.
 
 ### The speed
@@ -134,6 +146,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 | `[weather] state 7, error 0, status 200, 900 ms` | how a request ended: the state from [the table above](#the-weather), the error, the server's status, and how long it took |
 | `[scenery] Up to step 1: memory in use 52 % of 1024 MB` | the page has its pictures (step 1), or may move the road (step 2). `waits` and `Back to step`: too much memory is in use |
 | `[scenery] The pictures: 10 s on the screen, ...` | they have stood, and their mark is gone. `The moving road` has the same line |
+| `[scenery] For the next drive, comfort-day: ...` | the app begins to unpack [the road ahead](#the-road-ahead). `The page wants comfort-day`: the car drives and the road is needed now |
 | `[scenery] 24 frames a second while the road moves: ...` | how smooth the road is, every ten seconds that it moves |
 | `[road] comfort-day: 6 sheets, 0 of them were there, 900 ms: 40 to read, 500 to decode, 250 to write, 90 to flush` | the app has unpacked the pictures of one road, how long that took, and how much of it went into reading the packed pictures, unpacking them, writing the bitmaps and waiting until the disk has them |
 | `[road] eco-day goes: comfort-day needs its room` | the disk keeps the bitmaps of four roads at most, and of one alone when less than 660 MB are free. The one that was unpacked first goes first |
@@ -162,6 +175,8 @@ The app asks for **the car's own speed** once a position has come. This source h
 **The weather** has a mark for the first request of a run, until that request is over. If two runs in a row end meanwhile, the next runs have no weather.
 
 **The pictures** and **the moving road** have a mark each, until they have been on the screen for ten seconds. The time that the page needs to load them does not count. If two runs in a row end before that, the next runs go without them, until you install another version.
+
+The road's mark is also there while a road is unpacked, on the drive or [ahead of it](#the-road-ahead), and goes when that is done. A car that is switched off meanwhile ends the run under the mark. So the app writes the mark anew after each picture that it has unpacked: two such runs in a row count only when the second one has unpacked no picture. What is unpacked is used again, so each run gets further. Two runs that end within the same picture still leave the moving road out.
 
 What the marks do not catch:
 

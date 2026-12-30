@@ -7,6 +7,10 @@ Each version says what it was tried on: a car with its IHU version, or the simul
 - Simulator only.
 - Rain, snow, birds, the moving road, the compass, the ring and the moon no longer depend on arithmetic that the unit's JavaScript engine gets wrong once it runs often. That engine did so in an ARM emulator. Nobody has seen it in a car.
 - The speed and the heading come from the car itself when it gives them and they fit the position, about twice a second. Otherwise they come from the position, as before. The car's own heading stays on the page while the car stands. A new line **Speed** in **Diagnostics** and on the tile says which. Nobody has seen these numbers in a car.
+- The road of the next drive is unpacked before the car drives, while the app is hidden or the car is parked, so that it moves as soon as the drive begins. In one XC40 with an IHU 3.2 the road of 2026.12.2 stood still for most of the first minute. Simulator only.
+- The disk keeps the four roads unpacked last, some 210 MB, and one alone when less than 660 MB are free. Before, every change of the light, the weather or the look unpacked a road again.
+- A car that is switched off while a road is unpacked counts against the moving road only when two runs in a row end so and the second has unpacked no picture.
+- The `[road]` line of the log says how long reading, unpacking, writing and waiting for the disk took.
 
 ## 2026.12.4
 
