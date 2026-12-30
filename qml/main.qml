@@ -77,6 +77,7 @@ Item {
     property string moreSays
     property string settingsSays
     property string positionSays
+    property string motionSays              // of the car's own speed and direction
     property string weatherSays             // what became of the last question for the weather
     property string profileSays
     property string liveRaw                 // their raw numbers, each group after the place of its first byte

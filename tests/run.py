@@ -58,7 +58,7 @@ def live(units=(0, 0, 0), distance=750, hour=0):
 
 def built_here(name, *others):
     """host/<name>.c and what it calls, which know no Windows, built for this computer -> (the library, what is wrong)"""
-    lib = app.out / f'{name}.so'
+    lib = app.out / f'{name}-{threading.get_ident()}.so'         # two parts may build the same at once
     p = subprocess.run(['clang', '-shared', '-fPIC', '-Wall', '-Werror', '-o', str(lib), *(str(HERE.parent / f'host/{n}.c') for n in (name, *others))], capture_output=True, text=True)
     return (None, [p.stderr]) if p.returncode else (ctypes.CDLL(str(lib)), [])
 
@@ -124,6 +124,43 @@ def heading():
     bad += unlike('south of the equator', goes(n, 2 * n, latitude=-60), 45)
     bad += unlike('at 5 km/h and at 4', [goes(90, 0), goes(72, 0)], [0, None])                      # 90 are 2.78 m, in two seconds
     return bad + unlike('3 s and 3.1 s after the last place', [goes(n, 0, later=3000), goes(n, 0, later=3100)], [0, None]) + unlike('standing', goes(0, 0), None)
+
+
+def told():
+    """host/motion.c, built for this computer: whose speed the page gets, one place a second and the car's own number with it. What can go wrong unnoticed: a number in another unit is shown as km/h;
+    the car's 0 stands while it drives; when one source takes over from the other, a car that stands seems to drive"""
+    class Place(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('longitude', 'latitude', 'second')]
+    class Motion(ctypes.Structure): _fields_ = [('at', Place * 4), ('count', ctypes.c_int), ('came', ctypes.c_uint)]
+    class Told(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('kmh', 'degrees')] + [('came', ctypes.c_uint)] + [(n, ctypes.c_int) for n in ('believed', 'row')]
+    class Known(ctypes.Structure): _fields_ = [('known', ctypes.c_int), ('value', ctypes.c_int)]
+    lib, why = built_here('motion')
+    if why: return why
+    lib.motion_add.argtypes = [ctypes.POINTER(Motion), Place, ctypes.c_uint]
+    lib.told_speed.restype = lib.told_heading.restype = Known
+    def shown(*parts, ask=lib.told_speed):
+        """parts: (seconds, km/h by the places, the car's number, its tenths of a degree), all of it to the north -> what the page gets after each second, the same again left out"""
+        m, t, north, now, got = Motion(), Told(), 100000000.0, 100000, []
+        for seconds, places, number, *tenths in parts:
+            for _ in range(seconds):
+                now += 1000
+                north += places / 3.6 / 0.0308874796                # metres of a thousandth of an arcsecond
+                if number is not None: lib.told_add(ctypes.byref(t), ctypes.c_uint(number << 16 | (tenths or [0])[0]), ctypes.c_uint(now))
+                lib.motion_add(ctypes.byref(m), Place(90000000, round(north), now // 1000), now)
+                lib.told_weigh(ctypes.byref(t), ctypes.byref(m), ctypes.c_uint(now))
+                k = ask(ctypes.byref(t), ctypes.byref(m), ctypes.c_uint(now))
+                got.append(k.value if k.known else None)
+        return [v for i, v in enumerate(got) if not i or v != got[i - 1]], got
+    drives = 9, 50, 52
+    return (unlike('the car says 52, the places 50', shown(drives)[1], [None, 50, 50, 50, 50, 52, 52, 52, 52])
+            + unlike('miles, metres a second, a hundredth of a km/h', [shown((20, 50, n))[0] for n in (31, 14, 5000)], [[None, 50]] * 3)
+            + unlike('a tenth of a km/h, at 25', shown((20, 25, 250))[0], [None, 25])
+            + unlike('the way 90 degrees beside, and one of no compass', [shown((20, 50, 52, w))[0] for w in (900, 3601)], [[None, 50]] * 2)
+            + unlike('too slow to tell', shown((20, 15, 16))[0], [None, 15])
+            + unlike('the way north by the places, 5 degrees by the car, and none under 5 km/h', shown((9, 50, 52, 50), (9, 0, 0, 50), ask=lib.told_heading)[0], [None, 0, 5, None])
+            + unlike('the car says 0 and drives', shown(drives, (9, 50, 0))[1][9:], [0, 0, 0, 0, 50, 50, 50, 50, 50])
+            + unlike('it brakes hard, and the places are late', shown((9, 120, 120), *((1, v, v) for v in range(108, -1, -12)), (3, 0, 0))[1][-4:], [0, 0, 0, 0])
+            + unlike('it falls silent', shown(drives, (6, 50, None))[1][9:], [52, 52, 52, 50, 50, 50])
+            + unlike('it stands and falls silent, and the places wander at 4; it drives off, and creeps at 4', shown(drives, (6, 0, 0), (9, 4, None), (9, 30, None), (9, 4, None))[1][9::3], [0, 0, 0, 0, 0, 13, 30, 30, 21, 4, 4]))
 
 
 def sky():
@@ -212,9 +249,9 @@ def odd():
 def other_unit():
     """on another unit than a 3.2 none of the car's functions is called"""
     asked = 'sim: the car is asked: '
-    log, bad, _ = app.unit('other-unit-control', '--exit-after 4')
-    bad += unlike('functions called on a 3.2', len(set(ln for ln in log.splitlines() if ln.startswith(asked))), 26)
-    log, more, _ = app.unit('other-unit', '--unit 3.0 --exit-after 4')
+    log, bad, _ = app.unit('other-unit-control', '--motion 0,0,0 --exit-after 4')
+    bad += unlike('functions called on a 3.2', len(set(ln for ln in log.splitlines() if ln.startswith(asked))), 30)
+    log, more, _ = app.unit('other-unit', '--unit 3.0 --motion 0,0,0 --exit-after 4')
     return bad + more + [ln for ln in log.splitlines() if ln.startswith(asked)] + lacks(log, 'main.qml gets liveSays Not asked: this is not an IHU 3.2')
 
 
@@ -569,7 +606,7 @@ def placeless(text):
 
 
 def private():
-    """the position is nowhere, in no form, while the speed that is worked out from it is right. The same drive from another place leaves the same lines.
+    """the position is nowhere, in no form, and neither is the speed, by the car or worked out from it, while that on the page is right. The same drive from another place leaves the same lines.
     So does another car: the model year by its VIN and the codes of its equipment are on the page, and nothing of either is in the log and the files"""
     lat, lon = random.uniform(35, 65) * random.choice((1, -1)), random.uniform(20, 170) * random.choice((1, -1))
     kmh, heading = random.randint(40, 130), random.uniform(0, 360)
@@ -578,12 +615,13 @@ def private():
     bad, lines = [], []
     for name, (lat, lon), car, year in ('private', (lat, lon), vin('L'), '2020'), ('private-elsewhere', elsewhere, vin('H'), '2017'):
         codes = random.sample(range(1, 256), 10)
-        log, more, root = app.unit(name, f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --vin {car} --codes {",".join(map(str, codes))} --signal 8,marked,Door --weather answer --exit-after 20')
+        log, more, root = app.unit(name, f'--drive={lat:.7f},{lon:.7f},{kmh},{heading:.1f} --vin {car} --codes {",".join(map(str, codes))} --motion 0,{kmh},{heading:.1f} --signal 8,marked,Door --weather answer --exit-after 20')
         bad += unlike('the model year and the codes', [gets(log, w)[-1] for w in ('modelYear', *CODES)], [year, *map(str, codes)])
         pieces = [car[i:i + 5].encode(form) for i in range(len(car) - 4) for form in ('ascii', 'utf-16le')]
         for what, b in ('the output', log.encode()), *((f.name, f.read_bytes()) for f in root.rglob('*') if f.is_file()):
             bad += [f'{what} shows the VIN: {t}' for t in pieces if t in b] + [f'{what} has the codes'] * (bytes(codes) in b)
-        bad += lacks(log, '[weather] state 7, error 0, status 200, ')      # the simulator looks at the place in the request
+        bad += lacks(log, '[weather] state 7, error 0, status 200, ',      # the simulator looks at the place in the request
+                     '[motion] It comes and fits the position')            # which it brings with it
         bad += more + unlike('what is said of the position', sorted(set(lines_with(log, '[position]') + lines_with(log, 'main.qml gets positionSays'))), ['Asked, nothing yet', 'It comes', 'Not asked yet'])
         speeds = [int(n) for n in re.findall(r'main\.qml gets speed (-?\d+)', log)]
         if not speeds or any(abs(n - kmh) > 2 for n in speeds): bad.append(f'the speed is {speeds}, not {kmh}')
@@ -624,6 +662,34 @@ def position():
     return bad + more + unlike('the speeds and headings at 4 km/h', [gets(log, 'speed'), gets(log, 'heading')], [['4'], []])
 
 
+def motion():
+    """the car's own speed: it comes, and counts once it fits the position; it never comes, which leaves all as it is without it and holds nothing up; it stops; and it ends the app in its first call back"""
+    drive, says = '--drive=50.1,20.1,50,90', lambda log: gets(log, 'motionSays')
+    waits = ['Not asked yet', 'Asked, nothing yet']
+
+    def comes_in():
+        log, bad, _ = app.unit('motion', f'{drive} --motion 0,52,93 --close-at 10')
+        bad += unlike('the speeds, headings and states', [gets(log, 'speed'), gets(log, 'heading'), says(log)], [['50', '52'], ['90', '93'], [*waits, 'It comes', 'It comes and fits the position']])
+        return bad + lacks(log, 'sim: nobody waits for the motion') + [f'{m} is left' for m in marks('motion')]
+
+    def never():
+        log, bad, _ = app.unit('motion-never', f'{drive} --motion 0,none --state 0.3,3 --exit-after 36')
+        bad += unlike('the speeds and states without it', [gets(log, 'speed'), says(log)], [['50'], [*waits, 'Asked, nothing in 30 s']]) + [f'{m} is left' for m in marks('motion-never')]
+        return bad + order(log, 'main.qml gets scenery 1', 'sim: nobody waits for the motion', '[motion] Asked, nothing in 30 s')
+
+    def stops():
+        log, bad, _ = app.unit('motion-stops', f'{drive} --motion 0,52,90 --motion 9,none --exit-after 15')
+        return bad + unlike('the speeds when it stops', gets(log, 'speed'), ['50', '52', '50'])
+
+    def ends():
+        log, bad, _ = app.unit('motion-ends', f'{drive} --motion 0,52,90 --ends motion --exit-after 4')
+        bad += lacks(log, 'sim: motion ends the app') + unlike('the mark', 'asking-motion' in marks('motion-ends'), True)
+        log, more, _ = app.unit('motion-ends', f'{drive} --motion 0,52,90 --ends motion --exit-after 10')
+        return bad + more + ['MOTION is asked again'] * ('sim: motion ends the app' in log) + lacks(log, '[motion] Left out: the app ended while asking it') + unlike('the speed without it', gets(log, 'speed'), ['50'])
+
+    return side_by_side(comes_in, never, stops, ends)
+
+
 def hung():
     """a call of the car that never comes back: after 30 s the app ends itself, the stick has the reason, and the next run leaves that source out.
     Qt's thread standing still for as long with no call open is the unit's doing, and the app goes on"""
@@ -653,7 +719,7 @@ def disk():
     A disk that does not delete a mark at first: the mark goes later, so that the next run asks that source again"""
     log, bad, _ = app.unit('full-disk', '--fail full --exit-after 4')
     bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')] + [f'{m} is left' for m in marks('full-disk') + scenery_marks('full-disk')]
-    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-profile', 'asking-position', 'asking-pictures'])
+    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-profile', 'asking-position', 'asking-motion', 'asking-pictures'])
     bad += lacks(log, *(f'main.qml gets {s}Says Not asked: the disk takes no mark' for s in ('live', 'more', 'settings', 'position')), '--exit-after reached')
     log, more, _ = app.unit('stuck-marks', '--drive=50.1,20.1,50,90 --marks-stay 3 --exit-after 6')
     return bad + more + lacks(log, '[live] Works', '[position] It comes') + [f'{m} is left' for m in marks('stuck-marks')]
@@ -1038,10 +1104,10 @@ def page_sheet(p):
     shows('at first', Tyre1=none, Raw1=none, Range=none, Speed=none, Open=none, Mark='')
     p.shot('sheet-unknown')
     tell(p, tyre1=2600, tyre2=2575, tyre3=-1, tyre4=1000, tyreRaw1=104, tyreRaw2=103, tyreRaw3=255, tyreRaw4=40, range=750, speed=0, partsState=1,
-         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', weatherSays='api.open-meteo.com not found, error 11001', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
+         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', motionSays='It comes and fits the position', weatherSays='api.open-meteo.com not found, error 11001', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
          beforeSays='The run before ended without a word: hidden, 1610 s after the unit started, 2026-12-28 14:02:31 UTC')
     shows('known', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Tyre4='1.00', Raw1='104', Raw3='255', Range='750', Speed='0', Open='First tap All is shut now, when all is shut')
-    shows('known', Live='Works', Position='It comes', Weather='api.open-meteo.com not found, error 11001', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
+    shows('known', Live='Works', Position='It comes', Motion='It comes and fits the position', Weather='api.open-meteo.com not found, error 11001', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
     p.shot('sheet-needs-shut')
     p.told.clear()
     for name in ('allShut', *('mark' + m for m in marks), *('look' + n for n in looks)): p.tap(name)
@@ -1109,7 +1175,7 @@ def page_tile(p):
     """What can go wrong unnoticed in the diagnostics on the tile: a button that tells the program nothing, or another thing; a button where the unit takes the touches;
     a finger beside a button opens the full screen; a line has the state of another source; it stays in front, or can be opened, while the car drives."""
     marks = 'Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other'
-    says = dict(Live='liveSays', More='moreSays', Settings='settingsSays', Position='positionSays', Weather='weatherSays', Shut='shutSays', Mark='markSays')
+    says = dict(Live='liveSays', More='moreSays', Settings='settingsSays', Position='positionSays', Motion='motionSays', Weather='weatherSays', Shut='shutSays', Mark='markSays')
     front = lambda name: p.find(name) is not None and p.find(name) in list(seen(p.root))
     tell(p, **NOTHING); tell(p, scenery=0, speed=0, partsState=1, range=430, **{v: f'{v} 1' for v in says.values()})
     p.place(*TILE)
@@ -1456,8 +1522,8 @@ def page_apart(name):
     return []
 
 
-JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
-                        'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile}
+JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'told': told, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
+                        'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile}
 here = [n for n in PAGES if app.only == ['page', f'here:{n}']]       # page_apart asks for one like this
 if here: app.report({n: page(*PAGES[n]) for n in here})
 JOBS.update({n: lambda n=n: page_apart(n) for n in PAGES})

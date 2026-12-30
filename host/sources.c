@@ -105,6 +105,7 @@ static const wchar_t WAITING[] = L"Asked, nothing yet", EMPTY[] = L"It comes, bu
 
 static struct { int busy, fresh; Fix last; } post;       /* from that thread to Qt's */
 static Motion motion;
+static Told told;                                        /* by MOTION, below */
 static struct { unsigned time; DWORD came; } satellites;                /* the time in the last position, UTC since 1970: the unit's clock may be set to another zone */
 
 static void nothing(void) {}
@@ -128,6 +129,18 @@ static Function position_needs[] = { { L"?GetInstance@QVICIFLocation@@SAPAV1@XZ"
 static const Field no_fields[] = { { 0 } };              /* it has no raw numbers to tell */
 
 static void listen_no_more(const Source *s) { ((int (*)(void *))s->needs[4].at)(((void *(*)(void))s->needs[0].at)()); }
+
+/* The end of a turn of those that call back. Until the first call has come, the mark stands: it is there that they would end the app */
+static int waits(Source *s, const wchar_t *note, DWORD began, void (*no_more)(const Source *))
+{
+  if (s->note == WAITING && note != WAITING) mark_drop(s->name);
+  s->note = note;
+  if (note != WAITING || GetTickCount() - began < WAIT_MS) return 0;
+  no_more(s);                                            /* a first call back with no mark on the disk could end the app in every run */
+  mark_drop(s->name);
+  s->note = NOTHING;
+  return -1;
+}
 
 static int ask_position(Source *s, int first)
 {
@@ -155,23 +168,66 @@ static int ask_position(Source *s, int first)
   if (fresh && there) {
     Place p = { fix.longitude, fix.latitude, fix.hour * 3600 + fix.minute * 60 + fix.second };
     motion_add(&motion, p, GetTickCount());
+    told_weigh(&told, &motion, GetTickCount());
     Clock c = { .year = 2000 + fix.year, .month = fix.month, .day = fix.day, .hour = fix.hour, .minute = fix.minute, .second = fix.second };
     satellites.time = clock_count(&c);
     satellites.came = GetTickCount();
   }
   const wchar_t *note = s->note;
   if (note != COMES && fresh) note = there ? COMES : EMPTY;
-  if (s->note == WAITING && note != WAITING) mark_drop(s->name);       /* where it would end the app is in its first call back */
-  s->note = note;
-  if (note != WAITING || GetTickCount() - began < WAIT_MS) return 0;
-  listen_no_more(s);                                     /* a first call back with no mark on the disk could end the app in every run */
-  mark_drop(s->name);
-  s->note = NOTHING;
-  return -1;
+  return waits(s, note, began, listen_no_more);
 }
 
-Speed source_speed(void) { return motion_speed(&motion, GetTickCount()); }
-Heading source_heading(void) { return motion_heading(&motion, GetTickCount()); }
+/* ---- MOTION: QVICIFCarStat of QtVictoriaIF.dll. It is asked once as well, and then calls back about twice a second. That and its functions were read in the code of an
+ * IHU 3.2 by Enzo-Amorim/sensus-apps, dash/host/car.c (MIT) ---- */
+
+static const wchar_t FITS[] = L"It comes and fits the position";
+static struct { unsigned both; int fresh; } word;        /* from that thread to Qt's */
+
+static void moves(void *self, int longitude, int latitude, unsigned both)
+{
+  (void)self; (void)longitude; (void)latitude;           /* the place comes with it, and is not kept: POSITION has it */
+  __atomic_store_n(&word.both, both, __ATOMIC_RELAXED);
+  __atomic_store_n(&word.fresh, 1, __ATOMIC_RELEASE);
+}
+#define N nothing
+static void *const watcher_table[24] = { N, N, N, moves, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N };       /* as listener_table, and here it is the fourth */
+#undef N
+static struct { void *const *table; } watcher = { watcher_table };
+
+static Function motion_needs[] = { { L"?GetInstance@QVICIFCarStat@@SAPAV1@XZ" }, { L"?Initialize@QVICIFCarStat@@QAAXXZ" },
+                                   { L"?AddEventCallback@QVICIFCarStat@@QAA_NPBVAbstractQVICIFCarStatCallBack@@@Z" },
+                                   { L"?RequestNotificationSetCarStat@QVICIFCarStat@@QBAXW4QVICIF_NOTIFICATION_SET@1@@Z" },
+                                   { L"?DeleteEventCallback@QVICIFCarStat@@QAA_NPBVAbstractQVICIFCarStatCallBack@@@Z" }, { 0 } };
+
+static void watch_no_more(const Source *s)
+{
+  void *unit = ((void *(*)(void))s->needs[0].at)();
+  ((void (*)(void *, int))s->needs[3].at)(unit, 0);
+  ((int (*)(void *, void *))s->needs[4].at)(unit, &watcher);
+}
+
+static int ask_motion(Source *s, int first)
+{
+  static DWORD began;
+  const Function *f = s->needs;
+  if (first) {
+    void *unit = ((void *(*)(void))f[0].at)();
+    if (!unit) return -1;
+    ((void (*)(void *))f[1].at)(unit);
+    if (!(((int (*)(void *, void *))f[2].at)(unit, &watcher) & 0xff)) { s->note = L"The unit refuses it"; return -1; }
+    ((void (*)(void *, int))f[3].at)(unit, 1);
+    s->note = WAITING;
+    began = GetTickCount();
+    return 0;
+  }
+  int fresh = __atomic_exchange_n(&word.fresh, 0, __ATOMIC_ACQUIRE);
+  if (fresh) told_add(&told, __atomic_load_n(&word.both, __ATOMIC_RELAXED), GetTickCount());
+  return waits(s, s->note == WAITING && !fresh ? WAITING : told.believed ? FITS : COMES, began, watch_no_more);
+}
+
+Speed source_speed(void) { return told_speed(&told, &motion, GetTickCount()); }
+Heading source_heading(void) { return told_heading(&told, &motion, GetTickCount()); }
 
 /* ---- WEATHER: weather.c's request to Open-Meteo, on a thread of its own, once permit.c has asked the unit to let it out. The place goes into the
  * request in tenths of a degree, some ten kilometres, and nowhere else ---- */
@@ -359,11 +415,12 @@ static Source source[SOURCES] = {
   [SETTINGS] = { L"settings", L"AppSettingLib.dll", settings_needs, 2000, SETTINGS_BYTES, settings_fields, ask_settings },
   [PROFILE] = { L"profile", 0, 0, 1000, 2 * PROFILE_FIELDS, no_fields, ask_profile },
   [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, no_fields, ask_position },
+  [MOTION] = { L"motion", L"QtVictoriaIF.dll", motion_needs, 200, 0, no_fields, ask_motion },
   [WEATHER] = { L"weather", 0, 0, 100, 0, no_fields, ask_weather },
 };
 
 /* How many runs in a row must have ended under its mark, until it is left out. The position's stands for up to 30 s and the weather's for as long as a request takes:
- * one such end may be the car that was switched off */
+ * one such end may be the car that was switched off. MOTION's can stand for 30 s too, but without it nothing is missing: the position gives the same */
 static int ends_most(const Source *s) { return s == source + POSITION || s == source + WEATHER ? 2 : 1; }
 
 /* source_ask_weather begins it, not its turn */
@@ -467,7 +524,10 @@ void sources_ask_now(void)
 int sources_tried(void)
 {
   if (!unit_car_calls()) return 1;
-  for (Source *s = source; s < source + SOURCES; s++) if (s->note == WAITING || (s->state == UNTRIED && !on_call(s))) return 0;
+  for (Source *s = source; s < source + SOURCES; s++) {
+    if (s->note == WAITING && s != source + MOTION) return 0;       /* a unit that never calls back for MOTION holds nothing up. If it ends the app late, the next run asks it no more */
+    if (s->state == UNTRIED && !on_call(s)) return 0;
+  }
   return 1;
 }
 
@@ -479,9 +539,15 @@ void source_ask_weather(void)
   else if (s->state == WORKS && weather.step == RESTS && clock_seconds() - weather.rests_from >= weather.rests_for) weather.step = DUE;
 }
 
+static void hears_no_more(Source *s, void (*no_more)(const Source *))
+{
+  if (s->state != WORKS) return;
+  no_more(s);
+  if (s->note == WAITING) mark_drop(s->name);
+}
+
 void sources_end(void)
 {
-  Source *s = source + POSITION;
   marks_again();
   life_call(1);                                          /* until the end of the app: whichever of these does not come back */
   if (weather.step == LEAVE || weather.step == OPENED || weather.step == REQUEST) {
@@ -490,9 +556,8 @@ void sources_end(void)
     if (over && source[WEATHER].note == WAITING) mark_drop(source[WEATHER].name);
   }
   firewall_close();
-  if (s->state != WORKS) return;
-  listen_no_more(s);
-  if (s->note == WAITING) mark_drop(s->name);
+  hears_no_more(source + POSITION, listen_no_more);
+  hears_no_more(source + MOTION, watch_no_more);
 }
 
 /* ---- telling ---- */

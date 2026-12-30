@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * How fast the car is and which way it goes, from where it was in the last seconds: the car itself gives no speed that is understood. No Windows in here. */
+ * How fast the car is and which way it goes, from where it was in the last seconds; and by the car's own numbers, once those have fitted that. No Windows in here. */
 #pragma once
 typedef struct { int longitude, latitude; /* in thousandths of an arcsecond */ int second; /* of the day, by the satellites */ } Place;
 typedef struct { int known, kmh; } Speed;
@@ -10,3 +10,11 @@ typedef struct { Place at[PLACES]; int count; unsigned came; } Motion;
 void motion_add(Motion *m, Place p, unsigned now_ms);    /* now_ms: when it came, by the unit */
 Speed motion_speed(const Motion *m, unsigned now_ms);
 Heading motion_heading(const Motion *m, unsigned now_ms); /* not known under 5 km/h: the places are not that exact */
+
+/* What the car says itself. That it means km/h and tenths of a degree was read in the unit's code and never seen in a car, so the places judge it */
+typedef struct { int kmh, degrees; unsigned came; int believed, row; /* of places that speak against believed */ } Told;
+
+void told_add(Told *t, unsigned both, unsigned now_ms);  /* both: the speed in the upper half, the direction in the lower */
+void told_weigh(Told *t, const Motion *m, unsigned now_ms); /* after each place */
+Speed told_speed(const Told *t, const Motion *m, unsigned now_ms); /* the car's own while it is believed and comes, else by the places */
+Heading told_heading(const Told *t, const Motion *m, unsigned now_ms); /* the same, and not known under 5 km/h either */

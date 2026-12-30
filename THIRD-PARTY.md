@@ -26,9 +26,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The same licence, with these copyright lines, covers three more parts of `glance.exe`:
+The same licence, with these copyright lines, covers four more parts of `glance.exe`:
 
 - [sensus-kit](https://github.com/AYastrebov/sensus-kit), the view program: Copyright (c) 2026 AYastrebov
+- [sensus-apps](https://github.com/Enzo-Amorim/sensus-apps), whose `dash/host/car.c` the question for the car's own speed and direction in `host/sources.c` follows: Copyright (c) 2026 Enzo and contributors
 - [BearSSL](https://bearssl.org/), the TLS client: Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>
 - [stb_image](https://github.com/nothings/stb), which reads JPEG: Copyright (c) 2017 Sean Barrett. It is also in the public domain, for whoever prefers that.
 

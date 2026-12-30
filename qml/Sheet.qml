@@ -45,19 +45,14 @@ Rectangle {
         Loader { active: sheet.visible && root.placeWidth > 0 && sheet.rich && sheet.tab === 1; source: "Appearance.qml" }
         Item {
             visible: !sheet.rich || sheet.tab === 2
-            Grid {
+            Column {
                 x: 20; y: 104
-                columns: 2; columnSpacing: 20
-                Text { text: "Live values"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullLive"; width: 500; maximumLineCount: 1; value: root.liveSays }
-                Text { text: "Doors, windows"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullMore"; width: 500; maximumLineCount: 1; value: root.moreSays }
-                Text { text: "Tyres, fuel"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullSettings"; width: 500; maximumLineCount: 1; value: root.settingsSays }
-                Text { text: "Position"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullPosition"; width: 500; maximumLineCount: 1; value: root.positionSays }
-                Text { text: "Weather"; color: "#b8b8b8"; font.pixelSize: 24 }
-                Line { objectName: "fullWeather"; width: 500; maximumLineCount: 1; value: root.weatherSays }
+                Item { width: 708; height: 29; Text { text: "Live values"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullLive"; x: 200; width: 508; maximumLineCount: 1; value: root.liveSays } }
+                Item { width: 708; height: 29; Text { text: "Doors, windows"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullMore"; x: 200; width: 508; maximumLineCount: 1; value: root.moreSays } }
+                Item { width: 708; height: 29; Text { text: "Tyres, fuel"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullSettings"; x: 200; width: 508; maximumLineCount: 1; value: root.settingsSays } }
+                Item { width: 708; height: 29; Text { text: "Position"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullPosition"; x: 200; width: 508; maximumLineCount: 1; value: root.positionSays } }
+                Item { width: 708; height: 29; Text { text: "Speed"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullMotion"; x: 200; width: 508; maximumLineCount: 1; value: root.motionSays } }
+                Item { width: 708; height: 29; Text { text: "Weather"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullWeather"; x: 200; width: 508; maximumLineCount: 1; value: root.weatherSays } }
             }
             Row {
                 x: 20; y: 292

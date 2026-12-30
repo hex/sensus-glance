@@ -65,3 +65,52 @@ Heading motion_heading(const Motion *m, unsigned now_ms)
   h.degrees = (w.north >= 0 ? w.east >= 0 ? slant : 360 - slant : w.east >= 0 ? 180 - slant : 180 + slant) % 360;
   return h;
 }
+
+/* ---- the car's own numbers ---- */
+
+enum { WEIGHS_KMH = 20, ROW = 5 };                       /* slower than that all units look alike. ROW: places, one a second */
+
+static int comes(const Told *t, unsigned now_ms) { return now_ms - t->came <= FRESH_S * 1000; }
+static int size(int n) { return n < 0 ? -n : n; }
+
+void told_add(Told *t, unsigned both, unsigned now_ms)
+{
+  int kmh = both >> 16, tenths = both & 0xffff;
+  if (kmh > MOST_KMH || tenths > 3600) return;           /* no car's */
+  t->kmh = kmh;
+  t->degrees = (tenths + 5) / 10 % 360;
+  t->came = now_ms;
+}
+
+/* Believed after five places in a row that it fits: to an eighth of the speed, which is less than what lies between km/h and miles, and to 20 degrees. No more after five
+ * that say something else altogether, as when it stays at 0 while the car drives. In between are a car that brakes or turns: the places are a second or two late */
+void told_weigh(Told *t, const Motion *m, unsigned now_ms)
+{
+  Speed s = motion_speed(m, now_ms);
+  Heading h = motion_heading(m, now_ms);
+  if (!comes(t, now_ms)) {
+    if (s.kmh >= TURNS_KMH) t->kmh = s.kmh;              /* it has driven off since: told_speed asks whether it stands */
+    return;
+  }
+  int far = size(t->kmh - s.kmh), most = t->kmh > s.kmh ? t->kmh : s.kmh, turned = h.known ? 180 - size(180 - size(t->degrees - h.degrees)) : 0;
+  if (!s.known || most < WEIGHS_KMH) return;
+  int against = t->believed ? far * 2 > most || turned > 90 : far * 8 <= most && turned <= 20;
+  t->row = against ? t->row + 1 : 0;
+  if (t->row < ROW) return;
+  t->believed = !t->believed;
+  t->row = 0;
+}
+
+Speed told_speed(const Told *t, const Motion *m, unsigned now_ms)
+{
+  if (t->believed && comes(t, now_ms)) return (Speed){ 1, t->kmh };
+  Speed s = motion_speed(m, now_ms);
+  if (t->believed && !t->kmh && s.kmh < TURNS_KMH) s.kmh = 0;       /* the last it said was that it stands. The places of a car that stands wander, and must not make it drive */
+  return s;
+}
+
+Heading told_heading(const Told *t, const Motion *m, unsigned now_ms)
+{
+  if (t->believed && comes(t, now_ms)) return (Heading){ t->kmh >= TURNS_KMH, t->degrees };
+  return motion_heading(m, now_ms);
+}

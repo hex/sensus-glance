@@ -4,11 +4,11 @@
 # dependencies = ["unicorn>=2.1", "glfw>=2.7"]
 # ///
 # SPDX-License-Identifier: GPL-3.0-only
-"""car_sim - the kit's tile simulator with a car in it: QtVictoriaIF.dll's car signals and position, AppSettingLib.dll's tyres and fuel,
+"""car_sim - the kit's tile simulator with a car in it: QtVictoriaIF.dll's car signals, position and speed, AppSettingLib.dll's tyres and fuel,
 Open-Meteo that ws2.dll reaches (weather_sim.py), the unit's leave to reach it (permit_sim.py) and its firewall (firewall_sim.py).
 
-It takes every option of kit/sim/ihu-tile-sim.py, and those below. Without any of them the car stands, shut, and gives no position.
-The stand-ins follow what was read in one IHU 3.0. They are no proof of what a car does."""
+It takes every option of kit/sim/ihu-tile-sim.py, and those below. Without any of them the car stands, shut, gives no position, and its unit has no function for the speed.
+The stand-ins follow what was read in one IHU 3.0, and for the speed in the code of an IHU 3.2. They are no proof of what a car does."""
 import argparse
 import importlib.util
 import math
@@ -28,7 +28,7 @@ spec = importlib.util.spec_from_file_location('ihu_tile_sim', KIT / 'sim/ihu-til
 T = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(T)
 
-SIGNALS, USER_SETTING = 0x7011, 'APS_UserDataSetting'
+SIGNALS, STAT, USER_SETTING = 0x7011, 0x7012, 'APS_UserDataSetting'
 LIVE = struct.pack('<ib4B3x7i', 2, 0, 1, 1, 1, 1, 0, 0, 0, 97, 33, 506, 750)
 MORE = bytes([2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0])
 SETTINGS = struct.pack('<4B2i', 104, 105, 103, 106, 90, 97)
@@ -142,7 +142,7 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
         return 0
 
     def GetProcAddressW(self, mod, name, *_):
-        if self.wstr(name).startswith(tuple(f'?Get{n}@' for n in self.own.lacks)): return self.no(127)
+        if self.wstr(name).startswith(tuple(f'?Get{n}@' for n in self.own.lacks)) or '@QVICIFCarStat@@' in self.wstr(name) and not self.own.motion: return self.no(127)
         return super().GetProcAddressW(mod, name)
 
     def q_GetVINCurrent_APS_UserDataSetting(self, this, *_):
@@ -199,6 +199,21 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
         day = (31, 12, 26) if n < 2 else (1, 1, 27)
         return struct.pack('<2i3H6B4B', round(lon * 3600000), round(lat * 3600000), 111, 222, 333, *day[::-1], s // 3600, s // 60 % 60, s % 60, 9, 0, 0, 0)
 
+    # ---- the car's own speed and direction: --motion. Twice a second, in one number after the place ----
+    watch, moves_at, stat_ready = 0, None, False
+    def q_GetInstance_QVICIFCarStat(self, *_): return STAT
+    def q_Initialize_QVICIFCarStat(self, this, *_): self.stat_ready = this == STAT
+    def q_AddEventCallback_QVICIFCarStat(self, this, callback, *_):
+        if this != STAT or not self.stat_ready: self.problem('the motion is asked of an object that is not the car stat, or not ready')
+        self.watch = callback
+        return 0xAB01                                         # only the low byte counts
+    def q_RequestNotificationSetCarStat_QVICIFCarStat(self, this, on, *_): self.moves_at = self.now() + 0.5 if on == 1 else None
+    def q_DeleteEventCallback_QVICIFCarStat(self, this, callback, *_):
+        if callback != self.watch or self.moves_at is not None: self.problem('the motion loses a listener that it does not have, or that it still tells')
+        self.watch = 0
+        print('sim: nobody waits for the motion')
+        return 0xAB01
+
     stalled, frame_at = False, 0
     def qt_next(self, *a):
         while self.own.event and self.own.event[0][0] <= self.now():      # --event: only the number of a QEvent is filled in, a short at its byte 8
@@ -210,6 +225,12 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
         if self.own.stalls and not self.stalled and self.now() >= self.own.stalls[0]:      # --stalls: no events, and no call of the car is open
             self.stalled, end = True, self.now() + self.own.stalls[1]
             while self.now() < end: self.rest(0.01)
+        moves = next((v for t, v in reversed(self.own.motion) if t <= self.now()), None)
+        if moves and self.watch and self.moves_at is not None and self.now() >= self.moves_at:
+            self.moves_at += 0.5
+            self.ends('motion')
+            self.wr(self.args, struct.pack('<I', self.watch) + (self.fix(self.fix_n)[:8] if self.own.drive else bytes(8)) + struct.pack('<2H', *moves[::-1]))
+            return self.r32(self.r32(self.watch) + 4 * 3)
         more = self.own.fixes is None or self.fix_n < self.own.fixes
         if not (self.own.drive and more and self.fixes and self.wanted and self.now() >= self.fix_at + random.uniform(0.02, 0.3)): return super().qt_next(*a)
         self.ends('position')
@@ -236,6 +257,8 @@ def options():
     ap.add_argument('--drive', type=lambda s: tuple(map(float, parts(s))), metavar='LAT,LON,KMH,HEADING', help='the car drives straight on from there, and tells its position once a second')
     ap.add_argument('--first-fix', type=float, default=1, metavar='SECONDS', help='with --drive: how long after it was asked for the first position comes')
     ap.add_argument('--fixes', type=int, metavar='N', help='with --drive: it tells its position N times, then no more')
+    ap.add_argument('--motion', action='append', default=[], type=lambda s: (float(parts(s)[0]), None if parts(s)[1] == 'none' else (int(parts(s)[1]), round(float(parts(s)[2]) * 10))), metavar='T,KMH,HEADING|T,none',
+                    help='from then on the car itself says how fast it goes and which way, or nothing')
     ap.add_argument('--weather', choices=weather_sim.SCENES, default='names', help='what Open-Meteo does when it is asked. names: there is no network')
     ap.add_argument('--permit', choices=permit_sim.SCENES, default='given', help='what the unit says when it is asked to let the weather out')
     ap.add_argument('--firewall', choices=firewall_sim.SCENES, help='what comes of a rule in the unit\'s firewall, after --weather blocked. Without it any rule is a problem')
@@ -243,7 +266,7 @@ def options():
     ap.add_argument('--codes', type=lambda s: [int(n) for n in s.split(',')], default=[42, 23, 3, 5, 4, 7, 1, 2, 0, 255], metavar='TEN', help="the car's codes for its equipment, in the order of ProfileField in host/sources.h")
     ap.add_argument('--profile-late', type=float, default=0, metavar='SECONDS', help='so long the unit has no VIN yet and says 0 for the kind of its driver display')
     ap.add_argument('--vin', default='TESTONLY0L1234567', help="the car's VIN. Its tenth character stands for the model year")
-    ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'weather'), help='asking for it ends the app')
+    ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'motion', 'weather'), help='asking for it ends the app')
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--slow-end', type=float, default=0, metavar='SECONDS', help='the car takes as long until nobody waits for the position any more')
     ap.add_argument('--loads', type=float, default=0.3, metavar='SECONDS', help='the page needs as long to load the pictures it was given')
@@ -257,6 +280,7 @@ def options():
     ap.add_argument('--marks-stay', type=float, default=0, metavar='SECONDS', help='so long the disk refuses to delete a mark')
     own, rest = ap.parse_known_args()
     own.then.sort(key=lambda e: e[0])
+    own.motion.sort(key=lambda e: e[0])
     own.event.sort(key=lambda e: e[0])
     return own, rest
 

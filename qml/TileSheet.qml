@@ -14,7 +14,7 @@ Rectangle {
     // Down to 179 the unit takes the touches: only lines to read are there
     Column {
         x: 20; y: 6
-        Repeater { model: [["Live values", "Live"], ["Doors, windows", "More"], ["Tyres, fuel", "Settings"], ["Position", "Position"], ["Weather", "Weather"]]
+        Repeater { model: [["Live values", "Live"], ["Doors, windows", "More"], ["Tyres, fuel", "Settings"], ["Position", "Position"], ["Speed", "Motion"], ["Weather", "Weather"]]
             Item {
                 width: 708; height: 29
                 Text { text: modelData[0]; color: "#b8b8b8"; font.pixelSize: 24 }
