@@ -181,8 +181,8 @@ def notes():
                       f'tools/publish.py notes >dist/notes.md && {shlex.join(create)}', ['tools/publish.py', 'index', package]), file=sys.stderr)
 
 
-def check_pictures():
-    """A car that sees the index must already be able to get every picture."""
+def check_pictures(package, program):
+    """A car that sees the index must already be able to get every picture. It asks for the packs of the list that its program was built with: each SHA-256 is in there as 32 bytes, tools/picture_table.py"""
     where = 'pictures/list.json'
     try: listing = json.loads(read(where))
     except ValueError as e: sys.exit(f'{where}: {e}, wanted JSON')
@@ -197,6 +197,7 @@ def check_pictures():
             sys.exit(f'{where}: pack {i}, name {name!r} and SHA-256 {sha!r} do not fit')
         if type(size) is not int or not 0 < size <= 4_000_000:
             sys.exit(f'{where}: {name}.pack has size {size!r}, wanted 1 to 4000000 bytes')
+        if bytes.fromhex(sha) not in program: sys.exit(f'{package}: glance.exe has not the SHA-256 of {name}.pack, which {where} has: it was built with another list')
         address = f'{PICTURES}/{name}.pack'
         agree(address, public(address, weigh), {'size': size, 'sha256': sha})
 
@@ -206,7 +207,7 @@ def index(package):
     agree(package, {'name': package.name}, {'name': app['url'].rsplit('/', 1)[1]})
     try:
         with zipfile.ZipFile(package) as z:
-            store, manifest = json.loads(z.read('store.json')), configparser.ConfigParser(interpolation=None)
+            program, store, manifest = z.read('glance.exe'), json.loads(z.read('store.json')), configparser.ConfigParser(interpolation=None)
             manifest.optionxform = str                          # keeps the capitals of a key
             manifest.read_string(z.read('ManifestFile.ini').decode('utf-16'))
     except (OSError, KeyError, ValueError, zipfile.BadZipFile, zlib.error, configparser.Error) as e: sys.exit(f'{package}: {e}, wanted a package of make dist')
@@ -220,7 +221,7 @@ def index(package):
     with package.open('rb') as f: weight = weigh(f)
     print(f'downloading {app["url"]} to compare it ...', flush=True)
     agree(app['url'], public(app['url'], weigh), weight)
-    check_pictures()
+    check_pictures(package, program)
     here.update(app | weight)
     (HERE / 'spappstore.json').write_text(json.dumps(whole, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     print(f'spappstore.json: {app["name"]} {app["version"]} ({app["versionCode"]}), {weight["size"]} bytes, SHA-256 {weight["sha256"]}, the same as the public file')

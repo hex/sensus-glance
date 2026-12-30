@@ -106,14 +106,7 @@ class Release(unittest.TestCase):
         self.before = json.dumps({'apps': [dict(id=app['id'], version='2000.1.1', versionCode=0)]}).encode()
         self.index.write_bytes(self.before)
         self.package = home / app['url'].rsplit('/', 1)[1]
-        with zipfile.ZipFile(self.package, 'w') as package:
-            package.writestr('store.json', json.dumps({k: app[k] for k in ('version', 'summary', 'author', 'ihu')}))
-            manifest = (f'[Common]\nPackageID={app["id"]}\nApplicationName={app["name"]}\n'
-                        f'ApplicationVersion={app["versionCode"]}\nBuildVersion=v{app["version"]}\n')
-            package.writestr('ManifestFile.ini', manifest.encode('utf-16'))
-        self.served = {publish.PUBLIC_INDEX: self.before, app['url']: self.package.read_bytes()}
-        self.asked = []
-        packs = []
+        self.served, self.asked, packs = {publish.PUBLIC_INDEX: self.before}, [], []
         for road, data in [('', b'stills'), ('comfort-day', b'road')]:
             sha = hashlib.sha256(data).hexdigest()
             packs.append(dict(name=sha[:16], sha256=sha, bytes=len(data), road=road))
@@ -122,6 +115,17 @@ class Release(unittest.TestCase):
             if road: self.road = url
         (home / 'pictures').mkdir()
         (home / 'pictures/list.json').write_text(json.dumps(dict(format=1, packs=packs)), encoding='utf-8')
+        with zipfile.ZipFile(self.package, 'w') as package:
+            package.writestr('glance.exe', b'MZ code' + b' and '.join(self.built_with([bytes.fromhex(p['sha256']) for p in packs])))
+            package.writestr('store.json', json.dumps({k: app[k] for k in ('version', 'summary', 'author', 'ihu')}))
+            manifest = (f'[Common]\nPackageID={app["id"]}\nApplicationName={app["name"]}\n'
+                        f'ApplicationVersion={app["versionCode"]}\nBuildVersion=v{app["version"]}\n')
+            package.writestr('ManifestFile.ini', manifest.encode('utf-16'))
+        self.served[app['url']] = self.package.read_bytes()
+
+    def built_with(self, sums):
+        """The SHA-256 that the program in the package has of each pack in the list."""
+        return sums
 
     def urlopen(self, request, timeout):
         address = request.full_url
@@ -147,6 +151,18 @@ class Release(unittest.TestCase):
         self.assertIn('sha256', str(error.exception))
         self.assertEqual(self.index.read_bytes(), self.before)
 
+
+class ReleaseOfAnotherList(Release):
+    """The road's pack was made again after the package was built, so the cars would ask for a pack that nobody has checked."""
+    test_public_packs = test_missing_pack = test_changed_byte = None
+
+    def built_with(self, sums): return [sums[0], hashlib.sha256(b'the road before').digest()]
+
+    def test_another_list(self):
+        with self.assertRaises(SystemExit) as error: publish.index(self.package)
+        self.assertEqual(str(error.exception), f'{self.package}: glance.exe has not the SHA-256 of {self.road.split("/")[-1]}, which pictures/list.json has: it was built with another list')
+        self.assertNotIn(self.road, self.asked)
+        self.assertEqual(self.index.read_bytes(), self.before)
 
 if __name__ == '__main__':
     (ROOT / 'build').mkdir(exist_ok=True)
