@@ -601,7 +601,7 @@ def road_wishes():
 
     def ahead():
         """the road of the next drive is unpacked while the app is hidden, under its mark, which goes when that is done. On the screen it waits for the pictures
-        and the weather, and then the road that the page wants is there within a second"""
+        and the weather, and then the road that the page wants is there within a second. Without a position none: a garage is dark by day too"""
         package('road-ahead', comfort_day_b=SHEET)
         log, bad, _ = app.unit('road-ahead', f'{BEHIND} --signal 3,roadAhead,..\\comfort --signal 3.2,roadAhead,comfort-day --exit-after 8')
         bad += order(log, 'sim: a mark is put: asking-road', '[scenery] For the next drive, comfort-day: memory in use 50 % of 1024 MB', '[road] comfort-day: 1 sheets, 0 of them were there')
@@ -611,6 +611,9 @@ def road_wishes():
         bad += more + order(log, '[scenery] The pictures: 10 s on the screen', 'sim: a mark is put: asking-weather', '[weather] state', '[scenery] For the next drive, comfort-day', '[road] comfort-day: 1 sheets, 1 of them were there',
                             '[scenery] The page wants comfort-day', '[road] comfort-day: 1 sheets, 1 of them were there', f'main.qml gets roadFiles {ROADS}comfort-day\n')
         came = seconds(log, '[scenery] The page has comfort-day')
+        package('road-ahead-nowhere', comfort_night_b=SHEET)
+        nowhere, more, _ = app.unit('road-ahead-nowhere', '--state 0.1,2 --signal 3,roadAhead,comfort-night --exit-after 36')      # nobody waits for the position any more after 30 s
+        bad += more + unlike('what is said of a road without a position', lines_with(nowhere, '[road]') + lines_with(nowhere, '[scenery] For the next drive'), [])
         return bad + unlike('what is said of the road, on the screen', len(lines_with(log, '[road]')), 2) + [f'the road that was unpacked ahead came at {came} s, not within a second of 14'] * (not 14 <= came <= 15)
 
     def ahead_shown():

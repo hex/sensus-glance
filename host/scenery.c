@@ -128,9 +128,9 @@ static void no_mark(void)
   if (step == ROAD) give(PICTURES);
 }
 
-static int ahead_may(int shown)                          /* nothing that the page waits for comes after it */
+static int ahead_may(int shown)                          /* nothing that the page waits for comes after it. Without a place its hour is the car's word for the dark, which a garage gives by day too */
 {
-  if (most < ROAD || !ahead.text[0]) return 0;
+  if (most < ROAD || !ahead.text[0] || source_hour() == HOUR_UNKNOWN) return 0;
   return !shown || (stood(trial + PICTURES) && !source_weather_first());
 }
 
