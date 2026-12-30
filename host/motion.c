@@ -99,11 +99,15 @@ void told_weigh(Told *t, const Motion *m, unsigned now_ms)
   Speed s = motion_speed(m, now_ms);
   Heading h = motion_heading(m, now_ms);
   if (!told_comes(t, now_ms)) {
-    if (s.kmh >= TURNS_KMH) t->kmh = s.kmh;              /* it has driven off since: told_speed asks whether it stands */
+    if (s.kmh >= TURNS_KMH && now_ms - t->came >= STEADY_S * 1000) t->kmh = s.kmh;         /* it has driven off since: told_speed asks whether it stands */
     return;
   }
   int far = size(t->kmh - s.kmh), most = t->kmh > s.kmh ? t->kmh : s.kmh, turned = h.known ? between(t->degrees, h.degrees) : 0;
-  if (!s.known || most < WEIGHS_KMH || now_ms - t->steady < STEADY_S * 1000) return;
+  if (!s.known || now_ms - t->steady < STEADY_S * 1000) return;
+  if (most < WEIGHS_KMH) {                               /* both slow: nothing against it. The places of a parked car jump now and then, and must not add up over hours */
+    if (t->believed) t->row = 0;
+    return;
+  }
   int against = t->believed ? far * 4 > most || turned > 30 : far * 8 <= most && turned <= 20;
   t->row = against ? t->row + 1 : 0;
   if (t->row < ROW) return;
@@ -115,7 +119,7 @@ Speed told_speed(const Told *t, const Motion *m, unsigned now_ms)
 {
   if (told_counts(t, now_ms)) return (Speed){ 1, t->kmh };
   Speed s = motion_speed(m, now_ms);
-  if (t->believed && !t->kmh && s.kmh < TURNS_KMH) s.kmh = 0;       /* the last it said was that it stands. The places of a car that stands wander, and must not make it drive */
+  if (t->believed && !t->kmh) s.kmh = 0;                 /* the last it said was that it stands. The places come late, and those of a car that stands wander: told_weigh says when it drives */
   return s;
 }
 

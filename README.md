@@ -90,7 +90,7 @@ At first the app works out the speed and the heading from the position. An IHU 3
 
 The position is a few seconds behind the car. This is why the app compares the two only at 20 km/h or more, and only when the car's own speed and direction have stayed about the same for six seconds. In city traffic it can take a while until the car's own speed is on the page.
 
-When the car's own numbers stop coming, the position takes over after three seconds. If the car stood at that moment, it counts as driving again only when the position gives 5 km/h or more, because the position of a parked car wanders a little. Under 5 km/h the page has no heading, whoever gives the speed. Without any position in a run there is no speed, because nothing could check the car's own.
+When the car's own numbers stop coming, the position takes over after three seconds. If the car stood at that moment, it counts as driving again only when the position gives 5 km/h or more, six seconds after the last number at the earliest, because the position comes late and that of a parked car wanders a little. Under 5 km/h the page has no heading, whoever gives the speed. Without any position in a run there is no speed, because nothing could check the car's own.
 
 ## The weather
 
