@@ -82,6 +82,7 @@ int weather_answer(WeatherAnswer *to)
     case HTTPS_BLOCKED: to->state = WEATHER_BLOCKED; break;
     case HTTPS_NOT_REACHED: to->state = WEATHER_NOT_REACHED; break;
     case HTTPS_TLS_REFUSED: to->state = WEATHER_TLS_REFUSED; break;
+    case HTTPS_BROKEN_OFF: to->state = WEATHER_NOT_UNDERSTOOD; break;
     case HTTPS_REFUSED: case HTTPS_DONE: break; /* take has set it */
   }
   return 1;

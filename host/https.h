@@ -7,8 +7,9 @@
 
 typedef enum {
   HTTPS_NO_NETWORK, HTTPS_NAME_NOT_FOUND, HTTPS_BLOCKED, HTTPS_NOT_REACHED, HTTPS_TLS_REFUSED,
-  HTTPS_REFUSED, /* by take */
-  HTTPS_DONE     /* The request went out. Only take knows whether all has come: an error here can have broken the answer off. */
+  HTTPS_BROKEN_OFF, /* The request went out, and the answer ended or went quiet before take had enough. Error 0: the server closed in good order. */
+  HTTPS_REFUSED,    /* by take, or an answer that came before the request was out */
+  HTTPS_DONE        /* take had enough */
 } HttpsState;
 
 typedef struct {

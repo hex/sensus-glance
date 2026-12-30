@@ -204,12 +204,11 @@ static void exchange(Https *h)
     }
     if (state & BR_SSL_RECVAPP) {
       BYTE *p = br_ssl_engine_recvapp_buf(e, &n);
-      h->answer.state = HTTPS_REFUSED;
-      if (sent != length) return;
-      HttpsWord word = h->terms->take(p, n);
-      if (word == HTTPS_REFUSE) return;
-      h->answer.state = HTTPS_DONE;
-      if (word == HTTPS_ENOUGH) return;
+      HttpsWord word = sent == length ? h->terms->take(p, n) : HTTPS_REFUSE;
+      if (word != HTTPS_GO_ON) {
+        h->answer.state = word == HTTPS_ENOUGH ? HTTPS_DONE : HTTPS_REFUSED;
+        return;
+      }
       br_ssl_engine_recvapp_ack(e, n);
     } else if (state & BR_SSL_SENDREC) {
       BYTE *p = br_ssl_engine_sendrec_buf(e, &n);
@@ -231,7 +230,7 @@ static void exchange(Https *h)
       br_ssl_engine_flush(e, 0);
       if (sent == length) {
         https_wipe(&h->request, sizeof h->request);
-        h->answer.state = HTTPS_DONE;
+        h->answer.state = HTTPS_BROKEN_OFF;
       }
     } else if (state & BR_SSL_RECVREC) {
       BYTE *p = br_ssl_engine_recvrec_buf(e, &n);
