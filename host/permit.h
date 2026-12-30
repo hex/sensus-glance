@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #pragma once
 
+typedef enum { PERMIT_WEATHER, PERMIT_PICTURES } PermitAddress;
+
 typedef enum {
   PERMIT_UNAVAILABLE, PERMIT_BUSY, PERMIT_REFUSED,
   PERMIT_WAITING, PERMIT_GIVEN, PERMIT_SILENT
@@ -12,6 +14,6 @@ typedef struct {
 } PermitAnswer;
 
 /* Qt thread only. The caller checks the source guard first. */
-void permit_ask(void);
+void permit_ask(PermitAddress which);
 PermitAnswer permit_state(void);
 void permit_end(void);

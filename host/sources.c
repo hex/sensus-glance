@@ -368,7 +368,7 @@ static int ask_weather(Source *s, int first)
   WeatherAnswer a;
   if (first || weather.step == DUE) {
     s->note = first ? WAITING : ASKED_AGAIN;
-    permit_ask();
+    permit_ask(PERMIT_WEATHER);
     weather.step = LEAVE;
   } else if (weather.step == LEAVE) {
     PermitAnswer leave = permit_state();
