@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: MIT
 """The steps of a release after kit/skills/sensus-kit/scripts/release.py has built the package, and the check of the links before it.
 
-  publish.py links         before a release: every link in the documents leads somewhere
-  publish.py notes         once the tag is pushed: prints the text of the release
+  publish.py links         before the tag: the links in the documents lead somewhere
+  publish.py notes         before the tag: prints the text of the release, and the commands from the tag on
   publish.py index ZIP     once the release is public and has this very ZIP: writes version, address, size and SHA-256 into spappstore.json
   publish.py public        once spappstore.json is pushed: the public index, and the package at its address, are the ones from here
 
 It never pushes, tags, commits or makes a release. It prints the next command, for the maintainer to approve: a push of spappstore.json to main reaches cars.
 It asks for everything without a login, as a car does. A refusal says what was found where and what was wanted, and ends with exit code 1.
-"links" does not look for the #anchor in an address on the web, and an address that refuses robots counts as not checked. Needs Python 3.13 and git."""
+"links" sees [text](target), [name]: target, one address in quotes after src, srcset or href, and an address by itself, not other ways to write a link. It does not look for the #anchor
+in an address on the web, and an address that refuses robots counts as not checked. Needs Python 3.13 and git."""
 import collections
 import configparser
 import functools
@@ -26,8 +27,9 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent.parent
 REPOSITORY = 'https://github.com/hex/sensus-glance'
@@ -42,7 +44,7 @@ FORMS = {'PackageID': r'0x[0-9A-Fa-f]{8}', 'ApplicationName': r'.+', 'ViewProces
 LINK = re.compile(r'''\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)
                     | \b(?:src|srcset|href)=["']([^"'\s]+)
                     | ^[ ]{0,3}\[[^\]^][^\]]*\]:\s*<?([^\s>]+)
-                    | (https?://(?:[^()\s<>"]|\([^()\s]*\))*[^()\s<>".,:;!?*_'])''', re.X | re.M)
+                    | (https?://(?:[^()\[\]|\s<>"]|\([^()\s]*\))*[^()\[\]|\s<>".,:;!?*_'])''', re.X | re.M)
 
 
 def read(name):
@@ -84,7 +86,7 @@ def app_in(where, text, wanted):
     return index, found[0]
 
 
-def ask(address): return urllib.request.urlopen(urllib.request.Request(address, headers={'User-Agent': 'link-check'}), timeout=SILENCE)
+def ask(address): return urllib.request.urlopen(urllib.request.Request(quote(address, safe="%/:?#[]@!$&'()*+,;=~"), headers={'User-Agent': 'link-check'}), timeout=SILENCE)
 
 
 def public(address, take):
@@ -101,6 +103,9 @@ def weigh(stream):
         size += len(block)
         sha.update(block)
     return {'size': size, 'sha256': sha.hexdigest()}
+
+
+def number(version): return [int(n) for n in version.split('.')]
 
 
 def then(*commands): return 'Next, each only when the maintainer says so:\n' + '\n'.join(f'  {c if isinstance(c, str) else shlex.join(c)}' for c in commands)
@@ -143,8 +148,9 @@ def in_git(document, target, files):
 
 
 def targets(name):
-    """where the links of a document lead, each once. What stands in code is no link"""
-    return list(dict.fromkeys(html.unescape(''.join(m)) for m in LINK.findall(re.sub(r'(?<!\x60)(\x60+)(?!\x60).+?(?<!\x60)\1(?!\x60)', '', prose(name)))))
+    """where the links of a document lead, each once. What stands in code is no link, and code may go on in the next line. &name; is a sign, &name without a semicolon a part of an address"""
+    text = re.sub(r'(?<!\x60)(\x60+)(?!\x60)(?:(?!\n\s*\n).)+?(?<!\x60)\1(?!\x60)', '', prose(name), flags=re.S)
+    return list(dict.fromkeys(re.sub(r'&#?\w+;', lambda m: html.unescape(m[0]), ''.join(m)) for m in LINK.findall(text)))
 
 
 def links():
@@ -162,7 +168,7 @@ def links():
 
 def notes():
     app = release()
-    version, number = app['version'], lambda v: [int(n) for n in v.split('.')]
+    version = app['version']
     entry = re.search(rf'^## {re.escape(version)} *\n(.*?)(?=^## |\Z)', read('CHANGELOG.md'), re.M | re.S)
     if not entry or not entry[1].strip(): sys.exit(f'CHANGELOG.md: {"nothing below" if entry else "no line"} "## {version}", wanted what changed in it')
     before = [t[1:] for t in git('tag', '--list', 'v*').split() if re.fullmatch(VERSION, t[1:]) and number(t[1:]) < number(version)]
@@ -170,7 +176,8 @@ def notes():
     print(f'{entry[1].strip()}\n\n**Full Changelog**: {REPOSITORY}/compare/v{max(before, key=number)}...v{version}', flush=True)
     package = 'dist/' + app['url'].rsplit('/', 1)[1]
     create = ['gh', 'release', 'create', f'v{version}', package, '--title', f'{app["name"]} {version}', '--prerelease', '--verify-tag', '--notes-file', 'dist/notes.md']
-    print('\n' + then(f'tools/publish.py notes >dist/notes.md && {shlex.join(create)}', ['tools/publish.py', 'index', package]), file=sys.stderr)
+    print('\n' + then('kit/skills/sensus-kit/scripts/release.py --tag', ['git', 'push', '--atomic', 'origin', 'HEAD:main', f'v{version}'],
+                      f'tools/publish.py notes >dist/notes.md && {shlex.join(create)}', ['tools/publish.py', 'index', package]), file=sys.stderr)
 
 
 def index(package):
@@ -181,13 +188,14 @@ def index(package):
             store, manifest = json.loads(z.read('store.json')), configparser.ConfigParser(interpolation=None)
             manifest.optionxform = str                          # keeps the capitals of a key
             manifest.read_string(z.read('ManifestFile.ini').decode('utf-16'))
-    except (OSError, KeyError, ValueError, zipfile.BadZipFile, configparser.Error) as e: sys.exit(f'{package}: {e}, wanted a package of make dist')
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile, zlib.error, configparser.Error) as e: sys.exit(f'{package}: {e}, wanted a package of make dist')
     agree(f'{package}: store.json', store, {k: app[k] for k in ('version', 'summary', 'author', 'ihu')})
     agree(f'{package}: ManifestFile.ini', {k: v.strip('"') for part in ('Common', 'Framework') if part in manifest for k, v in manifest[part].items()},
           {'PackageID': app['id'], 'ApplicationName': app['name'], 'ApplicationVersion': str(app['versionCode']), 'BuildVersion': f'v{app["version"]}'})
     whole, here = app_in('spappstore.json', read('spappstore.json'), app)
-    there = app_in(PUBLIC_INDEX, public(PUBLIC_INDEX, lambda a: a.read()), app)[1]['versionCode']
-    if app['versionCode'] <= there: sys.exit(f'app.conf: Version is {app["versionCode"]}, wanted more than {there}, which {PUBLIC_INDEX} has')
+    there = app_in(PUBLIC_INDEX, public(PUBLIC_INDEX, lambda a: a.read()), app)[1]
+    if app['versionCode'] <= there['versionCode']: sys.exit(f'app.conf: Version is {app["versionCode"]}, wanted more than {there["versionCode"]}, which {PUBLIC_INDEX} has')
+    if number(app['version']) <= number(there['version']): sys.exit(f'app.conf: VersionName is {app["version"]}, wanted a later one than {there["version"]}, which {PUBLIC_INDEX} has')
     with package.open('rb') as f: weight = weigh(f)
     print(f'downloading {app["url"]} to compare it ...', flush=True)
     agree(app['url'], public(app['url'], weigh), weight)
@@ -195,15 +203,16 @@ def index(package):
     (HERE / 'spappstore.json').write_text(json.dumps(whole, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     print(f'spappstore.json: {app["name"]} {app["version"]} ({app["versionCode"]}), {weight["size"]} bytes, SHA-256 {weight["sha256"]}, the same as the public file')
     print(then('git diff spappstore.json', ['git', 'commit', '-m', f'spappstore.json: {app["name"]} {app["version"]} for Homebrew', 'spappstore.json'],
-               'git push origin main        # reaches cars', 'tools/publish.py public'))
+               ['git', 'push', 'origin', 'HEAD:main'], 'tools/publish.py public') + '\nThat push reaches cars.')
 
 
 def pushed():
     app = release()
-    here = app_in('spappstore.json', read('spappstore.json'), app)[1]
+    whole, here = app_in('spappstore.json', read('spappstore.json'), app)
     agree('spappstore.json', here, app)
     end = time.monotonic() + LAG
-    while bad := differences(PUBLIC_INDEX, app_in(PUBLIC_INDEX, public(PUBLIC_INDEX, lambda a: a.read()), app)[1], here):
+    while (there := app_in(PUBLIC_INDEX, public(PUBLIC_INDEX, lambda a: a.read()), app))[0] != whole:
+        bad = differences(PUBLIC_INDEX, there[1], here) or [f'{PUBLIC_INDEX}: {json.dumps(there[0], ensure_ascii=False)}, wanted {json.dumps(whole, ensure_ascii=False)}']
         if time.monotonic() > end: sys.exit('\n'.join(bad) + f'\nstill so after {LAG} seconds: is spappstore.json committed and pushed to main?')
         print('\n'.join(bad) + f'\nGitHub can be five minutes behind: asking again in {PAUSE} seconds', flush=True)
         time.sleep(PAUSE)

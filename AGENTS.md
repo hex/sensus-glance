@@ -54,11 +54,11 @@ A pass says nothing about a car: say "simulator only" of a version until somebod
 
 `kit/skills/sensus-kit/scripts/release.py` has the steps and checks them: version in `app.conf`, `CHANGELOG.md`, tests, a tag `v<VersionName>`, the package. Ask the maintainer before a tag is pushed or a package goes to the store.
 
-`tools/publish.py` has the steps around it. It checks, writes `spappstore.json` and prints the next command, and never pushes, tags, commits or makes a release itself. In this order, on `main`:
+`tools/publish.py` has the steps around it. It checks, writes `spappstore.json` and prints the next command, and never pushes, tags, commits or makes a release itself. In this order, on a branch that contains `origin/main`, whatever its name:
 
-1. `tools/publish.py links`, before the tag: every link in `README.md`, `CHANGELOG.md`, `THIRD-PARTY.md` and this file leads somewhere. A site that refuses robots counts as not checked.
-2. `release.py --tag`, then `git push origin main v<VersionName>`. The two lines that it prints after that are for the apps in `sensus-apps`: go on here instead.
-3. `tools/publish.py notes`: the text of the release out of `CHANGELOG.md`, and the command that makes the release, as a pre-release.
+1. `tools/publish.py links`: the links in `README.md`, `CHANGELOG.md`, `THIRD-PARTY.md` and this file lead somewhere. A site that refuses robots counts as not checked.
+2. `tools/publish.py notes`: the text of the release out of `CHANGELOG.md`, and the commands of the next step. It refuses a version or a heading that the later steps would refuse, so it comes before the tag.
+3. `release.py --tag`, then `git push --atomic origin HEAD:main v<VersionName>`, then `gh release create`, as a pre-release. The two lines that `release.py` prints at its end are for the apps in `sensus-apps`: go on here instead.
 4. `tools/publish.py index dist/glance-<VersionName>.zip`: writes `spappstore.json`, but only when the release is public and its package is byte for byte this zip, the zip says what `app.conf` says, and `Version` is higher than in the public index. Then come the commit and the push, which reaches cars.
 5. `tools/publish.py public`, after that push: the public index is the one from here, and the package at its address has that size and SHA-256. GitHub can be five minutes behind, so it asks again for six.
 
