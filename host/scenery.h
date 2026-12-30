@@ -5,6 +5,7 @@
 #include <ihu/ihu.h>
 void scenery_begin(void);                                /* once: a step that a run before has ended under is left out, and those above it */
 int scenery_beat(int moves);                             /* every 20 ms; moves: the car is known to move. 1: it has just looked, the page is on the screen, and no step is on trial */
+int scenery_tries(void);                                 /* a step is on trial, or a road is being unpacked: there is a mark on the disk for it */
 void scenery_shown(int shown);                           /* the tile has come to the screen, or left it */
 void scenery_frame(void);                                /* Qt has put a frame on the screen */
 void scenery_want(const wchar_t *road, int length);      /* the page needs this road's sheets; "" when it needs none */

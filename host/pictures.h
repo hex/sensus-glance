@@ -5,7 +5,7 @@
 #include <ihu/ihu.h>
 #include "road.h"
 #include "webp.h"
-enum { PACK_MOST = 64 };                                 /* there are no more packs than this: tools/picture_table.py */
+enum { PACK_MOST = 64, PACK_NAME = 16 };                 /* there are no more packs than this; letters of a name: tools/picture_table.py sees to both */
 typedef struct { const wchar_t *name; DWORD bytes; BYTE sha256[32]; RoadName road; } PackEntry;   /* road: whose sheets are in it, "" for still pictures */
 int pack_count(void);
 const PackEntry *pack_entry(int pack);                   /* from 0 on, in the order of the list */

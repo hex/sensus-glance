@@ -5,7 +5,7 @@
 # ///
 # SPDX-License-Identifier: GPL-3.0-only
 """car_sim - the kit's tile simulator with a car in it: QtVictoriaIF.dll's car signals, position and speed, AppSettingLib.dll's tyres and fuel,
-Open-Meteo that ws2.dll reaches (weather_sim.py), the unit's leave to reach it (permit_sim.py), its firewall (firewall_sim.py), and Qt's side of an image provider (provider_sim.py).
+Open-Meteo and the server of the pictures that ws2.dll reaches (weather_sim.py), the unit's leave to reach it (permit_sim.py), its firewall (firewall_sim.py), and Qt's side of an image provider (provider_sim.py).
 
 It takes every option of kit/sim/ihu-tile-sim.py, and those below. Without any of them the car stands, shut, gives no position, and its unit has no function for the speed.
 The stand-ins follow what was read in one IHU 3.0, and for the speed in the code of an IHU 3.2. They are no proof of what a car does."""
@@ -184,7 +184,7 @@ class CarSim(provider_sim.ProviderSim, firewall_sim.FirewallSim, permit_sim.Perm
     def q_GetAvgFuelConsumption_APS_UserDataSetting(self, this, *_): return self.setting(this)[5]
 
 
-    def weather_connect(self, *a): self.ends('weather'); return super().weather_connect(*a)
+    def weather_connect(self, *a): self.ends(self.weather_who); return super().weather_connect(*a)
 
     # ---- the position: --drive. A fix for each whole second of the satellites' clock, which comes some time later ----
     wanted, thunk, fix_n, fix_at = False, 0, 0, 0
@@ -264,13 +264,15 @@ def options():
     ap.add_argument('--motion', action='append', default=[], type=lambda s: (float(parts(s)[0]), None if parts(s)[1] == 'none' else (int(parts(s)[1]), round(float(parts(s)[2]) * 10))), metavar='T,KMH,HEADING|T,none',
                     help='from then on the car itself says how fast it goes and which way, or nothing')
     ap.add_argument('--weather', choices=weather_sim.SCENES, default='names', help='what Open-Meteo does when it is asked. names: there is no network')
-    ap.add_argument('--permit', choices=permit_sim.SCENES, default='given', help='what the unit says when it is asked to let the weather out')
-    ap.add_argument('--firewall', choices=firewall_sim.SCENES, help='what comes of a rule in the unit\'s firewall, after --weather blocked. Without it any rule is a problem')
+    ap.add_argument('--packs', type=lambda s: [weather_sim.PACK_SCENES[weather_sim.PACK_SCENES.index(p)] for p in parts(s)], default=['names'], metavar='SCENE,...', help='what the server of the pictures does at each request, and at all after the last')
+    ap.add_argument('--pack-files', metavar='DIR', help='the packs that it has')
+    ap.add_argument('--permit', choices=permit_sim.SCENES, default='given', help='what the unit says when it is asked to let the weather or a pack out')
+    ap.add_argument('--firewall', choices=firewall_sim.SCENES, help='what comes of a rule in the unit\'s firewall, after --weather or --packs blocked. Without it any rule is a problem')
     ap.add_argument('--lacks', type=lambda s: s.split(','), default=[], metavar='NAME,...', help="the unit's DLLs have no function Get<NAME>")
     ap.add_argument('--codes', type=lambda s: [int(n) for n in s.split(',')], default=[42, 23, 3, 5, 4, 7, 1, 2, 0, 255], metavar='TEN', help="the car's codes for its equipment, in the order of ProfileField in host/sources.h")
     ap.add_argument('--profile-late', type=float, default=0, metavar='SECONDS', help='so long the unit has no VIN yet and says 0 for the kind of its driver display')
     ap.add_argument('--vin', default='TESTONLY0L1234567', help="the car's VIN. Its tenth character stands for the model year")
-    ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'motion', 'weather', 'provider'), help='asking for it ends the app; provider: Qt ends it when it is given the image provider')
+    ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'motion', 'weather', 'packs', 'provider'), help='asking for it ends the app; provider: Qt ends it when it is given the image provider')
     ap.add_argument('--picture', action='append', default=[], type=lambda s: (float(parts(s)[0]), parts(s)[1], *map(int, (parts(s) + ['0', '0'])[2:4])), metavar='T,NAME[,WIDE,HIGH]',
                     help='the page asks the image provider for it, at most so large. Its points go into picture-N beside the root, N from 0')
     ap.add_argument('--qt-lacks', action='append', default=[], metavar='NAME', help="Qt's DLLs do not export this name, one of provider_sim.QT")

@@ -84,6 +84,7 @@ Item {
     property string motionSays              // of the car's own speed and direction
     property string weatherSays             // what became of the last question for the weather
     property string profileSays
+    property string packsSays               // what became of the last request for pictures, or why there is none
     property string liveRaw                 // their raw numbers, each group after the place of its first byte
     property string moreRaw
     property string beforeSays              // how the run before ended

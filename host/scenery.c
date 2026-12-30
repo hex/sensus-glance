@@ -235,6 +235,8 @@ int scenery_beat(int moves)
   return quiet;
 }
 
+int scenery_tries(void) { return trial[PICTURES].marked || trial[ROAD].marked || unpacking.marked; }
+
 void scenery_frame(void) { frames++; }
 
 void scenery_shown(int shown)

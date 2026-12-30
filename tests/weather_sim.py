@@ -4,17 +4,33 @@ Open-Meteo is played by Python's ssl in memory, without a socket. The program is
 the name and the key of tests/certs/trusted.pem in the place of the second one, in the simulated memory only.
 For 'end', stop the app after the 'weather waiting' line.
 For 'stops' it also puts QUIET_MS among the weather's limits, which have none for the time without a byte.
+
+raw.githubusercontent.com is played the same way: self.own.packs has a scene of PACK_SCENES for each request, of which the last goes on, and
+self.own.pack_files the folder with the packs. One program asks one server at a time, so both share what is called weather_ here.
+What can go wrong with a pack:
+- Another request than the one that is allowed, something about the app or the car in it, or one for a file that the server does not have.
+- A head that ends in the middle of a call of take, or in the middle of its last line.
+- Another status, with the right bytes behind it. A redirect that is followed.
+- One byte wrong, one too many, one too few, and a server that says so itself in Content-Length, for which the length of the list counts.
+- A head without end: 'head' has one of 9 KB.
+- An answer that stops in the middle, with the connection open: 'stops' puts QUIET_MS in the place of the 30 s, 'half' leaves them.
+- A pack that takes long, while the weather is due: 'slow' and 'slower' answer after the seconds in SLOW.
+- The mark that stands for the whole of a pack, or goes before an answer has begun.
 """
 from pathlib import Path
 import re
 import ssl
 import struct
 
+PACK_SCENES = ('answer', 'names', 'blocked', '404', '302', 'wrong', 'long', 'short', 'head', 'slow', 'slower', 'stops', 'half')
 SCENES = ('answer', 'names', 'blocked', 'reset', 'wrong-name', 'expired', 'untrusted',
           '429', '500', 'chunked', 'short', 'large', 'silent', 'stops', 'end')
 LIMITS, QUIET_MS = (10000, 15000), 3000                      # connect_ms and whole_ms in host/weather.c, and what quiet_ms gets
+PACK_LIMITS = 10000, 900000, 30000                           # and all three in host/fetch.c
+SLOW = {'slow': 5, 'slower': 16}
 SOCKET = 0x7201
-HOST = 'api.open-meteo.com'
+HOST, PACKS = 'api.open-meteo.com', 'raw.githubusercontent.com'
+ADDRESSES = {HOST: b'\xc0\x00\x02\x01', PACKS: b'\xc0\x00\x02\x02'}
 HERE = Path(__file__).resolve().parent
 CERTS = HERE / 'certs'
 
@@ -47,11 +63,47 @@ def response(scene, now):
     return head + (body[:-1] if scene in ('short', 'stops') else body)
 
 
+def weather_answers(scene, place, now):
+    """place: where the car is, in degrees -> what turns a request into the pieces of its answer, each a TLS record or more"""
+    def answers(request):
+        asked = re.fullmatch(
+                rb'GET /v1/forecast\?latitude=(-?\d{1,2}\.\d)&longitude=(-?\d{1,3}\.\d)'
+                rb'&current=temperature_2m,weather_code,cloud_cover&daily=sunrise,sunset'
+                rb'&timeformat=unixtime&timezone=GMT&forecast_days=2 HTTP/1\.1\r\n'
+                rb'Host: api\.open-meteo\.com\r\nAccept: application/json\r\nConnection: close\r\n\r\n',
+                request)
+        if not asked:
+            raise AssertionError('unexpected weather request')
+        if any(abs(float(a) - b) > 0.07 for a, b in zip(asked.groups(), place)):      # half a tenth, and what the car has driven
+            raise AssertionError('the weather of another place is asked for')
+        return [response(scene, now)]
+    return answers
+
+
+def pack_answers(scene, folder, n):
+    """the same for a pack out of this folder. n: which request of the run it is, so that the head ends at another place in each"""
+    def answers(request):
+        asked = re.fullmatch(rb'GET /hex/sensus-glance-pictures/main/([0-9a-f]{16})\.pack HTTP/1\.1\r\nHost: raw\.githubusercontent\.com\r\n'
+                             rb'Accept-Encoding: identity\r\nConnection: close\r\n\r\n', request)
+        if not asked:
+            raise AssertionError(f'unexpected request for a pack: {request!r}')
+        name = asked[1].decode()
+        print(f'sim: a pack is asked for: {name}', flush=True)
+        pack = (Path(folder) / f'{name}.pack').read_bytes()
+        body = {'wrong': pack[:-1] + bytes([pack[-1] ^ 1]), 'long': pack + b'.', 'short': pack[:-1]}.get(scene, pack)
+        status = {'404': '404 Not Found', '302': '302 Found\r\nLocation: https://elsewhere.invalid/'}.get(scene, '200 OK')
+        head = (f'HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {len(body)}\r\nCache-Control: max-age=300\r\n'
+                "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox\r\nContent-Type: application/octet-stream\r\n"
+                f'ETag: "{name * 4}"\r\nX-Served-By: {"cache-test, " * (750 if scene == "head" else 60)}\r\n\r\n').encode()
+        if scene in ('stops', 'half'): body = body[:len(body) // 2]
+        first, last = (7, 12, 13)[n % 3], len(head) - n % 4
+        return [head[:first], head[first:last], head[last:] + body]
+    return answers
+
+
 class Server:
-    def __init__(self, scene, place, now):
-        """place: where the car is, in degrees"""
-        self.scene, self.place, self.now = scene, place, now
-        cert = scene if scene in ('wrong-name', 'expired', 'untrusted') else 'answer'
+    def __init__(self, scene, host, cert, answers):
+        self.scene, self.host, self.answers = scene, host, answers
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = context.maximum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(CERTS / (cert + '.pem'), CERTS / (cert + '.key'))
@@ -62,7 +114,7 @@ class Server:
         self.sent = False
 
     def sni(self, connection, name, context):
-        if name != HOST:
+        if name != self.host:
             return ssl.ALERT_DESCRIPTION_UNRECOGNIZED_NAME
         return None
 
@@ -73,6 +125,9 @@ class Server:
             self.request += self.tls.read()
         except ssl.SSLWantReadError:
             return
+        except ssl.SSLZeroReturnError:                           # the app closes in good order too, after the answer
+            if not self.sent: raise
+            return
         except ssl.SSLError:
             if self.scene in ('wrong-name', 'expired', 'untrusted'):
                 return
@@ -81,26 +136,24 @@ class Server:
             raise AssertionError('sent a request to an unauthenticated server')
         if b'\r\n\r\n' not in self.request:
             return
-        asked = re.fullmatch(
-                rb'GET /v1/forecast\?latitude=(-?\d{1,2}\.\d)&longitude=(-?\d{1,3}\.\d)'
-                rb'&current=temperature_2m,weather_code,cloud_cover&daily=sunrise,sunset'
-                rb'&timeformat=unixtime&timezone=GMT&forecast_days=2 HTTP/1\.1\r\n'
-                rb'Host: api\.open-meteo\.com\r\nAccept: application/json\r\nConnection: close\r\n\r\n',
-                self.request)
-        if self.sent or not asked:
-            raise AssertionError('unexpected weather request')
-        if any(abs(float(a) - b) > 0.07 for a, b in zip(asked.groups(), self.place)):      # half a tenth, and what the car has driven
-            raise AssertionError('the weather of another place is asked for')
+        if self.sent:
+            raise AssertionError('a second request')
+        for piece in self.answers(self.request):
+            while piece:
+                piece = piece[self.tls.write(piece):]            # one TLS record
         self.request = b''
-        self.tls.write(response(self.scene, self.now))
         self.sent = True
+        if self.host == PACKS and self.scene not in ('stops', 'half'):
+            try: self.tls.unwrap()                               # the end in good order
+            except ssl.SSLWantReadError: pass
 
 
 class WeatherSim:
     weather_closed = True
     weather_error = 0
-    weather_lookups = 0
+    weather_lookups = pack_lookups = 0
     weather_refused = False
+    weather_who = 'weather'                                      # or 'packs': who has the network
 
     def load(self, d):
         for real, test in zip((root_bytes('dn2'), root_bytes('point')), test_root()):
@@ -112,6 +165,11 @@ class WeatherSim:
             if d.count(limits) != 1:
                 raise ValueError(f"the weather's limits are {d.count(limits)} times in the program")
             d = d.replace(limits, struct.pack('<3I', *LIMITS, QUIET_MS))
+        if 'stops' in self.own.packs:
+            limits = struct.pack('<3I', *PACK_LIMITS)
+            if d.count(limits) != 1:
+                raise ValueError(f"the packs' limits are {d.count(limits)} times in the program")
+            d = d.replace(limits, struct.pack('<3I', *PACK_LIMITS[:2], QUIET_MS))
         super().load(d)
 
     def find(self, dll, name):
@@ -148,22 +206,30 @@ class WeatherSim:
     def weather_WSACleanup(self, *_):
         if not self.weather_closed:
             self.problem('weather socket left open')
-        print('sim: weather closed', flush=True)
+        print(f'sim: {self.weather_who} closed', flush=True)
         return 0
 
     def weather_WSAGetLastError(self, *_):
         return self.weather_error
 
     def weather_gethostbyname(self, name, *_):
-        if self.cstr(name) != HOST.encode():
-            self.problem('unexpected weather host')
-        self.weather_lookups += 1
-        print(f'sim: weather lookup {self.weather_lookups}', flush=True)
+        self.weather_host = self.cstr(name).decode()
+        if self.weather_host == PACKS:
+            self.weather_who = 'packs'
+            self.scene_weather = self.own.packs[min(self.pack_lookups, len(self.own.packs) - 1)]
+            self.pack_lookups += 1
+            print(f'sim: packs lookup {self.pack_lookups}', flush=True)
+        else:
+            if self.weather_host != HOST:
+                self.problem('unexpected weather host')
+            self.weather_who = 'weather'
+            self.weather_lookups += 1
+            print(f'sim: weather lookup {self.weather_lookups}', flush=True)
         if self.scene_weather == 'names':
             self.weather_error = 11001
             return 0
         p = self.alloc(28)
-        self.wr(p, struct.pack('<IIhhIII4s', name, 0, 2, 4, p + 16, p + 24, 0, b'\xc0\x00\x02\x01'))
+        self.wr(p, struct.pack('<IIhhIII4s', name, 0, 2, 4, p + 16, p + 24, 0, ADDRESSES[self.weather_host]))
         return p
 
     def weather_socket(self, family, kind, protocol, *_):
@@ -177,7 +243,7 @@ class WeatherSim:
         return 0
 
     def weather_connect(self, sock, address, size, *_):
-        if not self.weather_nonblocking or sock != SOCKET or size != 16 or self.rd(address, 8) != bytes.fromhex('0200 01bb c0000201'):
+        if not self.weather_nonblocking or sock != SOCKET or size != 16 or self.rd(address, 8) != bytes.fromhex('0200 01bb') + ADDRESSES[self.weather_host]:
             self.problem('unexpected weather connection')
         if self.scene_weather == 'blocked':
             lets = getattr(self, 'firewall_lets', None)
@@ -187,8 +253,14 @@ class WeatherSim:
                 return -1
             self.scene_weather = 'answer'
         self.weather_error = 10035
-        self.weather_server = Server(self.scene_weather, self.own.drive[:2], int(self.utc()))
+        scene = self.scene_weather
+        if self.weather_who == 'packs':
+            self.weather_server = Server(scene, PACKS, 'pictures', pack_answers(scene, self.own.pack_files, self.pack_lookups))
+        else:
+            cert = scene if scene in ('wrong-name', 'expired', 'untrusted') else 'answer'
+            self.weather_server = Server(scene, HOST, cert, weather_answers(scene, self.own.drive[:2], int(self.utc())))
         self.weather_waits = False
+        self.slow_until = self.now() + SLOW.get(self.scene_weather, 0)
         return -1
 
     def weather_getsockopt(self, sock, level, option, out, size, *_):
@@ -204,11 +276,12 @@ class WeatherSim:
                 self.problem('unexpected weather socket set')
         if error:
             self.w32(error, 0)
-        closed = self.weather_server.sent and self.scene_weather != 'stops'
-        if write or self.weather_server.outgoing.pending or closed or self.scene_weather == 'reset':
+        closed = self.weather_server.sent and self.scene_weather not in ('stops', 'half')
+        slow = self.weather_server.sent and self.now() < self.slow_until
+        if write or not slow and (self.weather_server.outgoing.pending or closed or self.scene_weather == 'reset'):
             return 1
         if not self.weather_waits:
-            print('sim: weather waiting', flush=True)
+            print(f'sim: {self.weather_who} waiting', flush=True)
             self.weather_waits = True
         self.w32(read, 0)
         self.rest(micros / 1000000)
@@ -228,7 +301,7 @@ class WeatherSim:
         if self.scene_weather == 'reset':
             self.weather_error = 10054
             return -1
-        data = self.weather_server.outgoing.read(min(size, 53))
+        data = self.weather_server.outgoing.read(min(size, 1400 if self.weather_who == 'packs' else 53))
         self.wr(out, data)
         return len(data)
 

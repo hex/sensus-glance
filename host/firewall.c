@@ -53,7 +53,7 @@ _Static_assert(sizeof(Condition) == 28 && sizeof(Filter) == 152, "CE filter");
 _Static_assert(__builtin_offsetof(Filter, weight) == 72 && __builtin_offsetof(Filter, action) == 88 &&
                __builtin_offsetof(Filter, id) == 136, "CE filter fields");
 
-static const Guid weather = { 0x5ef07ae5, 0x2a88, 0x4bd5, { 0x93,0x24,0x67,0x3c,0x63,0x18,0x44,0x9a } };
+static const Guid sublayer = { 0x5ef07ae5, 0x2a88, 0x4bd5, { 0x93,0x24,0x67,0x3c,0x63,0x18,0x44,0x9a } };
 static const Guid connect_v4 = { 0xc38d57d1, 0x05a7, 0x4c33, { 0x90,0x4f,0x7f,0xbc,0xee,0xe6,0x0e,0x82 } };
 static const Guid protocol = { 0x3971ef2b, 0x623e, 0x4f9a, { 0x8c,0xb1,0x6e,0x79,0xb8,0x06,0xb9,0xa7 } };
 static const Guid remote_port = { 0xc35a604d, 0xd22b, 0x4e1a, { 0x91,0xb4,0x68,0xf6,0x74,0xee,0x67,0x4b } };
@@ -94,8 +94,8 @@ static DWORD allow(Blob *app, BYTE transport, WORD port)
   };
   Weight highest = ~0ULL;
   Filter rule = {
-    .display.name = L"Glance weather", .flags = CLEAR_ACTION_RIGHT,
-    .layer = connect_v4, .sublayer = weather, .weight = { UINT64_VALUE, { .weight = &highest } },
+    .display.name = L"Glance", .flags = CLEAR_ACTION_RIGHT,
+    .layer = connect_v4, .sublayer = sublayer, .weight = { UINT64_VALUE, { .weight = &highest } },
     .count = 3, .conditions = conditions, .action = PERMIT
   };
   return api.filter(engine, &rule, 0, 0);
@@ -109,7 +109,7 @@ static FirewallAnswer install(Blob *app)
   DWORD raw = api.open(0, 10, 0, &session, &opened);
   if (raw || !opened) return (FirewallAnswer){ FIREWALL_REFUSED, L"session", raw };
   engine = opened;
-  Sublayer layer = { .key = weather, .display.name = L"Glance weather", .weight = 0xffff };
+  Sublayer layer = { .key = sublayer, .display.name = L"Glance", .weight = 0xffff };
   raw = api.add(engine, &layer, 0);
   if (raw) return (FirewallAnswer){ FIREWALL_REFUSED, L"sublayer", raw };
   raw = allow(app, 6, 443);
@@ -148,13 +148,13 @@ void firewall_close(void)
     DWORD raw = api.close(engine);
     if (raw) {
       /* Keep the handle for a later close. No new session while this one remains. */
-      ihu_log(L"[weather] firewall close: %u", raw);
+      ihu_log(L"[firewall] close: %u", raw);
       return;
     }
     engine = 0;
   }
   if (dll && !FreeLibrary(dll)) {
-    ihu_log(L"[weather] firewall library: %u", GetLastError());
+    ihu_log(L"[firewall] library: %u", GetLastError());
     return;
   }
   dll = 0;

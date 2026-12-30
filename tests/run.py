@@ -243,7 +243,7 @@ def lacks(log, *texts): return [f'no {t!r} in the log' for t in texts if t not i
 
 
 SCENERY_MARKS = 'asking-pictures', 'asking-road', 'asking-unpack'
-def marks(name): return [f.name for f in app.data(name).glob('asking-*') if f.name not in SCENERY_MARKS]      # of the car's sources
+def marks(name): return [f.name for f in app.data(name).glob('asking-*') if f.name not in (*SCENERY_MARKS, 'asking-packs')]      # of the car's sources
 def scenery_marks(name): return sorted(f.name for f in app.data(name).glob('asking-*') if f.name in SCENERY_MARKS)
 
 
@@ -828,35 +828,133 @@ pack_apps, pack_apps_lock = [], threading.Lock()
 def pack_app():
     """the app with MANY_PACKS, built once for all parts that want it. Each run needs a name of its own"""
     with pack_apps_lock:
-        if not pack_apps: pack_apps.append(picture_app('packs', MANY_PACKS))
+        if not pack_apps:
+            pack_apps.append(picture_app('packs', MANY_PACKS))
+            fill(SERVED, {f'{name}.pack': b for name, b in pack_apps[0][1]})
     return pack_apps[0]
+
+
+SERVED = app.out / 'packs-served'                                # what the server of the pictures has
+FETCHES = f'{BEHIND} --pack-files {SERVED} --packs'              # the tile is hidden, and the car says where it is, so the first request goes out after some 2 s
+def fetched(log, packs):
+    """the requests for packs, one after the other, as their places in MANY_PACKS"""
+    return [[name for name, _ in packs].index(t) for t in lines_with(log, 'sim: a pack is asked for:')]
 
 
 def packs_there(own, run, files):
     """what is in data\\pictures after that run, against these files by their names"""
-    return sorted(f.name + ', other bytes' * (f.read_bytes() != files.get(f.name)) for f in (own.data(run) / 'pictures').iterdir())
+    return sorted(f.name + ', other bytes' * (f.read_bytes() != files.get(f.name)) for f in (own.data(run) / 'pictures').glob('*'))
+
+
+def packs():
+    """a car that says where it is, and a tile that is hidden all the time: the packs do not wait for a weather that nobody asks for, and one of them opens the unit's firewall. On the screen
+    the weather goes first, then come the still pictures, the road that is wanted, that of the next drive and the rest, byte for byte. The next run asks nothing. The log has no name of
+    a picture, a road or a pack, and of the packs just these lines, none for a single one"""
+    own, packs, webp, bad = pack_app()
+    if bad: return bad
+    files = {f'{name}.pack': b for name, b in packs}
+
+    def hidden():
+        with AT_ONCE: log, bad, _ = own.unit('hidden', f'{FETCHES} blocked,answer --firewall open --close-at 24')
+        bad += order(log, 'sim: a mark is put: asking-packs', 'sim: packs permit started (given)', "[packs] the unit's leave: given, 0", 'sim: packs lookup 1', 'sim: weather firewall open', "[packs] the unit's firewall: open for this app\n", 'sim: packs lookup 2', 'sim: weather firewall closed')
+        return bad + ['the weather was asked for'] * ('sim: weather lookup' in log) + unlike('hidden: the requests', fetched(log, packs), [STILL, LARGE, DUSK, SNOW, NIGHT]) + unlike('hidden: the packs', packs_there(own, 'hidden', files), sorted(files))
+
+    def shown():
+        before = lambda _: fill(own.data('shown') / 'pictures', {f'{packs[STILL][0]}.part': b'half', '0123456789abcdef.pack': b'another'})
+        with AT_ONCE: log, bad, root = own.unit('shown', f'{DRIVES} --weather answer --pack-files {SERVED} --packs answer --signal 3,wantsRoad,offroad-night --signal 3,roadAhead,eco-snowday --exit-after 32', before)
+        bad += order(log, 'sim: weather lookup 1', '[weather] state 7, ', 'sim: a mark is put: asking-packs', 'sim: packs lookup 1') + unlike('shown: the requests', fetched(log, packs), [STILL, LARGE, NIGHT, SNOW, DUSK])
+        bad += unlike('shown: the packs', packs_there(own, 'shown', files), sorted(files)) + ['the mark is left'] * (own.data('shown') / 'asking-packs').exists()
+        said = [re.sub(r'\d+ s$', '# s', t) for t in lines_with(log, '[packs]')]
+        bad += unlike('what the log says', said, ['0 of 5 packs are there', 'Asked, nothing yet', "the unit's leave: given, 0", 'The server answers', 'All still pictures are there. In this run from the network: 2 packs, 0 MB in # s',
+                                                  'All pictures are there. In this run from the network: 5 packs, 0 MB in # s'])
+        bad += unlike('what the page gets', [gets(log, n)[-1:] for n in ('picturesHave', 'picturesAll', 'packsSays')], [[str(sum(map(len, files.values())) // 1000)]] * 2 + [['All pictures are there']])
+        log, more, root = own.unit('shown', f'{FETCHES} answer --exit-after 5')
+        bad += more + [ln for ln in log.splitlines() if ln.startswith('sim: ') and 'pack' in ln and 'main.qml' not in ln] + unlike('the next run', lines_with(log, '[packs]'), ['5 of 5 packs are there'])
+        logs = [f.read_text() for f in root.rglob('*.log')]
+        return bad + ['there are no logs to look through'] * (len(logs) < 2) + [f'{t!r} is in a log' for t in (*(name for name, _ in packs), *webp, *(road for road, _ in MANY_PACKS if road)) if any(t in text for text in logs)]
+
+    def in_turn(scene, *events):
+        # the tile comes while a pack is under way: the weather waits for that one alone, whether it ends before the weather can begin or after
+        with AT_ONCE: log, bad, _ = own.unit(f'in-turn-{scene}', f'{FETCHES} {scene},answer --state 4,3 --weather answer --exit-after 32')
+        bad += order(log, 'sim: packs lookup 1', 'main.qml gets placeWidth 748', *events, 'sim: permit started (given)', '[weather] state 7, ', 'sim: packs lookup 2')
+        return bad + unlike(f'{scene}: the packs before the weather', log.partition('sim: weather lookup 1')[0].count('sim: packs lookup'), 1)
+
+    def after_the_trial():
+        # without a weather to wait for, the first request of a run still waits until the pictures have stood
+        with AT_ONCE: log, bad, _ = own.unit('after-the-trial', f'{DRIVES} --pack-files {SERVED} --packs answer --exit-after 17', lambda _: (own.data('after-the-trial') / 'asking-weather').write_bytes(VERSION + b'+'))
+        return bad + order(log, '[weather] Left out', 'sim: a mark is put: asking-pictures', '[scenery] The pictures: 10 s on the screen', 'sim: a mark is put: asking-packs')
+
+    stood, ended = '[scenery] The pictures: 10 s on the screen', 'sim: packs permit returned'
+    return side_by_side(hidden, shown, lambda: in_turn('slow', ended, stood), lambda: in_turn('slower', stood, ended), after_the_trial)
+
+
+def packs_refused():
+    """whatever is not the pack of the list leaves nothing on the disk. Another status, a redirect, a head of 9 KB, other bytes or another length: that pack is not asked for again in this run, and the next one
+    comes at once, but after three such in a row only in five minutes. An answer that stops: the same pack again, in five minutes. The app runs on"""
+    own, packs, _, bad = pack_app()
+    if bad: return bad
+    def run(what, scenes, asked, left_out, *failures, later=0):
+        """later: the seconds that the unit holds the program 14 s after its start"""
+        name = f'refused-{what}'
+        with AT_ONCE: log, bad, _ = own.unit(name, f'{FETCHES} {scenes},answer --pause 14,{later} --exit-after {later + 26}')
+        bad += unlike(f'{what}: the requests', fetched(log, packs), asked) + unlike(f'{what}: the packs', packs_there(own, name, dict((f'{n}.pack', b) for n, b in packs)), sorted(f'{packs[i][0]}.pack' for i in set(asked) - set(left_out)))
+        return bad + unlike(f'{what}: what the log says', [t for t in lines_with(log, '[packs]') if t.startswith('state')], [*failures]) + lacks(log, '--exit-after reached')
+
+    three = 'state 6, error 0, status 404', 'state 6, error 0, status 302', 'state 6, error 0, status 200'
+    return side_by_side(lambda: run('three', '404,302,wrong', [STILL, LARGE, DUSK], [STILL, LARGE, DUSK], *three, later=270),
+                        lambda: run('three-later', '404,302,wrong', [STILL, LARGE, DUSK, SNOW, NIGHT], [STILL, LARGE, DUSK], *three, later=310),
+                        lambda: run('length', 'long,short', [STILL, LARGE, DUSK, SNOW, NIGHT], [STILL, LARGE], 'state 6, error 0, status 200', 'state 5, error 0, status 200'),
+                        lambda: run('stops', 'stops', [STILL], [STILL], 'state 5, error 10060, status 200', later=270),
+                        lambda: run('stops-later', 'head,stops', [STILL, LARGE, LARGE, DUSK, SNOW, NIGHT], [STILL], 'state 6, error 0, status 200', 'state 5, error 10060, status 200', later=310))
+
+
+def packs_ended():
+    """two runs that ended before the first byte of an answer leave the packs out of the next. Two that ended in the middle of a pack, which can take minutes, do not"""
+    own, packs, _, bad = pack_app()
+    if bad: return bad
+    mark = lambda name: ['asking-packs'] * (own.data(name) / 'asking-packs').exists()
+
+    def early():
+        bad = []
+        for _ in range(2):
+            with AT_ONCE: log, more, _ = own.unit('ended-early', f'{FETCHES} answer --ends packs --exit-after 14')
+            bad += more + lacks(log, 'sim: packs ends the app') + unlike('the mark of an end before the first byte', mark('ended-early'), ['asking-packs'])
+        with AT_ONCE: log, more, _ = own.unit('ended-early', f'{FETCHES} answer --exit-after 8')
+        return bad + more + unlike('the requests after two such ends', log.count('sim: packs lookup'), 0) + lacks(log, 'main.qml gets packsSays Left out: the app ended while asking it')
+
+    def amid():
+        bad = []
+        for _ in range(2):
+            with AT_ONCE: log, more, _ = own.unit('ended-amid', f'{FETCHES} half --exit-after 14')
+            bad += more + lacks(log, 'sim: packs waiting') + unlike('the mark of an end in the middle of a pack', mark('ended-amid'), []) + unlike('the files of such an end', packs_there(own, 'ended-amid', {}), [f'{packs[STILL][0]}.part, other bytes'])
+        with AT_ONCE: log, more, _ = own.unit('ended-amid', f'{FETCHES} answer --exit-after 10')
+        return bad + more + unlike('the first request after two such ends', fetched(log, packs)[:1], [STILL])
+
+    return side_by_side(early, amid)
 
 
 def packs_damaged():
-    """a pack with the right size and wrong bytes, as a power cut can leave one: its picture fails, its SHA-256 is counted again, and it goes. One that fits stays, whatever its picture does.
+    """a pack with the right size and wrong bytes, as a power cut can leave one: its picture fails, its SHA-256 is counted again, and it goes and is fetched again, and then its picture comes.
     At the start all goes that the list does not have: half a pack, one of another version, one of another size"""
     own, packs, _, bad = pack_app()
     if bad: return bad
     files = {f'{name}.pack': b for name, b in packs}
-    damaged, whole = f'{packs[STILL][0]}.pack', f'{packs[DUSK][0]}.pack'
-    there = {**files, damaged: broken(files[damaged]), f'{packs[SNOW][0]}.pack': files[f'{packs[SNOW][0]}.pack'] + b'.'}
-    before = lambda _: fill(own.data('damaged') / 'pictures', {**there, f'{packs[SNOW][0]}.part': b'half', '0123456789abcdef.pack': b'another'})
-    with AT_ONCE: log, bad, root = own.unit('damaged', '--picture 1,img/numbat --picture 1.5,run/comfort-dusk-a --exit-after 5', before)
-    del there[damaged], there[f'{packs[SNOW][0]}.pack']
-    bad += unlike('the packs after it', packs_there(own, 'damaged', files), sorted(there))
-    all_kb = sum(map(len, files.values())) // 1000
-    bad += unlike('what the page has of them, and of how many', [gets(log, f'pictures{n}')[-1:] for n in ('Have', 'All')], [[str(sum(map(len, there.values())) // 1000)], [str(all_kb)]])
-    return bad + unlike('what the log says', lines_with(log, '[packs]')[:2], ['4 of 5 packs are there', 'A pack on the disk is damaged, and goes'])
+    damaged, other_size = f'{packs[STILL][0]}.pack', f'{packs[SNOW][0]}.pack'
+    there = {**files, damaged: broken(files[damaged]), other_size: files[other_size] + b'.'}
+    before = lambda run: fill(own.data(run) / 'pictures', {**there, f'{packs[SNOW][0]}.part': b'half', '0123456789abcdef.pack': b'another'})
+    with AT_ONCE: log, bad, _ = own.unit('damaged-alone', '--picture 1,img/numbat --picture 1.5,run/comfort-dusk-a --exit-after 5', lambda _: before('damaged-alone'))
+    left = {n: b for n, b in there.items() if n not in (damaged, other_size)}
+    bad += unlike('the packs without a network', packs_there(own, 'damaged-alone', files), sorted(left))
+    bad += unlike('what the page has of them, and of how many', [gets(log, f'pictures{n}')[-1:] for n in ('Have', 'All')], [[str(sum(map(len, b.values())) // 1000)] for b in (left, files)])
+    bad += unlike('what the log says', lines_with(log, '[packs]')[:2], ['4 of 5 packs are there', 'A pack on the disk is damaged, and goes'])
+    with AT_ONCE: log, more, _ = own.unit('damaged', f'{FETCHES} answer --picture 1,img/numbat --picture 14,img/numbat --exit-after 16', lambda _: before('damaged'))
+    bad += more + unlike('the packs that are fetched', sorted(fetched(log, packs)), [STILL, SNOW]) + unlike('the packs with a network', packs_there(own, 'damaged', files), sorted(files))
+    return bad + unlike('the picture before and after', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 129 x 97, format 6', '129 x 97 of 129 x 97, format 4'])
 
 
 def packs_stick():
-    """a stick has one good pack and one that is damaged: the good one comes, the damaged one leaves nothing on the disk. A stick with all packs fills an empty folder.
-    Without room for a pack and 600 MB beside it nothing is copied"""
+    """a stick has one good pack and one that is damaged: the good one comes without a request, the damaged one from the network. A stick with all packs fills an empty folder, and the
+    unit is not even asked for its leave. Without room for a pack and 600 MB beside it nothing is copied, and nothing asked for"""
     own, packs, _, bad = pack_app()
     if bad: return bad
     files = {f'{name}.pack': b for name, b in packs}
@@ -866,18 +964,20 @@ def packs_stick():
         def before(root):
             fill(own.data('stick') / 'pictures', {n: b for n, b in files.items() if n not in (good, damaged)})
             fill(root / 'UH1/Glance-pictures', {good: files[good], damaged: files[damaged][:-1] + b'.'})
-        with AT_ONCE: log, bad, _ = own.unit('stick', '--exit-after 6', before)
-        bad += unlike('the packs that are written', lines_with(log, 'sim: a pack is written:'), [packs[LARGE][0], packs[NIGHT][0]])
-        return bad + unlike('the packs', packs_there(own, 'stick', files), sorted(files.keys() - {damaged})) + unlike('what the log says', lines_with(log, '[packs]'), ['3 of 5 packs are there', 'A file on the stick is damaged: left out in this run'])
+        with AT_ONCE: log, bad, _ = own.unit('stick', f'{FETCHES} answer --exit-after 14', before)
+        bad += unlike('the packs that are written', lines_with(log, 'sim: a pack is written:'), [packs[LARGE][0], packs[NIGHT][0], packs[LARGE][0]]) + unlike('the requests', fetched(log, packs), [LARGE])
+        return bad + unlike('the packs', packs_there(own, 'stick', files), sorted(files)) + unlike('what the log says first', lines_with(log, '[packs]')[:2], ['3 of 5 packs are there', 'A file on the stick is damaged: left out in this run'])
 
     def whole():
-        with AT_ONCE: log, bad, _ = own.unit('stick-whole', '--exit-after 6', lambda root: fill(root / 'UH2/Glance-pictures', files))
+        with AT_ONCE: log, bad, _ = own.unit('stick-whole', f'{FETCHES} answer --exit-after 6', lambda root: fill(root / 'UH2/Glance-pictures', files))
         said = [re.sub(r'\d+ s$', '# s', t) for t in lines_with(log, '[packs]')]
+        bad += ['the unit is asked for its leave'] * ('sim: packs permit' in log) + unlike('what the page says of a whole stick', gets(log, 'packsSays')[-1:], ['All pictures are there'])
         return bad + unlike('the packs of a whole stick', packs_there(own, 'stick-whole', files), sorted(files)) + unlike('what the log says of a whole stick', said, [
             '0 of 5 packs are there', 'All still pictures are there. In this run from a stick: 2 packs, 0 MB in # s', 'All pictures are there. In this run from a stick: 5 packs, 0 MB in # s'])
 
     def full():
-        with AT_ONCE: log, bad, _ = own.unit('stick-full', '--free 600 --exit-after 4', lambda root: fill(root / 'UH1/Glance-pictures', files))
+        with AT_ONCE: log, bad, _ = own.unit('stick-full', f'{FETCHES} answer --free 600 --exit-after 6', lambda root: fill(root / 'UH1/Glance-pictures', files))
+        bad += ['the unit is asked for its leave on a full disk'] * ('sim: packs permit' in log) + unlike('what the page says of a full disk', gets(log, 'packsSays')[-1:], ['Not asked: too little room on the disk'])
         return bad + unlike('the packs that are written on a full disk', lines_with(log, 'sim: a pack is written:'), []) + unlike('the packs on a full disk', packs_there(own, 'stick-full', files), [])
 
     return side_by_side(copied, whole, full)
@@ -1100,11 +1200,11 @@ def hung():
 
 
 def disk():
-    """a disk that takes no mark: none of the car's functions is called, and each source tries its mark once and leaves nothing of it, and so do the pictures and their provider.
+    """a disk that takes no mark: none of the car's functions is called, and each source tries its mark once and leaves nothing of it, and so do the pictures, their provider and their packs.
     A disk that does not delete a mark at first: the mark goes later, so that the next run asks that source again"""
     log, bad, _ = app.unit('full-disk', '--fail full --exit-after 4')
     bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')] + [f'{m} is left' for m in marks('full-disk') + scenery_marks('full-disk')]
-    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-provider', 'asking-live', 'asking-more', 'asking-settings', 'asking-profile', 'asking-position', 'asking-pictures'])
+    bad += unlike('the marks that were tried', sorted(lines_with(log, 'sim: a mark is put: ')), ['asking-live', 'asking-more', 'asking-packs', 'asking-pictures', 'asking-position', 'asking-profile', 'asking-provider', 'asking-settings'])
     bad += lacks(log, *(f'main.qml gets {s}Says Not asked: the disk takes no mark' for s in ('live', 'more', 'settings', 'position')), '[pictures] No image provider: the disk takes no mark', '--exit-after reached') + ['Qt is given the image provider'] * ('sim: Qt has the image provider' in log)
     log, more, _ = app.unit('stuck-marks', '--drive=50.1,20.1,50,90 --marks-stay 3 --exit-after 6')
     return bad + more + lacks(log, '[live] Works', '[position] It comes') + [f'{m} is left' for m in marks('stuck-marks')]
@@ -1927,7 +2027,7 @@ def page_apart(name):
 
 
 JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather-quiet': weather_quiet, 'weather': weather, 'decode': decode, 'heading': heading, 'told': told, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
-                        'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile, 'pictures': pictures, 'pictures-broken': pictures_broken, 'packs-damaged': packs_damaged, 'packs-stick': packs_stick, 'provider': provider}
+                        'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile, 'pictures': pictures, 'pictures-broken': pictures_broken, 'packs': packs, 'packs-refused': packs_refused, 'packs-ended': packs_ended, 'packs-damaged': packs_damaged, 'packs-stick': packs_stick, 'provider': provider}
 here = [n for n in PAGES if app.only == ['page', f'here:{n}']]       # page_apart asks for one like this
 if here: app.report({n: page(*PAGES[n]) for n in here})
 JOBS.update({n: lambda n=n: page_apart(n) for n in PAGES})

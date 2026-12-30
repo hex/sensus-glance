@@ -9,6 +9,6 @@ typedef struct {
   unsigned raw;
 } FirewallAnswer;
 
-/* Qt thread only. Call open only after the weather was refused with 10013. */
+/* Qt thread only. Call open only after a connection was refused with 10013. */
 FirewallAnswer firewall_open(void);
 void firewall_close(void);

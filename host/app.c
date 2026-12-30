@@ -85,7 +85,7 @@ static void show_sky(Hour by_car)
 
 static void show(void)
 {
-  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [MOTION] = "motionSays", [WEATHER] = "weatherSays", [PROFILE] = "profileSays" };
+  static const char *const SAYS[SOURCES] = { [LIVE] = "liveSays", [MORE] = "moreSays", [SETTINGS] = "settingsSays", [POSITION] = "positionSays", [MOTION] = "motionSays", [WEATHER] = "weatherSays", [PACKS] = "packsSays", [PROFILE] = "profileSays" };
   static const char *const TYRE[TYRES] = { "tyre1", "tyre2", "tyre3", "tyre4" }, *const TYRE_RAW[TYRES] = { "tyreRaw1", "tyreRaw2", "tyreRaw3", "tyreRaw4" };
   const Blocks from = { source_block(LIVE), source_block(MORE), source_block(SETTINGS), shut_known ? shut : 0 };
   Snapshot car;
@@ -265,10 +265,10 @@ void on_beat(void)
   if (sources_beat() || GetTickCount() - shown_at >= 60000 /* the sun moves, and the weather grows old */) { show(); shown_at = GetTickCount(); }
   show_way();
   show_faults();
-  packs_local(&road_now, &road_next);
   show_packs();
   Speed s = source_speed();
   if (scenery_beat(s.known && s.kmh) && source_ask_weather()) show();
+  if (source_ask_packs(&road_now, &road_next, scenery_tries())) show();
 }
 
 void on_shown(int shown) { scenery_shown(shown); }

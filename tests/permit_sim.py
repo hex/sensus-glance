@@ -15,7 +15,7 @@ Failure cases:
 SCENES = ('given', 'refused', 'connection', 'busy', 'no-object', 'missing', 'silent', 'late',
           'start', 'duplicate')
 PERMIT_OBJECT = 0x7001
-PERMIT_URL = b'https://api.open-meteo.com:443/'
+PERMIT_URLS = {b'https://api.open-meteo.com:443/': 'permit', b'https://raw.githubusercontent.com:443/': 'packs permit'}
 PERMIT_OFF = '?SetOffEventCallback@QVICIFStreamCore@@QAA_NXZ'
 
 
@@ -24,6 +24,7 @@ class PermitSim:
     permit_step = 'idle'
     permit_listener = None
     permit_late = None
+    permit_who = 'permit'                                    # as in PERMIT_URLS
 
     def GetProcAddressW(self, mod, name, *_):
         symbol = self.wstr(name)
@@ -68,7 +69,8 @@ class PermitSim:
         self.permit_check(this, 'connection')
         if kind & 0xffff != 1 or stream != 0:
             self.problem('wrong permit connection type')
-        if not url or self.r32(url + 4) != len(PERMIT_URL) or self.rd(self.r32(url), len(PERMIT_URL)) != PERMIT_URL:
+        self.permit_who = url and PERMIT_URLS.get(bytes(self.rd(self.r32(url), min(self.r32(url + 4), 64))))
+        if not self.permit_who:
             self.problem('wrong permit URL or length')
         if not empty or self.r32(empty + 4) or (self.r32(empty) and self.rd(self.r32(empty), 1) != b'\0'):
             self.problem('expected an empty second permit string')
@@ -98,7 +100,7 @@ class PermitSim:
             self.todo.append(self.permit_event(self.permit_listener, status))
             if self.permit_scene == 'duplicate':
                 self.todo.append(self.permit_event(self.permit_listener, 5))
-        print(f'sim: permit started ({self.permit_scene})', flush=True)
+        print(f'sim: {self.permit_who} started ({self.permit_scene})', flush=True)
         return 1
 
     def q_SetOffEventCallback_QVICIFStreamCore(self, this, *_):
@@ -107,7 +109,7 @@ class PermitSim:
             self.permit_late = self.permit_listener
         self.permit_listener = None
         self.permit_step = 'idle'
-        print('sim: permit returned', flush=True)
+        print(f'sim: {self.permit_who} returned', flush=True)
         return 0xab01
 
     def FreeLibrary(self, mod, *_):
@@ -125,6 +127,8 @@ class PermitSim:
 
     def run(self):
         rc = super().run()
+        if self.permit_who == 'packs permit' and self.o.exit_after:
+            return rc                                        # a pack may be under way at any moment, and the app has ended without a word
         if self.permit_listener or self.permit_step != 'idle' or self.permit_late:
             self.problem('permit registration or late event left at exit')
             return rc or 1

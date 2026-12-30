@@ -5,15 +5,18 @@
  * So a source's first call in a run stands under a mark on the disk, data\asking-<name>, that goes when the call has come back; whoever finds a mark
  * of its own version at the start leaves that source out (ends_most: some only after two such ends in a row). Later calls have no mark: one of them that ends the app is asked again by the next run.
  * And a mark says when the app ended, not who ended it: the position's stands until its first call back, while the other sources are asked.
- * The weather's mark stands from before the unit is asked to let the first request out until that request is over, and again while the firewall is opened. */
+ * The weather's mark stands from before the unit is asked to let the first request out until that request is over, and again while the firewall is opened. That of the
+ * packs goes with the first byte of an answer: a pack can take minutes, and a car that was switched off then has not failed. */
 #include "sources.h"
 #include "clock.h"
 #include "decode.h"
+#include "fetch.h"
 #include "firewall.h"
 #include "keep.h"
 #include "life.h"
 #include "log.h"
 #include "mark.h"
+#include "packs.h"
 #include "permit.h"
 #include "tile.h"
 
@@ -279,15 +282,79 @@ static int ask_motion(Source *s, int first)
 Speed source_speed(void) { return told_speed(&told, &motion, GetTickCount()); }
 Heading source_heading(void) { return told_heading(&told, &motion, GetTickCount()); }
 
-/* ---- WEATHER: weather.c's request to Open-Meteo, on a thread of its own, once permit.c has asked the unit to let it out. The place goes into the
- * request in tenths of a degree, some ten kilometres, and nowhere else ---- */
+/* ---- the network, for WEATHER and PACKS: one request at a time, for permit.c has one listener. The steps are the same for both: the unit's leave, the request
+ * on a thread of its own, and once in a run a rule in the unit's firewall, for whichever of the two needs it first ---- */
 
-enum { FIREWALL_MS = 2000 /* until a rule is in force */, TENTH = 360000 /* of a degree, in the position's own unit */, EVERY_S = 30 * 60, RETRY_S = 5 * 60, OLD_S = 2 * 3600 };
-static const wchar_t ASKED_AGAIN[] = L"Asked again, nothing yet";
-static struct {
+enum { FIREWALL_MS = 2000 /* until a rule is in force */, RETRY_S = 5 * 60 };
+static const wchar_t ASKED_AGAIN[] = L"Asked again, nothing yet", ANSWERS[] = L"The server answers", NOT_ENDED[] = L"Not asked: the lookup before it has not ended";
+typedef struct {
+  PermitAddress address;
+  int (*end)(void);                                      /* of a request that is under way; 0: it is still ending */
   enum { RESTS, DUE, LEAVE, OPENED, REQUEST } step;      /* LEAVE: the unit has not said yet whether it lets the request out. OPENED: its firewall has a rule now, see opens */
   DWORD opened_at;
   unsigned rests_from, rests_for;                        /* seconds, by the unit's clock: its ticks may stand still while the car sleeps */
+} Net;
+static Net weather_net = { PERMIT_WEATHER, weather_end }, packs_net = { PERMIT_PICTURES, fetch_end };
+
+static int rested(const Net *n) { return clock_seconds() - n->rests_from >= n->rests_for; }
+
+static int rests(Source *s, Net *n, unsigned seconds, const wchar_t *says)
+{
+  permit_end();
+  n->step = RESTS;
+  n->rests_from = clock_seconds();
+  n->rests_for = seconds;
+  if (s->note == WAITING) mark_drop(s->name);
+  s->note = says;
+  return 0;
+}
+
+/* The steps before the request. 1: now it may go out. While one pack comes after the other (ANSWERS) the log has no line of them: see packs.c */
+static int goes_out(Source *s, Net *n, int first)
+{
+  static const wchar_t *const SAID[] = { [PERMIT_UNAVAILABLE] = L"cannot be asked for", [PERMIT_BUSY] = L"another app is asking", [PERMIT_REFUSED] = L"refused", [PERMIT_GIVEN] = L"given", [PERMIT_SILENT] = L"no word in 2 s" };
+  if (first || n->step == DUE) {
+    if (s->note != ANSWERS) s->note = first ? WAITING : ASKED_AGAIN;
+    permit_ask(n->address);
+    n->step = LEAVE;
+  } else if (n->step == LEAVE) {
+    PermitAnswer leave = permit_state();
+    if (leave.state == PERMIT_WAITING) return 0;
+    if (s->note != ANSWERS) ihu_log(L"[%s] the unit's leave: %s, %d", s->name, SAID[leave.state], leave.raw);      /* without it too: only the connection shows what the unit does */
+    return 1;
+  }
+  return n->step == OPENED && GetTickCount() - n->opened_at >= FIREWALL_MS;
+}
+
+/* The unit has refused the connection although it was asked for its leave: once in a run the app opens the firewall for itself. 1: the request is worth another try */
+static int opens(Source *s, Net *n)
+{
+  static int tried;
+  if (tried) return 0;
+  tried = 1;
+  if (s->note != WAITING && !mark_put(s->name, 0)) return 0;
+  s->note = WAITING;
+  FirewallAnswer f = firewall_open();
+  if (f.state == FIREWALL_OPEN) ihu_log(L"[%s] the unit's firewall: open for this app", s->name);
+  else ihu_log(L"[%s] the unit's firewall: %s, %s, %u", s->name, f.state == FIREWALL_REFUSED ? L"refused" : L"cannot be asked", f.step, f.raw);
+  if (f.state != FIREWALL_OPEN) return 0;
+  n->opened_at = GetTickCount();
+  n->step = OPENED;
+  return 1;
+}
+
+static void net_end(Source *s, Net *n)                   /* the app ends */
+{
+  if (n->step == RESTS || n->step == DUE) return;
+  int over = n->end();
+  permit_end();
+  if (over && s->note == WAITING) mark_drop(s->name);
+}
+
+/* ---- WEATHER: weather.c's request to Open-Meteo. The place goes into the request in tenths of a degree, some ten kilometres, and nowhere else ---- */
+
+enum { TENTH = 360000 /* of a degree, in the position's own unit */, EVERY_S = 30 * 60, OLD_S = 2 * 3600 };
+static struct {
   int known;
   unsigned came;                                         /* when last came, by the unit's clock, which may be set to another zone than UTC */
   Weather last;
@@ -326,65 +393,26 @@ static void weather_says(const WeatherAnswer *a, wchar_t to[SAYS_TEXT])
   }
 }
 
-static int weather_rests(Source *s, unsigned seconds, const wchar_t *says)
-{
-  permit_end();
-  weather.step = RESTS;
-  weather.rests_from = clock_seconds();
-  weather.rests_for = seconds;
-  if (s->note == WAITING) mark_drop(s->name);
-  s->note = says;
-  return 0;
-}
-
 static int weather_request(Source *s)
 {
-  if (!tile_shown()) return weather_rests(s, 0, L"Not asked: the page was shut");
+  if (!tile_shown()) return rests(s, &weather_net, 0, L"Not asked: the page was shut");
   const Place *p = motion.at + motion.count - 1;
-  if (!weather_ask(tenths(p->latitude), tenths(p->longitude))) return weather_rests(s, RETRY_S, L"Not asked: the lookup before it has not ended");
-  weather.step = REQUEST;
+  if (!weather_ask(tenths(p->latitude), tenths(p->longitude))) return rests(s, &weather_net, RETRY_S, NOT_ENDED);
+  weather_net.step = REQUEST;
   return 0;
-}
-
-/* The unit has refused the connection although it was asked for its leave: once in a run the app opens the firewall for itself. 1: the request is worth another try */
-static int opens(Source *s)
-{
-  static int tried;
-  if (tried) return 0;
-  tried = 1;
-  if (s->note != WAITING && !mark_put(s->name, 0)) return 0;
-  s->note = WAITING;
-  FirewallAnswer f = firewall_open();
-  if (f.state == FIREWALL_OPEN) ihu_log(L"[weather] the unit's firewall: open for this app");
-  else ihu_log(L"[weather] the unit's firewall: %s, %s, %u", f.state == FIREWALL_REFUSED ? L"refused" : L"cannot be asked", f.step, f.raw);
-  weather.opened_at = GetTickCount();
-  return f.state == FIREWALL_OPEN;
 }
 
 static int ask_weather(Source *s, int first)
 {
-  static const wchar_t *const SAID[] = { [PERMIT_UNAVAILABLE] = L"cannot be asked for", [PERMIT_BUSY] = L"another app is asking", [PERMIT_REFUSED] = L"refused", [PERMIT_GIVEN] = L"given", [PERMIT_SILENT] = L"no word in 2 s" };
   static wchar_t says[SAYS_TEXT];
   WeatherAnswer a;
-  if (first || weather.step == DUE) {
-    s->note = first ? WAITING : ASKED_AGAIN;
-    permit_ask(PERMIT_WEATHER);
-    weather.step = LEAVE;
-  } else if (weather.step == LEAVE) {
-    PermitAnswer leave = permit_state();
-    if (leave.state == PERMIT_WAITING) return 0;
-    ihu_log(L"[weather] the unit's leave: %s, %d", SAID[leave.state], leave.raw);       /* without it too: only the connection shows what the unit does */
-    return weather_request(s);
-  } else if (weather.step == OPENED) {
-    if (GetTickCount() - weather.opened_at >= FIREWALL_MS) return weather_request(s);
-  } else if (weather.step == REQUEST && weather_answer(&a)) {
-    ihu_log(L"[weather] state %d, error %u, status %d, %u ms", a.state, a.error, a.status, a.ms);
-    if (a.state == WEATHER_BLOCKED && opens(s)) { weather.step = OPENED; return 0; }
-    if (a.state == WEATHER_ANSWERED) { weather.known = 1; weather.last = a.weather; weather.came = clock_seconds(); }
-    weather_says(&a, says);
-    return weather_rests(s, a.state == WEATHER_ANSWERED ? EVERY_S : RETRY_S, says);
-  }
-  return 0;
+  if (goes_out(s, &weather_net, first)) return weather_request(s);
+  if (weather_net.step != REQUEST || !weather_answer(&a)) return 0;
+  ihu_log(L"[weather] state %d, error %u, status %d, %u ms", a.state, a.error, a.status, a.ms);
+  if (a.state == WEATHER_BLOCKED && opens(s, &weather_net)) return 0;
+  if (a.state == WEATHER_ANSWERED) { weather.known = 1; weather.last = a.weather; weather.came = clock_seconds(); }
+  weather_says(&a, says);
+  return rests(s, &weather_net, a.state == WEATHER_ANSWERED ? EVERY_S : RETRY_S, says);
 }
 
 const Weather *source_weather(unsigned *now)
@@ -393,6 +421,69 @@ const Weather *source_weather(unsigned *now)
   if (!weather.known || passed > OLD_S) return 0;
   *now = weather.last.time + passed;
   return &weather.last;
+}
+
+/* ---- PACKS: fetch.c's requests for the packs of pictures that are not on the disk yet, one after the other ---- */
+
+enum { PACKS_LOOK_MS = 200, REFUSED_ROW = 3 };
+static const wchar_t ALL_THERE[] = L"All pictures are there", NO_ROOM[] = L"Not asked: too little room on the disk", ALL_REFUSED[] = L"What is missing was refused, and waits for the next run";
+static struct {
+  RoadName wanted, ahead;                                /* by the page: these come after the still pictures */
+  int pack;                                              /* the one that is under way */
+  BYTE refused[PACK_MOST];                               /* by the server: not asked for again in this run */
+  int row;                                               /* how many it has refused one after the other */
+} packs;
+
+static void packs_says(const FetchAnswer *a, wchar_t to[SAYS_TEXT])
+{
+  switch (a->end) {
+    case FETCH_THERE: break;                             /* ANSWERS */
+    case FETCH_NOT_WRITTEN: wsprintfW(to, L"The disk does not take it, error %u", a->error); return;
+    case FETCH_REFUSED: wsprintfW(to, a->status == 200 ? L"Refused: other bytes than expected" : L"Refused, status %d", a->status); return;
+    case FETCH_FAILED: break;
+  }
+  switch (a->state) {
+    case HTTPS_NO_NETWORK: wsprintfW(to, L"No network, error %u", a->error); break;
+    case HTTPS_NAME_NOT_FOUND: wsprintfW(to, L"raw.githubusercontent.com not found, error %u", a->error); break;
+    case HTTPS_BLOCKED: wsprintfW(to, L"Blocked by the unit, error %u", a->error); break;
+    case HTTPS_NOT_REACHED: wsprintfW(to, L"Not reached, error %u", a->error); break;
+    case HTTPS_TLS_REFUSED: wsprintfW(to, L"No safe connection, error %u", a->error); break;
+    case HTTPS_BROKEN_OFF: case HTTPS_REFUSED: case HTTPS_DONE: wsprintfW(to, L"Broken off, error %u", a->error); break;
+  }
+}
+
+static int packs_request(Source *s)
+{
+  packs.pack = packs_next(&packs.wanted, &packs.ahead, packs.refused);       /* since the leave was asked for, another road may be wanted */
+  if (!packs_room(packs.pack)) return rests(s, &packs_net, 0, NO_ROOM);
+  if (!pack_open(packs.pack, FROM_NETWORK)) {
+    ihu_log(L"[packs] The disk takes no file: error %u", GetLastError());
+    return rests(s, &packs_net, RETRY_S, L"Not asked: the disk takes no file");
+  }
+  if (!fetch_ask(packs.pack)) { pack_drop(); return rests(s, &packs_net, RETRY_S, NOT_ENDED); }
+  packs_net.step = REQUEST;
+  return 0;
+}
+
+static int ask_packs(Source *s, int first)
+{
+  static wchar_t says[SAYS_TEXT];
+  FetchAnswer a;
+  if (goes_out(s, &packs_net, first)) return packs_request(s);
+  if (packs_net.step != REQUEST) return 0;
+  if (s->note != ANSWERS && fetch_begun()) {
+    if (s->note == WAITING) mark_drop(s->name);
+    s->note = ANSWERS;
+  }
+  if (!fetch_answer(&a)) return 0;
+  if (a.end == FETCH_THERE) { packs.row = 0; return rests(s, &packs_net, 0, ANSWERS); }
+  ihu_log(L"[packs] state %d, error %u, status %d", a.state, a.error, a.status);
+  if (a.state == HTTPS_BLOCKED && opens(s, &packs_net)) return 0;
+  packs_says(&a, says);
+  packs.refused[packs.pack] = a.end == FETCH_REFUSED;
+  packs.row = a.end == FETCH_REFUSED ? packs.row + 1 : 0;
+  if (packs.row % REFUSED_ROW) return rests(s, &packs_net, 0, says);
+  return rests(s, &packs_net, RETRY_S, says);
 }
 
 /* Only the year leaves this function. Do not copy or change the pointer target, which may belong to the DLL. */
@@ -467,15 +558,16 @@ static Source source[SOURCES] = {
   [POSITION] = { L"position", L"QtVictoriaIF.dll", position_needs, 200, 0, no_fields, ask_position },
   [MOTION] = { L"motion", L"QtVictoriaIF.dll", motion_needs, 200, 0, no_fields, ask_motion },
   [WEATHER] = { L"weather", 0, 0, 100, 0, no_fields, ask_weather },
+  [PACKS] = { L"packs", 0, 0, 100, 0, no_fields, ask_packs },
 };
 
-/* How many runs in a row must have ended under its mark, until it is left out. The position's stands for up to 30 s and the weather's for as long as a request takes:
- * one such end may be the car that was switched off. MOTION's can stand for 30 s too, but without it nothing is missing: the position gives the same */
-static int ends_most(const Source *s) { return s == source + POSITION || s == source + WEATHER ? 2 : 1; }
+/* How many runs in a row must have ended under its mark, until it is left out. The position's stands for up to 30 s, the weather's for as long as a request takes and
+ * that of the packs until one is answered: one such end may be the car that was switched off. MOTION's can stand for 30 s too, but without it nothing is missing: the position gives the same */
+static int ends_most(const Source *s) { return s == source + POSITION || s == source + WEATHER || s == source + PACKS ? 2 : 1; }
 
-/* What an untried source still waits for. The weather is begun by source_ask_weather, not by its turn. MOTION has nothing to be measured by until a position has come, and by
+/* What an untried source still waits for. The weather is begun by source_ask_weather and the packs by source_ask_packs, not by their turn. MOTION has nothing to be measured by until a position has come, and by
  * then the position's mark is gone: if MOTION ends the app, that is no strike against the position */
-static int waits_for_more(const Source *s) { return s == source + WEATHER || (s == source + MOTION && unit_car_calls() && source[POSITION].note != COMES); }
+static int waits_for_more(const Source *s) { return s == source + WEATHER || s == source + PACKS || (s == source + MOTION && unit_car_calls() && source[POSITION].note != COMES); }
 
 /* What the profile's row asks for does not change while the car runs */
 static int profile_done(const Source *s) { return s->state == UNTRIED ? s->note != 0 : s->note != PARTIAL || profile_asks >= PROFILE_ASKS; }
@@ -484,7 +576,7 @@ static int profile_done(const Source *s) { return s->state == UNTRIED ? s->note 
 
 static int found(Source *s)                              /* all that it needs is there */
 {
-  if (!s->dll) return 1;                                 /* permit.c and weather.c look for their own, and so does ask_profile */
+  if (!s->dll) return 1;                                 /* permit.c and https.c look for their own, and so does ask_profile */
   HANDLE dll = LoadLibraryW(s->dll);
   if (!dll) { ihu_log(L"[%s] %s: error %u", s->name, s->dll, GetLastError()); return 0; }
   for (Function *f = s->needs; f->name; f++)
@@ -576,6 +668,7 @@ int sources_tried(void)
 {
   if (!unit_car_calls()) return 1;
   for (Source *s = source; s < source + SOURCES; s++) {
+    if (s == source + PACKS) continue;                   /* or its mark would hold up the weather and the pictures */
     if (s->note == WAITING && s != source + MOTION) return 0;       /* a unit that never calls back for MOTION holds nothing up. If it ends the app late, the next run asks it no more */
     if (s->state == UNTRIED && !waits_for_more(s)) return 0;
   }
@@ -585,13 +678,48 @@ int sources_tried(void)
 int source_ask_weather(void)
 {
   Source *s = source + WEATHER;
-  if (!motion.count || !sources_tried()) return 0;
+  if (!motion.count || !sources_tried() || packs_net.step != RESTS) return 0;
   if (s->state == UNTRIED) return turn(s);
-  if (s->state == WORKS && weather.step == RESTS && clock_seconds() - weather.rests_from >= weather.rests_for) weather.step = DUE;
+  if (s->state == WORKS && weather_net.step == RESTS && rested(&weather_net)) weather_net.step = DUE;
   return 0;
 }
 
 int source_weather_first(void) { return source[WEATHER].state == UNTRIED && motion.count; }
+
+/* The weather goes before a pack, but only when it can begin: on_beat asks for it while the tile is on the screen, and a hidden app would wait for it without end */
+static int weather_goes_first(void)
+{
+  if (weather_net.step != RESTS) return 1;
+  return tile_shown() && (source_weather_first() || (source[WEATHER].state == WORKS && rested(&weather_net)));
+}
+
+static int packs_note(Source *s, const wchar_t *note)    /* 1: another than before */
+{
+  if (s->note == note) return 0;
+  s->note = note;
+  if (note != ALL_THERE) ihu_log(L"[%s] %s", s->name, note);     /* that they are all there is for packs.c to say */
+  return 1;
+}
+
+int source_ask_packs(const RoadName *wanted, const RoadName *ahead, int trial)
+{
+  static DWORD looked;
+  Source *s = source + PACKS;
+  packs.wanted = *wanted;
+  packs.ahead = *ahead;
+  if (packs_net.step != RESTS || GetTickCount() - looked < PACKS_LOOK_MS) return 0;
+  looked = GetTickCount();
+  if (packs_local(wanted, ahead)) return 0;
+  if (packs_complete()) return packs_note(s, ALL_THERE);
+  if (s->state != UNTRIED && s->state != WORKS) return 0;
+  int next = packs_next(wanted, ahead, packs.refused);
+  if (next < 0) return packs_note(s, ALL_REFUSED);
+  if (!packs_room(next)) return packs_note(s, NO_ROOM);
+  if (!sources_tried() || weather_goes_first() || !rested(&packs_net)) return 0;
+  if (s->state == WORKS) packs_net.step = DUE;
+  else if (!trial) return turn(s);
+  return 0;
+}
 
 static void hears_no_more(Source *s, void (*no_more)(const Source *))
 {
@@ -604,11 +732,8 @@ void sources_end(void)
 {
   marks_again();
   life_call(1);                                          /* until the end of the app: whichever of these does not come back */
-  if (weather.step == LEAVE || weather.step == OPENED || weather.step == REQUEST) {
-    int over = weather_end();
-    permit_end();
-    if (over && source[WEATHER].note == WAITING) mark_drop(source[WEATHER].name);
-  }
+  net_end(source + WEATHER, &weather_net);
+  net_end(source + PACKS, &packs_net);
   firewall_close();
   hears_no_more(source + POSITION, listen_no_more);
   hears_no_more(source + MOTION, watch_no_more);

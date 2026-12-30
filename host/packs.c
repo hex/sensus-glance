@@ -23,8 +23,7 @@ static BYTE block[BLOCK];                                /* the thread's too */
 enum { SOME, STILLS, ALL };                              /* of the packs are there: STILLS is all still pictures */
 static int have_kb, all_kb, many, reached;               /* many: how many packs are there; reached: one of the three */
 
-typedef enum { FROM_STICK, WAYS } Way;
-static struct { int packs; DWORD bytes, ms; } came[WAYS];        /* in this run. As `there` */
+static struct { int packs; DWORD bytes, ms; } came[PACK_WAYS];        /* in this run. As `there` */
 
 static int same(const wchar_t *a, const wchar_t *b)
 {
@@ -51,12 +50,12 @@ static void tally(void)
  * no line for a pack, and none for the only one that has come since the line before */
 static void tell(int before)                             /* before: what was reached at the last look */
 {
-  static const wchar_t *const FROM[WAYS] = { [FROM_STICK] = L"a stick" };
+  static const wchar_t *const FROM[PACK_WAYS] = { [FROM_STICK] = L"a stick", [FROM_NETWORK] = L"the network" };
   static int told;                                       /* how many had come */
   wchar_t text[200];
   int n = 0, all = 0, ways = 0;
   if (reached <= before) return;
-  for (int i = 0; i < WAYS; i++) {
+  for (int i = 0; i < PACK_WAYS; i++) {
     if (!came[i].packs) continue;
     all += came[i].packs;
     n += wsprintfW(text + n, L"%s from %s: %d packs", ways++ ? L";" : L"", FROM[i], came[i].packs);
@@ -68,6 +67,7 @@ static void tell(int before)                             /* before: what was rea
 
 int packs_have(void) { return have_kb; }
 int packs_all(void) { return all_kb; }
+int packs_complete(void) { return reached == ALL; }
 
 /* ---- the start ---- */
 
@@ -155,8 +155,7 @@ static int rank(const RoadName *road, const RoadName *wanted, const RoadName *ah
   return !road->text[0] ? 0 : road_same(road, wanted) ? 1 : road_same(road, ahead) ? 2 : 3;
 }
 
-/* The still pictures, the road that is wanted, that of the next drive, the rest; each in the order of the list. -1: all are there, but for those of `without` */
-static int next(const RoadName *wanted, const RoadName *ahead, const BYTE without[PACK_MOST])
+int packs_next(const RoadName *wanted, const RoadName *ahead, const BYTE without[PACK_MOST])
 {
   int first = -1, its_rank = 0;
   for (int i = 0; i < pack_count(); i++) {
@@ -167,14 +166,13 @@ static int next(const RoadName *wanted, const RoadName *ahead, const BYTE withou
   return first;
 }
 
-static int has_room(int pack) { return keep_free_mb(L"pictures") > (int)(pack_entry(pack)->bytes >> 20) + SPARE_MB; }
+int packs_room(int pack) { return keep_free_mb(L"pictures") > (int)(pack_entry(pack)->bytes >> 20) + SPARE_MB; }
 
 /* ---- one pack on its way to the disk ---- */
 
-typedef enum { GOES_ON, THERE, WRONG, NOT_WRITTEN } Word;
-static struct { HANDLE file; int pack; Way way; DWORD bytes, began; br_sha256_context hash; } hand;       /* file 0: none is on its way */
+static struct { HANDLE file; int pack; PackWay way; DWORD bytes, began; br_sha256_context hash; } hand;       /* file 0: none is on its way */
 
-static void pack_drop(void)                              /* nothing of it stays. GetLastError stays as it was */
+void pack_drop(void)
 {
   DWORD error = GetLastError();
   wchar_t path[320];
@@ -186,7 +184,7 @@ static void pack_drop(void)                              /* nothing of it stays.
   SetLastError(error);
 }
 
-static int pack_open(int pack, Way way)                  /* 0: the disk does not take it, and GetLastError says why */
+int pack_open(int pack, PackWay way)
 {
   wchar_t path[320];
   pack_path(pack, L"part", path);
@@ -201,14 +199,14 @@ static int pack_open(int pack, Way way)                  /* 0: the disk does not
   return 1;
 }
 
-static Word pack_close(void)                             /* all its bytes are written */
+static PackWord pack_close(void)                           /* all its bytes are written */
 {
   int (*move)(const wchar_t *, const wchar_t *) = (int (*)(const wchar_t *, const wchar_t *))core(L"MoveFileW");
   BYTE sum[br_sha256_SIZE];
   wchar_t part[320], path[320];
-  if (!FlushFileBuffers(hand.file)) { pack_drop(); return NOT_WRITTEN; }
+  if (!FlushFileBuffers(hand.file)) { pack_drop(); return PACK_NOT_WRITTEN; }
   br_sha256_out(&hand.hash, sum);
-  if (memcmp(sum, pack_entry(hand.pack)->sha256, sizeof sum)) { pack_drop(); return WRONG; }
+  if (memcmp(sum, pack_entry(hand.pack)->sha256, sizeof sum)) { pack_drop(); return PACK_WRONG; }
   CloseHandle(hand.file);
   hand.file = 0;
   pack_path(hand.pack, L"part", part);
@@ -219,23 +217,22 @@ static Word pack_close(void)                             /* all its bytes are wr
     came[hand.way].packs++;
     came[hand.way].bytes += hand.bytes;
     came[hand.way].ms += GetTickCount() - hand.began;
-    return THERE;
+    return PACK_THERE;
   }
   DWORD error = GetLastError();
   DeleteFileW(part);
   SetLastError(error);
-  return NOT_WRITTEN;
+  return PACK_NOT_WRITTEN;
 }
 
-/* The next bytes of the pack that is on its way. After every word but GOES_ON it is on its way no more, and only after THERE anything of it is on the disk */
-static Word pack_add(const BYTE *bytes, DWORD n)
+PackWord pack_add(const BYTE *bytes, DWORD n)
 {
   DWORD put = 0, all = pack_entry(hand.pack)->bytes;
-  if (n > all - hand.bytes) { pack_drop(); return WRONG; }
-  if (!WriteFile(hand.file, bytes, n, &put, 0) || put != n) { pack_drop(); return NOT_WRITTEN; }
+  if (n > all - hand.bytes) { pack_drop(); return PACK_WRONG; }
+  if (!WriteFile(hand.file, bytes, n, &put, 0) || put != n) { pack_drop(); return PACK_NOT_WRITTEN; }
   br_sha256_update(&hand.hash, bytes, n);
   hand.bytes += n;
-  return hand.bytes < all ? GOES_ON : pack_close();
+  return hand.bytes < all ? PACK_GOES_ON : pack_close();
 }
 
 /* ---- from a stick ---- */
@@ -267,15 +264,15 @@ static HANDLE on_a_stick(int pack, wchar_t name[STICKS][STICK_NAME], int sticks)
   return INVALID_HANDLE_VALUE;
 }
 
-static Word copy(HANDLE from, int pack)                  /* WRONG too when the stick was pulled out: this pack is then the network's, or the next run's */
+static PackWord copy(HANDLE from, int pack)              /* PACK_WRONG too when the stick was pulled out: this pack is then the network's, or the next run's */
 {
   DWORD got;
-  Word word = GOES_ON;
-  if (GetFileSize(from, 0) != pack_entry(pack)->bytes) return WRONG;
-  if (!pack_open(pack, FROM_STICK)) return NOT_WRITTEN;
-  while (word == GOES_ON) {
+  PackWord word = PACK_GOES_ON;
+  if (GetFileSize(from, 0) != pack_entry(pack)->bytes) return PACK_WRONG;
+  if (!pack_open(pack, FROM_STICK)) return PACK_NOT_WRITTEN;
+  while (word == PACK_GOES_ON) {
     if (ReadFile(from, block, sizeof block, &got, 0) && got) word = pack_add(block, got);
-    else { pack_drop(); word = WRONG; }
+    else { pack_drop(); word = PACK_WRONG; }
   }
   return word;
 }
@@ -287,16 +284,16 @@ static DWORD from_a_stick(void)
   BYTE without[PACK_MOST];
   int sticks = find_sticks(name), pack;
   if (!sticks) return LOOK_MS;
-  for (memcpy(without, passed, sizeof without); (pack = next(&job.wanted, &job.ahead, without)) >= 0; without[pack] = 1) {
+  for (memcpy(without, passed, sizeof without); (pack = packs_next(&job.wanted, &job.ahead, without)) >= 0; without[pack] = 1) {
     HANDLE from = on_a_stick(pack, name, sticks);
     if (from == INVALID_HANDLE_VALUE) continue;
-    int room = has_room(pack);
-    Word word = room ? copy(from, pack) : NOT_WRITTEN;
+    int room = packs_room(pack);
+    PackWord word = room ? copy(from, pack) : PACK_NOT_WRITTEN;
     DWORD error = GetLastError();
     CloseHandle(from);
-    if (word == THERE) return 0;
+    if (word == PACK_THERE) return 0;
     if (!room) return LOOK_MS;
-    if (word == NOT_WRITTEN) { ihu_log(L"[packs] The disk does not take what is on the stick: error %u", error); return REST_MS; }
+    if (word == PACK_NOT_WRITTEN) { ihu_log(L"[packs] The disk does not take what is on the stick: error %u", error); return REST_MS; }
     passed[pack] = 1;
     ihu_log(L"[packs] A file on the stick is damaged: left out in this run");
   }

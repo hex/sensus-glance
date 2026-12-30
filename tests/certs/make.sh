@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Makes the certificates of the simulated weather server (tests/weather_sim.py). By hand, on a computer with openssl: the results are kept here, because
+# Makes the certificates of the simulated servers, of the weather and of the pictures (tests/weather_sim.py). By hand, on a computer with openssl: the results are kept here, because
 # the container of the tests has no openssl. They are for tests only and open nothing: the app trusts them nowhere but in the simulator, which puts the
 # point of trusted.pem in the place of a real root in the program's memory. The keys of the two roots are deleted, so nobody can sign with them again.
 set -eu
@@ -19,6 +19,7 @@ leaf() {   # leaf NAME HOST CA END
   openssl x509 -req -in "$work/leaf.csr" -CA "$work/$3.pem" -CAkey "$work/$3.key" -extfile "$work/leaf.conf" -not_before 20010101000000Z -not_after "$4" -out "$1.pem"
 }
 leaf answer api.open-meteo.com trusted 20491231235959Z
+leaf pictures raw.githubusercontent.com trusted 20491231235959Z
 leaf wrong-name elsewhere.invalid trusted 20491231235959Z
 leaf expired api.open-meteo.com trusted 20020101000000Z
 leaf untrusted api.open-meteo.com other 20491231235959Z
