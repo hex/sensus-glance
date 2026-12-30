@@ -70,6 +70,7 @@ class CarSim(provider_sim.ProviderSim, firewall_sim.FirewallSim, permit_sim.Perm
     def CreateFileW(self, name, access, *a):
         mark = self.wstr(name).rsplit('\\', 1)[-1]
         if mark.startswith('asking-') and access & 0x40000000: print(f'sim: a mark is put: {mark}', flush=True)
+        if mark.endswith('.part') and access & 0x40000000: print(f'sim: a pack is written: {mark[:-5]}', flush=True)
         return super().CreateFileW(name, access, *a)
 
     def DeleteFileW(self, name, *a):

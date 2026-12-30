@@ -4,7 +4,7 @@ allShut()           keep_shut
 wantsLook(QString)  want_look
 wantsProfile(int,int) want_profile
 wantsPaint(int)     want_paint
-wantsRoad(QString)  scenery_want
-roadAhead(QString)  scenery_ahead
+wantsRoad(QString)  want_road
+roadAhead(QString)  want_road_next
 stands(int)         scenery_stands
 felt(QString)       touch_felt

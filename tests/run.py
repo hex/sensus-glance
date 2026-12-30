@@ -832,7 +832,9 @@ def pack_app():
     return pack_apps[0]
 
 
-def in_folder(own, run): return {f.name: f.read_bytes() for f in (own.data(run) / 'pictures').iterdir()}
+def packs_there(own, run, files):
+    """what is in data\\pictures after that run, against these files by their names"""
+    return sorted(f.name + ', other bytes' * (f.read_bytes() != files.get(f.name)) for f in (own.data(run) / 'pictures').iterdir())
 
 
 def packs_damaged():
@@ -846,11 +848,39 @@ def packs_damaged():
     before = lambda _: fill(own.data('damaged') / 'pictures', {**there, f'{packs[SNOW][0]}.part': b'half', '0123456789abcdef.pack': b'another'})
     with AT_ONCE: log, bad, root = own.unit('damaged', '--picture 1,img/numbat --picture 1.5,run/comfort-dusk-a --exit-after 5', before)
     del there[damaged], there[f'{packs[SNOW][0]}.pack']
-    left = in_folder(own, 'damaged')
-    bad += unlike('the packs after it', sorted(left), sorted(there)) + ['a pack that fits is another now'] * (left != there)
+    bad += unlike('the packs after it', packs_there(own, 'damaged', files), sorted(there))
     all_kb = sum(map(len, files.values())) // 1000
     bad += unlike('what the page has of them, and of how many', [gets(log, f'pictures{n}')[-1:] for n in ('Have', 'All')], [[str(sum(map(len, there.values())) // 1000)], [str(all_kb)]])
     return bad + unlike('what the log says', lines_with(log, '[packs]')[:2], ['4 of 5 packs are there', 'A pack on the disk is damaged, and goes'])
+
+
+def packs_stick():
+    """a stick has one good pack and one that is damaged: the good one comes, the damaged one leaves nothing on the disk. A stick with all packs fills an empty folder.
+    Without room for a pack and 600 MB beside it nothing is copied"""
+    own, packs, _, bad = pack_app()
+    if bad: return bad
+    files = {f'{name}.pack': b for name, b in packs}
+    good, damaged = f'{packs[NIGHT][0]}.pack', f'{packs[LARGE][0]}.pack'
+
+    def copied():
+        def before(root):
+            fill(own.data('stick') / 'pictures', {n: b for n, b in files.items() if n not in (good, damaged)})
+            fill(root / 'UH1/Glance-pictures', {good: files[good], damaged: files[damaged][:-1] + b'.'})
+        with AT_ONCE: log, bad, _ = own.unit('stick', '--exit-after 6', before)
+        bad += unlike('the packs that are written', lines_with(log, 'sim: a pack is written:'), [packs[LARGE][0], packs[NIGHT][0]])
+        return bad + unlike('the packs', packs_there(own, 'stick', files), sorted(files.keys() - {damaged})) + unlike('what the log says', lines_with(log, '[packs]'), ['3 of 5 packs are there', 'A file on the stick is damaged: left out in this run'])
+
+    def whole():
+        with AT_ONCE: log, bad, _ = own.unit('stick-whole', '--exit-after 6', lambda root: fill(root / 'UH2/Glance-pictures', files))
+        said = [re.sub(r'\d+ s$', '# s', t) for t in lines_with(log, '[packs]')]
+        return bad + unlike('the packs of a whole stick', packs_there(own, 'stick-whole', files), sorted(files)) + unlike('what the log says of a whole stick', said, [
+            '0 of 5 packs are there', 'All still pictures are there. In this run from a stick: 2 packs, 0 MB in # s', 'All pictures are there. In this run from a stick: 5 packs, 0 MB in # s'])
+
+    def full():
+        with AT_ONCE: log, bad, _ = own.unit('stick-full', '--free 600 --exit-after 4', lambda root: fill(root / 'UH1/Glance-pictures', files))
+        return bad + unlike('the packs that are written on a full disk', lines_with(log, 'sim: a pack is written:'), []) + unlike('the packs on a full disk', packs_there(own, 'stick-full', files), [])
+
+    return side_by_side(copied, whole, full)
 
 
 def provider():
@@ -1897,7 +1927,7 @@ def page_apart(name):
 
 
 JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather-quiet': weather_quiet, 'weather': weather, 'decode': decode, 'heading': heading, 'told': told, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
-                        'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile, 'pictures': pictures, 'pictures-broken': pictures_broken, 'packs-damaged': packs_damaged, 'provider': provider}
+                        'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile, 'pictures': pictures, 'pictures-broken': pictures_broken, 'packs-damaged': packs_damaged, 'packs-stick': packs_stick, 'provider': provider}
 here = [n for n in PAGES if app.only == ['page', f'here:{n}']]       # page_apart asks for one like this
 if here: app.report({n: page(*PAGES[n]) for n in here})
 JOBS.update({n: lambda n=n: page_apart(n) for n in PAGES})

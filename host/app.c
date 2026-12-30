@@ -184,6 +184,21 @@ void want_look(const wchar_t *mode, int length)
   show_look(look);
 }
 
+/* The roads whose packs come first. scenery.c says when the page gets one */
+static RoadName road_now, road_next;
+
+void want_road(const wchar_t *road, int length)
+{
+  road_name(road, length, &road_now);
+  scenery_want(road, length);
+}
+
+void want_road_next(const wchar_t *road, int length)
+{
+  road_name(road, length, &road_next);
+  scenery_ahead(road, length);
+}
+
 /* The index in main.qml's paint palette. Zero uses the original artwork. */
 enum { PAINT_COUNT = 4 };
 
@@ -250,7 +265,7 @@ void on_beat(void)
   if (sources_beat() || GetTickCount() - shown_at >= 60000 /* the sun moves, and the weather grows old */) { show(); shown_at = GetTickCount(); }
   show_way();
   show_faults();
-  packs_local();
+  packs_local(&road_now, &road_next);
   show_packs();
   Speed s = source_speed();
   if (scenery_beat(s.known && s.kmh) && source_ask_weather()) show();
