@@ -22,6 +22,7 @@ static BYTE block[BLOCK];                                /* the thread's too */
 /* For Qt's thread */
 enum { SOME, STILLS, ALL };                              /* of the packs are there: STILLS is all still pictures */
 static int have_kb, all_kb, many, reached;               /* many: how many packs are there; reached: one of the three */
+static BYTE seen[PACK_MOST];                             /* `there`, as it was then */
 
 static struct { int packs; DWORD bytes, ms; } came[PACK_WAYS];        /* in this run. As `there` */
 
@@ -36,6 +37,7 @@ static void tally(void)
   DWORD have = 0, all = 0;
   int stills = 1;
   many = 0;
+  memcpy(seen, there, sizeof seen);
   for (int i = 0; i < pack_count(); i++) {
     all += pack_entry(i)->bytes;
     if (there[i]) { have += pack_entry(i)->bytes; many++; }
@@ -68,6 +70,13 @@ static void tell(int before)                             /* before: what was rea
 int packs_have(void) { return have_kb; }
 int packs_all(void) { return all_kb; }
 int packs_complete(void) { return reached == ALL; }
+int packs_stills_there(void) { return reached >= STILLS; }
+
+int packs_road_there(const RoadName *road)
+{
+  for (int i = 0; i < pack_count(); i++) if (road_same(&pack_entry(i)->road, road)) return seen[i];
+  return 0;
+}
 
 /* ---- the start ---- */
 

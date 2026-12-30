@@ -195,8 +195,7 @@ void want_road(const wchar_t *road, int length)
 
 void want_road_next(const wchar_t *road, int length)
 {
-  road_name(road, length, &road_next);
-  scenery_ahead(road, length);
+  if (!road_name(road, length, &road_next)) ihu_log(L"[packs] The page names a road for the next drive that has no road's name");
 }
 
 /* The index in main.qml's paint palette. Zero uses the original artwork. */
@@ -251,6 +250,7 @@ void on_start(void)
   show_look(look_load());
   tile_set("paintIndex", paint_load());
   profile_load();
+  road_leftovers();
   packs_begin();
   provider_begin();
   sources_begin();
@@ -268,7 +268,7 @@ void on_beat(void)
   show_packs();
   Speed s = source_speed();
   if (scenery_beat(s.known && s.kmh) && source_ask_weather()) show();
-  if (source_ask_packs(&road_now, &road_next, scenery_tries())) show();
+  if (provider_there() && source_ask_packs(&road_now, &road_next, scenery_tries())) show();       /* else nobody could show them */
 }
 
 void on_shown(int shown) { scenery_shown(shown); }

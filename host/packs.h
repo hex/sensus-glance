@@ -9,6 +9,8 @@ void packs_begin(void);                                  /* once, on Qt's thread
 int packs_have(void);                                    /* kilobytes of the packs that are there, and of all: for the page */
 int packs_all(void);
 int packs_complete(void);                                /* all are there */
+int packs_stills_there(void);                            /* all of the still pictures are */
+int packs_road_there(const RoadName *road);              /* that with its sheets is. As the others here: at the last look of packs_local */
 void packs_doubt(int pack);                              /* from any thread: a picture of it cannot be had. Its SHA-256 is counted again, once in a run, and it goes when that is another */
 
 /* On Qt's thread, now and then: a pack in doubt, and one from a USB stick, its folder Glance-pictures, are the business of a thread of its own, which this

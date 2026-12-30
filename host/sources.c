@@ -684,13 +684,12 @@ int source_ask_weather(void)
   return 0;
 }
 
-int source_weather_first(void) { return source[WEATHER].state == UNTRIED && motion.count; }
-
 /* The weather goes before a pack, but only when it can begin: on_beat asks for it while the tile is on the screen, and a hidden app would wait for it without end */
 static int weather_goes_first(void)
 {
   if (weather_net.step != RESTS) return 1;
-  return tile_shown() && (source_weather_first() || (source[WEATHER].state == WORKS && rested(&weather_net)));
+  int first = source[WEATHER].state == UNTRIED && motion.count;          /* the car has said where it is, and nobody has asked yet */
+  return tile_shown() && (first || (source[WEATHER].state == WORKS && rested(&weather_net)));
 }
 
 static int packs_note(Source *s, const wchar_t *note)    /* 1: another than before */
