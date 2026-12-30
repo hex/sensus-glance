@@ -1461,6 +1461,7 @@ def fits(p, what):
     for i in seen(covers[0] if covers else p.root):
         if is_a(i, 'QQuickMouseArea') and min(i.width(), i.height()) < 90: p.bad.append(f'{what}: a button of {i.width():.0f} x {i.height():.0f}')
         if is_a(i, 'QQuickMouseArea') and i.property('name') == '': p.bad.append(f'{what}: a button without a name for the log')
+        if is_a(i, 'QQuickMouseArea') and i.childItems(): p.bad.append(f'{what}: {i.property("name")!r} has an item inside, and the unit loses the touches on it')       # Qt on the PC does not
         if not is_a(i, 'QQuickText') or not i.property('text').strip(): continue
         size, base, lines = i.property('font').pixelSize(), i.property('baselineOffset'), i.property('lineCount')
         wide, high = i.property('contentWidth'), i.property('contentHeight')
