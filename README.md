@@ -112,6 +112,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 ## The log
 
 `Glance.log` on the stick is the last run, `Glance-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither is the speed that the app works out from it. Nor is anything of the VIN, the model year or the codes of the equipment. The `[live]` numbers have the car's own average speed.
+
 | Line | Means |
 |---|---|
 | `[live] 0:2 4:0 5:1 1 1 1 ...` | the raw numbers have changed. A number before a colon is the place of the first byte after it |
@@ -154,6 +155,7 @@ What the marks do not catch:
 
 - A later question. If the app ends in one, no mark is there: the next run asks that source again and may end the same way.
 - Which source it was. After two ends under the position's mark it is the position that the next runs leave out, whatever ended the app.
+
 ## Not known yet
 
 - Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so. It takes a 3.1 for a 3.2.
@@ -177,4 +179,4 @@ The build, the view program and the simulator are [sensus-kit](https://github.co
 
 ## Licences
 
-This app: MIT, Copyright (c) 2026 hex, `LICENSE`. That does not cover the pictures of the car in `qml/` and `images/`. Image models made them from pictures in Volvo's own configurator, and the design, the name and the badge they show are Volvo's. This is a hobby project: Volvo has nothing to do with it and has not approved it. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the four `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is (`tests/LICENSE-GPL-3.0.txt`); they are not in the package.
+This app: MIT, Copyright (c) 2026 hex, `LICENSE`. That does not cover the pictures of the car in `qml/` and `images/`. Image models made them from pictures in Volvo's own configurator, and the design, the name and the badge they show are Volvo's. This is a hobby project: Volvo has nothing to do with it and has not approved it. Other people's parts: `THIRD-PARTY.md`. `tests/car_sim.py` and the three `*_sim.py` beside it are built on the kit's simulator and are GPL 3.0 only, as that is (`tests/LICENSE-GPL-3.0.txt`); they are not in the package.
