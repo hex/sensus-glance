@@ -9,7 +9,7 @@ enum { HEAD = 54, JPEG_MOST = 4 << 20, NAME_MOST = 80 };        /* a bitmap's he
 enum { KEPT = 4, ROAD_MB = 60, SPARE_MB = 600 };         /* roads on the disk at most; what one takes there, and what stays free beside it: road.h */
 
 static RoadName job, held;                               /* the thread reads them while busy: then nobody writes them */
-static int state, stop;                                  /* a RoadState; both are atomic */
+static int state, stop, written;                         /* a RoadState; all three are atomic */
 static struct { DWORD read, decode, write, flush; } took;       /* ms of the job's sheets, for the log: only the thread has them */
 
 static DWORD since(DWORD *then)                          /* ms from then to now, which is then from here on */
@@ -138,6 +138,7 @@ static int unpack_sheet(const WIN32_FIND_DATAW *file, int *there)
   ok = write_bitmap(part, &p, print);
   if (ok) { DeleteFileW(path); ok = move && move(part, path); }
   if (!ok) ihu_log(L"[road] %s cannot be written: error %u", name, GetLastError());
+  else __atomic_add_fetch(&written, 1, __ATOMIC_RELAXED);
   jpeg_free(&p);
   return ok;
 }
@@ -255,6 +256,7 @@ int road_unpack(const RoadName *name, const RoadName *page)
 }
 
 void road_stop(void) { __atomic_store_n(&stop, 1, __ATOMIC_RELAXED); }
+int road_written(void) { return __atomic_load_n(&written, __ATOMIC_RELAXED); }
 
 RoadState road_state(void)
 {

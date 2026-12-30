@@ -541,6 +541,8 @@ int source_ask_weather(void)
   return 0;
 }
 
+int source_weather_first(void) { return source[WEATHER].state == UNTRIED && motion.count; }
+
 static void hears_no_more(Source *s, void (*no_more)(const Source *))
 {
   if (s->state != WORKS) return;

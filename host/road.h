@@ -13,5 +13,6 @@ int road_same(const RoadName *a, const RoadName *b);
 typedef enum { ROAD_IDLE, ROAD_BUSY, ROAD_READY, ROAD_FAILED, ROAD_STOPPED } RoadState;
 int road_unpack(const RoadName *name, const RoadName *page);     /* begins. page: the road that the page has, "" for none: its bitmaps stay. 0: it is busy, or there is no thread */
 void road_stop(void);                                    /* a busy one ends after the sheet that it has in hand */
+int road_written(void);                                  /* how many sheets this run has written so far: those that were there do not count */
 RoadState road_state(void);                              /* how it ended, once for each road_unpack, then ROAD_IDLE */
 void road_files(const RoadName *name, wchar_t to[320]);  /* for the page: "/HDD3/Qt/0x0000009A/data/road/comfort-day", to which it puts "-<sheet>.bmp" */

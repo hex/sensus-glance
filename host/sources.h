@@ -32,6 +32,7 @@ Heading source_heading(void);
 int source_moon(Moon *to);                               /* where it stands now, seen from the car; 0: the car has not said where it is. Not for the log: it tells the position to some hundred kilometres */
 Hour source_hour(void);                                  /* by the sun, seen from the car; HOUR_UNKNOWN: the car has not said where it is */
 int source_ask_weather(void);                            /* asks for it if it is time, and the car has said where it is. 1: its state is another than before */
+int source_weather_first(void);                          /* the first request of this run is still to come: the car has said where it is, and nobody has asked yet */
 const Weather *source_weather(unsigned *now);            /* 0: not known, or more than two hours old. now: seconds since 1970, by the answer's own time */
 void sources_end(void);
 void source_says(SourceId id, wchar_t to[SAYS_TEXT]);    /* its state in plain words */

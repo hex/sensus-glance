@@ -24,6 +24,7 @@ Item {
     signal wantsPaint(int choice)           // the place of a colour in finishes
     signal wantsProfile(int model, int trim)        // their places in the lists of Profile.qml
     signal wantsRoad(string name)           // its sheets, such as "comfort-day"; "" when no road is needed
+    signal roadAhead(string name)           // the road that the next drive needs, so that its sheets can be there before; "" while the hour is not known
     signal stands(int much)                 // of the scenery, on the screen: 0 nothing, 1 the pictures, 2 the moving road too
     signal felt(string what)                // what has the finger, for the log: every area that takes one says so, or the touch seems lost
 
@@ -104,8 +105,10 @@ Item {
 
     // ---- the page ----
 
-    property string road: scenery > 1 && placeWidth > 0 && car.driving ? car.mode + "-" + car.scene : ""
+    property string road: scenery > 1 && placeWidth > 0 && car.driving ? car.road : ""
     onRoadChanged: wantsRoad(road)
+    property string ahead: hour === "" ? "" : car.road
+    onAheadChanged: roadAhead(ahead)
     property int much: stage.up > 0.5 ? stage.rolls ? 2 : 1 : 0
     onMuchChanged: stands(much)
 
