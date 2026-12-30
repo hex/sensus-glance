@@ -158,7 +158,7 @@ def told():
     trip = each([50] * 14 + [40, 30, 20, 10, *[0] * 5, 7, 14, 21, 28, 35, 42, 49, 50, 50] * 5 + [120] * 9 + [100, 80, 60, 40, 20] + [0] * 9)
     away = [25] * 3 + [35, 45, 56, 68, 79] + [90] * 30
     stop = (14, 100, 100), (1, 90, 80), (1, 70, 60), (1, 50, 40), (1, 30, 20), (1, 10, 0), (12, 0, None)
-    twice = Motion()
+    twice, halts = Motion(), ((5, 50, 52), (1, 30, 20), (1, 10, 0), (12, 4, 0))
     # 2.25 km through a city in 400 s: every 112 m it stands for seven seconds, and never keeps a speed for six. The car's number is 2 more than it drives
     block = [9, 18, 27, 36, 45, 45, 45, 45, 45, 36, 27, 18, 9, *[0] * 7]
     city, astray = [(1, v, v and v + 2) for v in block * 20], ((2, -3), (-3, 1), (1, 3), (-2, -2), (3, 2), (0, -3), (-1, 0))
@@ -189,6 +189,11 @@ def told():
             + unlike('a number of no car in between', shown(drives, (2, 50, 400), (2, 50, 52))[1][14:], [52, 52, 52, 52])
             + unlike('it brakes, stands and drives off five times, and stops hard from 120, with places up to 3 s late', [shown(*trip, late=n)[1][16:] for n in range(4)], [[v for _, v, _ in trip][16:]] * 4)
             + unlike('miles, driving off with places up to 3 s late', [shown(*each(away, 1.609), late=n)[1] for n in range(4)], [shown(*((1, v, None) for v in away), late=n)[1] for n in range(4)])
+            + unlike('it is not believed yet, has said 52, and stops: its 0 at once, with places 3 s late that then wander at 4', shown(*halts, late=3)[1][6:], [0] * 13)
+            + unlike('and no heading beside that 0', shown(*halts, ask=lib.told_heading, late=3)[1][6:], [None] * 13)
+            + unlike('it has never said another number than 0, and the places wander at 4', shown((10, 4, 0))[0], [None, 4])
+            + unlike('not believed yet, it says 0 and drives at 50: the fifth place has the say', shown((5, 50, 52), (10, 50, 0))[1][5:], [0, 0, 0, 0, 50, 50, 50, 50, 50, 50])
+            + unlike('not believed yet, it says 0 and falls silent: the places again after three seconds', shown((5, 50, 52), (5, 0, 0), (6, 4, None))[1][5:], [0] * 8 + [4] * 3)
             + unlike('a place comes, and the same again', [lib.motion_add(ctypes.byref(twice), Place(1, 1, 10), n) for n in (1000, 1200)], [1, 0])
             + unlike('it falls silent', shown(drives, (6, 50, None))[1][14:], [52, 52, 52, 50, 50, 50])
             + unlike('it is parked, and the places jump 20 m twice, a minute apart', shown(drives, (10, 0, 0), (1, 72, 0), (60, 0, 0), (1, 72, 0), (20, 0, 0))[1][14:], [0] * 92)
