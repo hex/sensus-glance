@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Put PermitSim before TileSim in CarSim. own.permit selects a scene.
+"""Put PermitSim before WeatherSim in CarSim: FreeLibrary comes from there. own.permit selects a scene.
 
 Failure cases:
 - Missing DLL, export, instance or listener memory. Never call a partial interface.

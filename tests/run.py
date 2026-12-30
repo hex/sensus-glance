@@ -14,6 +14,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -32,7 +33,7 @@ for part in (ihu_app, ihu_logs, ihu_loop, ihu_trouble): part.SIM = HERE / 'car_s
 app = ihu_app.App(sys.argv[1], sys.argv[2], sys.argv[3:])
 
 
-AT_ONCE = threading.Semaphore(16)                                # runs of the simulator: they mostly wait for its clock, but each needs memory
+AT_ONCE = threading.Semaphore(16)                                # runs of the simulator in this file: they mostly wait for its clock, but each needs memory
 one_run = app.unit
 
 
@@ -436,7 +437,7 @@ print(w, h, *(im.pixelColor(x, y).name() for x, y in ((0, 0), (w - 1, 0), (0, h 
 
 
 def corners(path):
-    """a picture's size and the colours of its corners, as Qt reads it: in a process of its own, for this one's Qt belongs to page() and the first thread"""
+    """a picture's size and the colours of its corners, as Qt reads it: in a process of its own, for Qt wants the first thread and several of these go at once"""
     w, h, *colours = subprocess.run([sys.executable, '-c', CORNERS, str(path)], capture_output=True, text=True, check=True).stdout.split()
     return (int(w), int(h)), [tuple(bytes.fromhex(c[1:])) for c in colours]
 
@@ -1071,8 +1072,9 @@ def page_tile(p):
     p.told.clear()
     for name in ('tileAllShut', *('tileMark' + m for m in marks)): press(p, name)
     p.expect('told to the program', p.told, [('allShut',), *(('marked', m) for m in marks)])
+    p.told.clear()
     click(p, 144, 880)                                         # between Door and Window
-    p.expect('told to the program by a finger beside the buttons', p.told[8:], [])
+    p.expect('told to the program by a finger beside the buttons', p.told, [])
     controls = [i for i in seen(p.find('tileSheet')) if is_a(i, 'QQuickMouseArea') and i.property('name')]
     p.expect('controls, and those of them that are in the banner', (len(controls), [i.property('name') for i in controls if i.mapToScene(i.boundingRect().topLeft()).y() < TILE[1]]), (8, []))
     fits(p, 'the diagnostics on the tile'); p.shot('tile-sheet')
@@ -1284,6 +1286,10 @@ def page_pictures(p):
     print(f'      most in memory: {most[0] / 1e6:.0f} MB, with {most[1]}')
     if most[0] > 135e6: p.bad.append(f'{most[0] / 1e6:.0f} MB in memory at once: {most[1]}')
 
+    tell(p, scenery=1); tell(p, scenery=0, speed=0)             # as host/scenery.c does from 85 % of the memory in use
+    comes(p, 'pictures after the step back to none', lambda: big(held(p)), {})
+    comes(p, 'the typeface after the step back to none', lambda: p.find('title').property('font').family().startswith('Saira'), False)
+
     here = {f.relative_to(app.pkg / 'qml').as_posix() for f in (app.pkg / 'qml').rglob('*') if f.is_file() and f.suffix not in ('.qml', '.jpg', '.ttf')}
     p.expect('pictures that nobody asks for', sorted(here - set(asked)), [])
     shutil.rmtree(p.out / 'road')
@@ -1387,20 +1393,26 @@ PAGES = {'page-drives': (page_words, page_drives, page_sheet, page_tabs), 'page-
 
 
 def page_apart(name):
-    """that part of PAGES in a program of its own: Qt wants the first thread of one"""
-    p = subprocess.run([sys.executable, __file__, str(app.pkg), str(app.out / name), 'page', name], capture_output=True, text=True, timeout=600)
-    said = [ln for ln in p.stdout.splitlines() if ln.startswith(('PASS', 'FAIL'))]
-    return [] if p.returncode == 0 and said == [f'PASS  {name}'] else [p.stdout + p.stderr]
+    """that part of PAGES in a program of its own, for Qt wants the first thread of one, and with a package of its own, for page_torn takes a picture out of it"""
+    with tempfile.TemporaryDirectory(dir=app.out) as own:
+        pkg = shutil.copytree(app.pkg, Path(own) / 'pkg', copy_function=os.link)
+        p = subprocess.run([sys.executable, __file__, str(pkg), str(app.out / name), 'page'], env=os.environ | {'PAGE_PART': name}, capture_output=True, text=True, timeout=600)
+    said = p.stdout.splitlines()
+    if p.returncode or f'PASS  {name}' not in said: return [p.stdout + p.stderr]
+    said.remove(f'PASS  {name}')
+    print(*said, p.stderr, sep='\n', end='', flush=True)
+    return []
 
 
 JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
                         'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile}
-alone = [n for n in PAGES if n in app.only]
-if alone: app.report({n: page(*PAGES[n]) for n in alone})           # as page_apart calls it, or by hand
-JOBS.update({n: lambda n=n: page_apart(n) for n in PAGES if not app.only or 'page' in app.only})
-JOBS = {n: job for n, job in JOBS.items() if not app.only or n in app.only or n in PAGES}
+part = os.environ.get('PAGE_PART')                                  # page_apart sets it
+if part: app.report({part: page(*PAGES[part])})
+JOBS.update({n: lambda n=n: page_apart(n) for n in PAGES})
+JOBS = {n: job for n, job in JOBS.items() if not app.only or n in app.only or n in PAGES and 'page' in app.only}
 with ThreadPoolExecutor(len(JOBS) + 1) as pool:
     usual = pool.submit(app.usual)
     waiting = {n: pool.submit(job) for n, job in JOBS.items()}
     results = {n: w.result() for n, w in waiting.items()} | usual.result()
+results.update({n: ['no part has this name'] for n in app.only if n not in results and n != 'page'})
 app.report(results)
