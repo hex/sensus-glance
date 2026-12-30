@@ -126,5 +126,6 @@ Speed told_speed(const Told *t, const Motion *m, unsigned now_ms)
 Heading told_heading(const Told *t, const Motion *m, unsigned now_ms)
 {
   if (told_counts(t, now_ms)) return (Heading){ t->kmh >= TURNS_KMH, t->degrees };
+  if (t->believed && !t->kmh) return (Heading){ 0, 0 };  /* it stands, as for told_speed */
   return motion_heading(m, now_ms);
 }

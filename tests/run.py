@@ -155,6 +155,7 @@ def told():
     drives, each = (14, 50, 52), lambda speeds, unit=1: [(1, v, round(v / unit)) for v in speeds]
     trip = each([50] * 14 + [40, 30, 20, 10, *[0] * 5, 7, 14, 21, 28, 35, 42, 49, 50, 50] * 5 + [120] * 9 + [100, 80, 60, 40, 20] + [0] * 9)
     away = [25] * 3 + [35, 45, 56, 68, 79] + [90] * 30
+    stop = (14, 100, 100), (1, 90, 80), (1, 70, 60), (1, 50, 40), (1, 30, 20), (1, 10, 0), (12, 0, None)
     twice = Motion()
     return (unlike('the car says 52, the places 50', shown(drives)[1], [None, *[50] * 9, 52, 52, 52, 52])
             + unlike('miles, metres a second, a hundredth of a km/h', [shown((30, 50, n))[0] for n in (31, 14, 5000)], [[None, 50]] * 3)
@@ -170,7 +171,8 @@ def told():
             + unlike('a place comes, and the same again', [lib.motion_add(ctypes.byref(twice), Place(1, 1, 10), n) for n in (1000, 1200)], [1, 0])
             + unlike('it falls silent', shown(drives, (6, 50, None))[1][14:], [52, 52, 52, 50, 50, 50])
             + unlike('it is parked, and the places jump 20 m twice, a minute apart', shown(drives, (10, 0, 0), (1, 72, 0), (60, 0, 0), (1, 72, 0), (20, 0, 0))[1][14:], [0] * 92)
-            + unlike('it brakes, and falls silent as it stops, with places 3 s late; then it drives off', shown((14, 100, 100), (1, 90, 80), (1, 70, 60), (1, 50, 40), (1, 30, 20), (1, 10, 0), (12, 0, None), (9, 30, None), late=3)[1][18:], [*[0] * 16, 10, 20, *[30] * 4])
+            + unlike('it brakes, and falls silent as it stops, with places 3 s late; then it drives off', shown(*stop, (9, 30, None), late=3)[1][18:], [*[0] * 16, 10, 20, *[30] * 4])
+            + unlike('and it has no heading while it stands', shown(*stop, ask=lib.told_heading, late=3)[1][18:], [None] * 13)
             + unlike('it stands and falls silent, and the places wander at 4; it drives off, and creeps at 4', shown(drives, (6, 0, 0), (9, 4, None), (9, 30, None), (9, 4, None))[1][14::3], [0, 0, 0, 0, 0, 13, 30, 30, 21, 4, 4]))
 
 
