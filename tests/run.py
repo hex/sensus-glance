@@ -555,7 +555,15 @@ def road_wishes():
         at = seconds(log, '[road] comfort-day: 1 sheets')
         return more + [f'with 70 % of the memory in use the road came at {at} s, not after 16'] * (not 16 <= at <= 17.5)
 
-    return side_by_side(last, parked, early, memory)
+    def times():
+        package('road-times', comfort_day_b=SHEET)
+        log, more, _ = app.unit('road-times', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --exit-after 17')
+        m = re.search(r'\[road\] comfort-day: 1 sheets, 0 of them were there, (\d+) ms: (\d+) to read, (\d+) to decode, (\d+) to write, (\d+) to flush$', log, re.M)
+        if not m: return more + ['the road\'s line does not say where its time went: ' + '; '.join(lines_with(log, '[road]'))]
+        whole, read, decode, write, flush = map(int, m.groups())
+        return more + [f'of {whole} ms: {read} to read, {decode} to decode, {write} to write, {flush} to flush, with a write that took 2000'] * (not (2000 <= write <= 2600 and read + decode + flush <= 400 and write <= whole <= write + 600))
+
+    return side_by_side(last, parked, early, memory, times)
 
 
 def road_broken():
