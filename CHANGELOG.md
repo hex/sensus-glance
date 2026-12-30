@@ -2,7 +2,7 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
-## Next version
+## 2026.12.4
 
 - Simulator only.
 - **Ask the engine** is gone. Two owners of an IHU 3.2 report that the car's gateway closes every connection from the unit.

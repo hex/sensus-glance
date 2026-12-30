@@ -4,7 +4,7 @@
 
 Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 with Qt 5.1).
 
-**2026.12.3, simulator only.** 2026.12.2 ran in one car, an XC40 with an IHU 3.2. Its tile took taps, its full screen took none. This version logs the touches, to find out why.
+**2026.12.4, simulator only.** 2026.12.2 ran in one car, an XC40 with an IHU 3.2. Its tile took taps, its full screen took none. This version logs the touches, to find out why.
 
 ![Three screens: a front left tyre that is low, the car parked at dusk with all closed, and the drive in the Comfort look](images/hero.webp)
 
