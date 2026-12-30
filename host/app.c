@@ -5,6 +5,7 @@
 #include "keep.h"
 #include "life.h"
 #include "log.h"
+#include "provider.h"
 #include "scenery.h"
 #include "sky.h"
 #include "sources.h"
@@ -123,6 +124,13 @@ static void show_way(void)
   if (degrees != heading) tile_set("heading", heading = degrees);
 }
 
+static void show_faults(void)
+{
+  static int told;
+  int now = provider_faults();
+  if (now != told) tile_set("pictureFaults", told = now);
+}
+
 /* ---- what the page asks for ---- */
 
 void keep_mark(const wchar_t *what, int length)
@@ -218,6 +226,7 @@ void on_start(void)
   show_look(look_load());
   tile_set("paintIndex", paint_load());
   profile_load();
+  provider_begin();
   sources_begin();
   scenery_begin();
   show();
@@ -229,6 +238,7 @@ void on_beat(void)
   static DWORD shown_at;
   if (sources_beat() || GetTickCount() - shown_at >= 60000 /* the sun moves, and the weather grows old */) { show(); shown_at = GetTickCount(); }
   show_way();
+  show_faults();
   Speed s = source_speed();
   if (scenery_beat(s.known && s.kmh) && source_ask_weather()) show();
 }

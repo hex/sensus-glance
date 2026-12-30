@@ -2,6 +2,7 @@
 # make KIT=../sensus-kit   with a kit that is being changed, instead of the pinned one
 KIT ?= kit
 OWN_CFLAGS := -Ihost/stb
+TEST_WITH := --with pillow
 include third_party/bearssl.mk
 include third_party/libwebp.mk
 OWN_CFLAGS += -Ibuild

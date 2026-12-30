@@ -5,7 +5,7 @@
 # ///
 # SPDX-License-Identifier: GPL-3.0-only
 """car_sim - the kit's tile simulator with a car in it: QtVictoriaIF.dll's car signals, position and speed, AppSettingLib.dll's tyres and fuel,
-Open-Meteo that ws2.dll reaches (weather_sim.py), the unit's leave to reach it (permit_sim.py) and its firewall (firewall_sim.py).
+Open-Meteo that ws2.dll reaches (weather_sim.py), the unit's leave to reach it (permit_sim.py), its firewall (firewall_sim.py), and Qt's side of an image provider (provider_sim.py).
 
 It takes every option of kit/sim/ihu-tile-sim.py, and those below. Without any of them the car stands, shut, gives no position, and its unit has no function for the speed.
 The stand-ins follow what was read in one IHU 3.0, and for the speed in the code of an IHU 3.2. They are no proof of what a car does."""
@@ -21,6 +21,7 @@ from pathlib import Path
 
 import firewall_sim
 import permit_sim
+import provider_sim
 import weather_sim
 
 KIT = Path(os.environ.get('KIT') or Path(__file__).resolve().parents[1] / 'kit')
@@ -35,7 +36,7 @@ SETTINGS = struct.pack('<4B2i', 104, 105, 103, 106, 90, 97)
 RAW = ('live', 'more', 'settings')
 
 
-class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.WeatherSim, T.TileSim):
+class CarSim(provider_sim.ProviderSim, firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.WeatherSim, T.TileSim):
     own = None                                                # the options below
 
     def __init__(self, o):
@@ -268,7 +269,10 @@ def options():
     ap.add_argument('--codes', type=lambda s: [int(n) for n in s.split(',')], default=[42, 23, 3, 5, 4, 7, 1, 2, 0, 255], metavar='TEN', help="the car's codes for its equipment, in the order of ProfileField in host/sources.h")
     ap.add_argument('--profile-late', type=float, default=0, metavar='SECONDS', help='so long the unit has no VIN yet and says 0 for the kind of its driver display')
     ap.add_argument('--vin', default='TESTONLY0L1234567', help="the car's VIN. Its tenth character stands for the model year")
-    ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'motion', 'weather'), help='asking for it ends the app')
+    ap.add_argument('--ends', choices=(*RAW, 'profile', 'position', 'motion', 'weather', 'provider'), help='asking for it ends the app; provider: Qt ends it when it is given the image provider')
+    ap.add_argument('--picture', action='append', default=[], type=lambda s: (float(parts(s)[0]), parts(s)[1], *map(int, (parts(s) + ['0', '0'])[2:4])), metavar='T,NAME[,WIDE,HIGH]',
+                    help='the page asks the image provider for it, at most so large. Its points go into picture-N beside the root, N from 0')
+    ap.add_argument('--qt-lacks', action='append', default=[], metavar='NAME', help="Qt's DLLs do not export this name, one of provider_sim.QT")
     ap.add_argument('--slow', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='one answer of the car takes as long')
     ap.add_argument('--slow-end', type=float, default=0, metavar='SECONDS', help='the car takes as long until nobody waits for the position any more')
     ap.add_argument('--loads', type=float, default=0.3, metavar='SECONDS', help='the page needs as long to load the pictures it was given')
@@ -284,6 +288,7 @@ def options():
     own.then.sort(key=lambda e: e[0])
     own.motion.sort(key=lambda e: e[0])
     own.event.sort(key=lambda e: e[0])
+    own.picture.sort(key=lambda e: e[0])
     return own, rest
 
 

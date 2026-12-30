@@ -6,6 +6,9 @@
 
 kit/sim/ihu_app.py has the helpers and says what this cannot show."""
 import ctypes
+import hashlib
+import io
+import json
 import math
 import os
 import random
@@ -27,6 +30,7 @@ import ihu_app  # noqa: E402
 import ihu_logs  # noqa: E402
 import ihu_loop  # noqa: E402
 import ihu_trouble  # noqa: E402
+import provider_sim  # noqa: E402
 
 for part in (ihu_app, ihu_logs, ihu_loop, ihu_trouble): part.SIM = HERE / 'car_sim.py'      # the kit's checks run with a car too
 app = ihu_app.App(sys.argv[1], sys.argv[2], sys.argv[3:])
@@ -726,6 +730,104 @@ def road_broken():
     return bad + more + unlike('what is said of a road that is not there', lines_with(log, '[road]'), ['offroad: it cannot be had, after 0 sheets']) + unlike('its marks', scenery_marks('road-none'), [])
 
 
+def drawn(wide, high, clear):
+    """a picture whose red, green, blue and alpha each go another way"""
+    from PIL import Image
+    points = [(255 * x // wide, 255 * y // high, 200 - 150 * x // wide, 255 * (x + y) // (wide + high) if clear else 255) for y in range(high) for x in range(wide)]
+    im = Image.new('RGBA', (wide, high))
+    im.putdata(points)
+    return im if clear else im.convert('RGB')
+
+
+PACKS = [('', {'img/quokka': (129, 97, False), 'img/axolotl': (90, 59, True)}), ('comfort-dusk', {'run/comfort-dusk-a': (40, 30, False)}), ('', {'sky/capybara': (44, 30, False)})]
+
+
+def picture_app(name):
+    """the app with a list of pictures of its own, for the list is compiled in: a copy of this tree is built further, so only the list and what reads it are another
+    -> (the app, [the name and the bytes of each of PACKS], {the name of a picture: its WebP}, what is wrong)"""
+    tree, pkg = app.out / f'{name}-tree', app.out / f'{name}-package'
+    left_out = {HERE.parent: ['.git', 'kit', 'qml', 'dist'], HERE.parent / 'build': ['pkg', 'test']}
+    shutil.copytree(HERE.parent, tree, ignore=lambda folder, _: left_out.get(Path(folder), []))
+    packs, pictures, webp = [], [], {}
+    for road, inside in PACKS:
+        pack = b''
+        for picture, (wide, high, clear) in inside.items():
+            out = io.BytesIO()
+            drawn(wide, high, clear).save(out, 'WEBP', quality=90, method=6)
+            webp[picture] = out.getvalue()
+            pictures.append({'name': picture, 'pack': len(packs), 'offset': len(pack), 'bytes': len(webp[picture]), 'wide': wide, 'high': high, 'clear': clear})
+            pack += webp[picture]
+        packs.append((hashlib.sha256(pack).hexdigest(), pack, road))
+    (tree / 'pictures').mkdir(exist_ok=True)
+    (tree / 'pictures/list.json').write_text(json.dumps({'format': 1, 'packs': [{'name': h[:16], 'bytes': len(b), 'sha256': h, 'road': road} for h, b, road in packs], 'pictures': pictures}))
+    p = subprocess.run(['make', '-C', str(tree), f'KIT={KIT.resolve()}', f'build/{app.exe.name}'], capture_output=True, text=True)
+    shutil.copytree(app.pkg, pkg, copy_function=os.link, ignore=shutil.ignore_patterns('*.jpg', app.exe.name))
+    if not p.returncode: shutil.copy(tree / 'build' / app.exe.name, pkg)
+    shutil.rmtree(tree)
+    return ihu_app.App(pkg, app.out / name), [(h[:16], b) for h, b, _ in packs], webp, [p.stdout + p.stderr] * bool(p.returncode)
+
+
+def apart(a, b): return max(abs(x - y) for x, y in zip(a, b)) if len(a) == len(b) else 256
+
+
+def pictures():
+    """a picture comes out of its pack to Qt with the points that Pillow finds in the same WebP file, and smaller, by Qt's own rule, where the page asks for that"""
+    from PIL import Image
+    own, packs, webp, bad = picture_app('pictures')
+    if bad: return bad
+    def on_the_disk(_):
+        (own.data('run') / 'pictures').mkdir()
+        for name, b in packs: (own.data('run') / f'pictures/{name}.pack').write_bytes(b)
+    with AT_ONCE: log, bad, root = own.unit('run', '--picture 0.5,img/quokka --picture 1,img/axolotl --picture 1.5,img/axolotl,50,50 --exit-after 4', on_the_disk)
+    # 50 of 90 points wide are less than 50 of 59 high: 59 * 50 / 90 = 32.8
+    wrong = unlike('the pictures', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['129 x 97 of 129 x 97, format 4', '90 x 59 of 90 x 59, format 6', '50 x 33 of 90 x 59, format 6']) + ['the mark of the provider is left'] * (own.data('run') / 'asking-provider').exists()
+    if wrong: return bad + wrong
+    opaque, clear, small = ((root.parent / f'picture-{n}').read_bytes() for n in range(3))
+    bad += ['the opaque picture is not the one that Pillow reads'] * (opaque != Image.open(io.BytesIO(webp['img/quokka'])).convert('RGBA').tobytes('raw', 'BGRA'))
+    # libwebp rounds a colour times its alpha down, Pillow to the nearest. libwebp makes a picture smaller before it turns it into red, green and blue, from colours that the file
+    # has for every second point only, and Pillow after it: up to 6 apart here. Red for blue, or no alpha in the colours, is over 100 apart
+    want = Image.open(io.BytesIO(webp['img/axolotl'])).convert('RGBa')
+    for what, got, im, most in ('see-through', clear, want, 1), ('small', small, want.resize((50, 33), Image.Resampling.BOX), 8):
+        off = apart(got, im.tobytes('raw', 'BGRa'))
+        bad += [f'a point of the {what} picture is {off} from what Pillow reads, not {most} at most'] * (off > most)
+    return bad
+
+
+def pictures_broken():
+    """a pack that is not there, one with damaged bytes, one that is too short, and a name that no list has. Qt gets a clear point for each, never a null picture, whose address it
+    would write into the log. The page hears of each, the log has no name of a picture, a road or a pack, and the next picture comes"""
+    own, packs, webp, bad = picture_app('pictures-broken')
+    if bad: return bad
+    def on_the_disk(_):
+        (own.data('run') / 'pictures').mkdir()
+        (still, b), _, (sky, damaged) = packs
+        (own.data('run') / f'pictures/{still}.pack').write_bytes(b[:-9])
+        (own.data('run') / f'pictures/{sky}.pack').write_bytes(damaged[:20] + bytes(12) + damaged[32:])
+    asked = 'run/comfort-dusk-a', 'sky/capybara', 'img/axolotl', 'img/quagga', 'img/quokka'
+    with AT_ONCE: log, bad, root = own.unit('run', ' '.join(f'--picture {0.5 + 0.5 * i},{name}' for i, name in enumerate(asked)) + ' --exit-after 5', on_the_disk)
+    bad += unlike('the pictures', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 40 x 30, format 6', '1 x 1 of 44 x 30, format 6', '1 x 1 of 90 x 59, format 6', '1 x 1 of 1 x 1, format 6', '129 x 97 of 129 x 97, format 4'])
+    bad += unlike('the points', [f.read_bytes() for f in sorted(root.parent.glob('picture-[0-3]'))], [bytes(4)] * 4) + unlike('what the page hears', gets(log, 'pictureFaults')[-1:], ['4'])
+    bad += unlike('what the log says', lines_with(log, '[pictures] A picture '), ['cannot be read: error 2', 'cannot be decoded: error 3', 'cannot be read: error 38']) + lacks(log, '--exit-after reached')
+    texts = [log, *(f.read_text() for f in root.rglob('*.log'))]
+    return bad + ['there is no log to look through'] * (len(texts) < 2) + [f'{t!r} is in the log' for t in ('comfort-dusk', 'capybara', 'axolotl', 'quagga', 'quokka', *(name for name, _ in packs)) if any(t in text for text in texts)]
+
+
+def provider():
+    """without one of the names that it needs of Qt there is no image provider: the log has the name, and the app runs on. One run that ends while Qt takes the provider leaves it out of the next"""
+    taken = 'sim: Qt has the image provider'
+    def without(n, name):
+        log, bad, _ = app.unit(f'provider-without-{n}', f'--qt-lacks {name} --exit-after 3')
+        return bad + lacks(log, f'[pictures] Qt has no {name}', '--exit-after reached') + [f'there is a provider without {name}'] * (taken in log)
+
+    def ended():
+        log, bad, _ = app.unit('provider-ended', '--ends provider --exit-after 3')
+        bad += lacks(log, 'sim: provider ends the app') + unlike('the mark of that end', marks('provider-ended'), ['asking-provider'])
+        log, more, _ = app.unit('provider-ended', '--exit-after 3')
+        return bad + more + lacks(log, '[pictures] No image provider: the app ended while Qt was given it', '--exit-after reached') + ['Qt is given the provider again'] * (taken in log)
+
+    return side_by_side(ended, *(lambda n=n, name=name: without(n, name) for n, name in enumerate(provider_sim.QT)))
+
+
 def lines_with(log, tag):
     """what the app wrote after the tag, without the simulator's own clock in front"""
     return [ln.split(tag, 1)[1].strip() for ln in log.splitlines() if tag in ln]
@@ -927,12 +1029,12 @@ def hung():
 
 
 def disk():
-    """a disk that takes no mark: none of the car's functions is called, and each source tries its mark once and leaves nothing of it, and so do the pictures.
+    """a disk that takes no mark: none of the car's functions is called, and each source tries its mark once and leaves nothing of it, and so do the pictures and their provider.
     A disk that does not delete a mark at first: the mark goes later, so that the next run asks that source again"""
     log, bad, _ = app.unit('full-disk', '--fail full --exit-after 4')
     bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')] + [f'{m} is left' for m in marks('full-disk') + scenery_marks('full-disk')]
-    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-profile', 'asking-position', 'asking-pictures'])
-    bad += lacks(log, *(f'main.qml gets {s}Says Not asked: the disk takes no mark' for s in ('live', 'more', 'settings', 'position')), '--exit-after reached')
+    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-provider', 'asking-live', 'asking-more', 'asking-settings', 'asking-profile', 'asking-position', 'asking-pictures'])
+    bad += lacks(log, *(f'main.qml gets {s}Says Not asked: the disk takes no mark' for s in ('live', 'more', 'settings', 'position')), '[pictures] No image provider: the disk takes no mark', '--exit-after reached') + ['Qt is given the image provider'] * ('sim: Qt has the image provider' in log)
     log, more, _ = app.unit('stuck-marks', '--drive=50.1,20.1,50,90 --marks-stay 3 --exit-after 6')
     return bad + more + lacks(log, '[live] Works', '[position] It comes') + [f'{m} is left' for m in marks('stuck-marks')]
 
@@ -1747,7 +1849,7 @@ def page_apart(name):
 
 
 JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'told': told, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
-                        'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile}
+                        'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile, 'pictures': pictures, 'pictures-broken': pictures_broken, 'provider': provider}
 here = [n for n in PAGES if app.only == ['page', f'here:{n}']]       # page_apart asks for one like this
 if here: app.report({n: page(*PAGES[n]) for n in here})
 JOBS.update({n: lambda n=n: page_apart(n) for n in PAGES})
