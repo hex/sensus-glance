@@ -718,6 +718,7 @@ def packs():
         bad += unlike('what the log says', said, ['0 of 5 packs are there', 'Asked, nothing yet', "the unit's leave: given, 0", 'The server answers', 'All still pictures are there. In this run from the network: 2 packs, 0 MB in # s',
                                                   'All pictures are there. In this run from the network: 5 packs, 0 MB in # s'])
         bad += unlike('what the page gets', [gets(log, n)[-1:] for n in ('picturesHave', 'picturesAll', 'packsSays')], [[str(sum(map(len, files.values())) // 1000)]] * 2 + [['All pictures are there']])
+        bad += unlike('what the page gets of the still ones', [gets(log, n)[-1:] for n in ('stillsHave', 'stillsAll', 'picturesTaken')], [[str((len(packs[STILL][1]) + len(packs[LARGE][1])) // 1000)]] * 2 + [['1']])
         log, more, root = own.unit('shown', f'{FETCHES} answer --exit-after 5')
         bad += more + [ln for ln in log.splitlines() if ln.startswith('sim: ') and 'pack' in ln and 'main.qml' not in ln] + unlike('the next run', lines_with(log, '[packs]'), ['5 of 5 packs are there'])
         logs = [f.read_text() for f in root.rglob('*.log')]
@@ -751,7 +752,7 @@ def scenery_packs():
 
     def last_still():
         with AT_ONCE: log, bad, _ = own.unit('last-still', f'{fetches} slow,answer --exit-after 12', there(STILL))
-        return bad + order(log, 'sim: weather lookup 1', f'sim: a pack is asked for: {packs[LARGE][0]}', f'main.qml gets picturesHave {size(STILL, LARGE)}\n', '[scenery] Up to step 1', 'main.qml gets scenery 1') + unlike('the scenery', gets(log, 'scenery'), ['1'])
+        return bad + order(log, 'sim: weather lookup 1', f'sim: a pack is asked for: {packs[LARGE][0]}', f'main.qml gets picturesHave {size(STILL, LARGE)}\n', '[scenery] Up to step 1', 'main.qml gets scenery 1') + unlike('the scenery', gets(log, 'scenery'), ['1']) + unlike('what the page has of the still ones', gets(log, 'stillsHave'), [size(STILL), size(STILL, LARGE)])
 
     def none():
         with AT_ONCE: log, bad, _ = own.unit('no-still', f'{fetches} names --weather answer --exit-after 8', there(LARGE, DUSK, SNOW, NIGHT))
@@ -759,7 +760,7 @@ def scenery_packs():
 
     def no_provider():
         with AT_ONCE: log, bad, _ = own.unit('no-provider', f'{fetches} answer --qt-lacks {next(iter(provider_sim.QT))} --exit-after 8', lambda root: (there(STILL, LARGE)(root), fill(root / 'UH1/Glance-pictures', {f'{name}.pack': b for name, b in packs})))
-        return bad + unlike('the scenery without a provider', gets(log, 'scenery'), []) + unlike('the packs that are asked for, or come from the stick', [t for t in log.splitlines() if 'sim: packs' in t or 'sim: a pack is' in t], [])
+        return bad + unlike('whether the unit takes pictures', gets(log, 'picturesTaken'), ['0']) + unlike('the scenery without a provider', gets(log, 'scenery'), []) + unlike('the packs that are asked for, or come from the stick', [t for t in log.splitlines() if 'sim: packs' in t or 'sim: a pack is' in t], [])
 
     def awaited():
         """how long its pack took tells the size, that the road's hour, and that the position by the sun: so the log has no line when the road comes, nor one that comes a known time after it"""
@@ -832,6 +833,7 @@ def packs_damaged():
     left = {n: b for n, b in there.items() if n not in (damaged, other_size)}
     bad += unlike('the packs without a network', packs_there(own, 'damaged-alone', files), sorted(left))
     bad += unlike('what the page has of them, and of how many', [gets(log, f'pictures{n}')[-1:] for n in ('Have', 'All')], [[str(sum(map(len, b.values())) // 1000)] for b in (left, files)])
+
     bad += unlike('what the log says', lines_with(log, '[packs]')[:2], ['4 of 5 packs are there', 'A pack on the disk is damaged, and goes'])
     with AT_ONCE: log, more, _ = own.unit('damaged', f'{FETCHES} answer --picture 1,img/numbat --picture 14,img/numbat --exit-after 16', lambda _: before('damaged'))
     bad += more + unlike('the packs that are fetched', sorted(fetched(log, packs)), [STILL, SNOW]) + unlike('the packs with a network', packs_there(own, 'damaged', files), sorted(files))
@@ -840,7 +842,8 @@ def packs_damaged():
 
 def packs_stick():
     """a stick has one good pack and one that is damaged: the good one comes without a request, the damaged one from the network. A stick with all packs fills an empty folder, and the
-    unit is not even asked for its leave. Without room for a pack and 600 MB beside it nothing is copied, and nothing asked for"""
+    unit is not even asked for its leave. Without room for a pack and 600 MB beside it nothing is copied, and nothing asked for. A disk that does not say how much of it is free counts as one with room,
+    or no pack would ever come: the log says that once"""
     own, packs, _, bad = pack_app()
     if bad: return bad
     files = {f'{name}.pack': b for name, b in packs}
@@ -866,7 +869,12 @@ def packs_stick():
         bad += ['the unit is asked for its leave on a full disk'] * ('sim: packs permit' in log) + unlike('what the page says of a full disk', gets(log, 'packsSays')[-1:], ['Not asked: too little room on the disk'])
         return bad + unlike('the packs that are written on a full disk', lines_with(log, 'sim: a pack is written:'), []) + unlike('the packs on a full disk', packs_there(own, 'stick-full', files), [])
 
-    return side_by_side(copied, whole, full)
+    def silent():
+        with AT_ONCE: log, bad, _ = own.unit('stick-silent', f'{FETCHES} answer --free-unknown --exit-after 10', lambda root: fill(root / 'UH1/Glance-pictures', {n: b for n, b in files.items() if n != damaged}))
+        bad += unlike('the packs on a disk that does not say what is free', packs_there(own, 'stick-silent', files), sorted(files)) + unlike('the requests of that run', fetched(log, packs), [LARGE])
+        return bad + unlike('how often the log says it', log.count('[packs] The disk does not say how much of it is free'), 1)
+
+    return side_by_side(copied, whole, full, silent)
 
 
 def provider():
@@ -1308,7 +1316,7 @@ MODES, SCENES = ('comfort', 'eco', 'dynamic', 'offroad'), ('day', 'dusk', 'night
 SHEETS = ('a', 'b', 'as0', 'as1', 'bs0', 'bs1')                 # of one road
 NOTHING = dict(tyre1=-1, tyre2=-1, tyre3=-1, tyre4=-1, tyreRaw1=-1, tyreRaw2=-1, tyreRaw3=-1, tyreRaw4=-1, range=-1, speed=-1, fuelNow=-1, fuelAverage=-1, heading=-1,
                outside=-100, turbo=-1000, coolant=-1000, gearbox=-1000, lamps=-1, mode='comfort', paintIndex=0, paintSaved=1, hour='', weather='', partsState=0, partsOpen=0,
-               moonHeight=-1000, moonDirection=-1000, moonPhase=-1000, moonTilt=-1000)
+               moonHeight=-1000, moonDirection=-1000, moonPhase=-1000, moonTilt=-1000, picturesTaken=1, picturesHave=0, picturesAll=0, stillsHave=0, stillsAll=0, packsSays='')
 FULL, TILE, HIDDEN = (10, 56, 748, 856, 1), (8, 499, 748, 397, 0), (10, 56, 0, 856, 1)
 
 
@@ -1405,6 +1413,24 @@ def page_words(p):
     says('tyre 4 low', 'Rear right tyre is low', 'Open: tailgate', speed=0, tyre4=1000, tyreRaw4=40, partsState=2, partsOpen=0b10000)
     says('tyre without a value', 'Parked', '', speed=0, tyre3=-1, tyreRaw3=255)
     says('tyres 2 and 3 low', '2 tyres are low', 'Parked', speed=0, tyre2=2000, tyreRaw2=80, tyre3=2100, tyreRaw3=84)
+
+    # while pictures are missing the middle of the page says so, and only then: not when there are none for another reason
+    title, much, stick = 'Loading the pictures', '3 of 11 MB', 'Or copy the folder Glance-pictures to a USB stick'
+    missing, network = dict(speed=0, stillsHave=3180, stillsAll=10551), 'raw.githubusercontent.com not found, error 11001'
+    for what, values, words, bar in (
+            ('all is there', dict(speed=0, stillsHave=10551, stillsAll=10551), [], None), ('a picture is missing, and the others are shown', dict(missing, scenery=1), [], None),
+            ('they come', dict(missing, packsSays='The server answers'), [title, much, stick], 0.3), ('asked', dict(missing, packsSays='Asked, nothing yet'), [title, much, stick], 0.3),
+            ('asked again', dict(missing, packsSays='Asked again, nothing yet'), [title, much, stick], 0.3), ('there is a reason', dict(missing, packsSays=network), [title, much, network, stick], 0.3),
+            ('missing in the drive', dict(missing, speed=84, packsSays=network), [title, much], None),
+            ('none are taken', dict(missing, picturesTaken=0, packsSays='Not asked yet'), ['This unit takes no pictures'], None), ('none are taken in the drive', dict(speed=84, picturesTaken=0), ['This unit takes no pictures'], None)):
+        tell(p, **NOTHING); tell(p, **{'scenery': 0, **values})
+        for place in TILE, FULL:
+            p.place(*place)
+            shown = [i for i in seen(p.root) if i.objectName().startswith('missing')]
+            p.expect(f'the middle of the page, {what}', [i.property('text') for i in shown if is_a(i, 'QQuickText')], words)
+            p.expect(f'its bar, {what}', [round(i.property('part'), 1) for i in shown if i.objectName() == 'missingBar'], [] if bar is None else [bar])
+        p.find('car').setProperty('driving', False)
+    tell(p, scenery=0); p.place(*TILE)
 
     known = dict(tyre1=2600, tyre2=2575, tyre3=2700, tyre4=2650, tyreRaw1=104, tyreRaw2=103, tyreRaw3=108, tyreRaw4=106, range=430, fuelNow=74, fuelAverage=86, heading=42)
     engine = dict(outside=-1, coolant=91, gearbox=84, turbo=60)
@@ -1527,11 +1553,14 @@ def page_sheet(p):
     shows('at first', Tyre1=none, Raw1=none, Range=none, Speed=none, Open=none, Mark='')
     p.shot('sheet-unknown')
     tell(p, tyre1=2600, tyre2=2575, tyre3=-1, tyre4=1000, tyreRaw1=104, tyreRaw2=103, tyreRaw3=255, tyreRaw4=40, range=750, speed=0, partsState=1,
-         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', motionSays='It comes and fits the position', weatherSays='api.open-meteo.com not found, error 11001', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
+         liveSays='Works', moreSays='Works', settingsSays='Works', positionSays='It comes', motionSays='It comes and fits the position', weatherSays='api.open-meteo.com not found, error 11001', picturesHave=31180, picturesAll=42391, packsSays='The server answers', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
          beforeSays='The run before ended without a word: hidden, 1610 s after the unit started, 2026-12-28 14:02:31 UTC')
     shows('known', Tyre1='2.60', Tyre2='2.58', Tyre3=none, Tyre4='1.00', Raw1='104', Raw3='255', Range='750', Speed='0', Open='First tap All is shut now, when all is shut')
-    shows('known', Live='Works', Position='It comes', Motion='It comes and fits the position', Weather='api.open-meteo.com not found, error 11001', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
+    shows('known', Live='Works', Position='It comes', Motion='It comes and fits the position', Weather='api.open-meteo.com not found, error 11001', Pictures='31 of 42 MB. The server answers', LiveRaw=p.get('liveRaw'), MoreRaw=p.get('moreRaw'), Before=p.get('beforeSays'))
     p.shot('sheet-needs-shut')
+    tell(p, packsSays='What is missing was refused, and waits for the next run')
+    p.expect('a long reason is cut', p.find('fullPictures').property('truncated'), False)
+    p.expect('the lines of a long reason', p.find('fullPictures').property('lineCount'), 2)
     p.told.clear()
     for name in ('allShut', *('mark' + m for m in marks), *('look' + n for n in looks)): p.tap(name)
     p.expect('told to the program', p.told, [('allShut',), *(('marked', m) for m in marks), *(('wantsLook', w) for w in looks.values())])
@@ -1860,6 +1889,8 @@ def page_fits(p):
     states = {'nothing known': {}, 'needs a baseline': dict(speed=0, partsState=1), 'parked': dict(wide, speed=0, partsState=2),
               'low and open': dict(wide, speed=0, tyre2=2100, tyreRaw2=84, partsState=2, partsOpen=0b1111111111), 'one open': dict(wide, speed=0, partsState=2, partsOpen=0b0000000010),
               'drives with that': dict(wide, speed=188, tyre2=2100, tyreRaw2=84, partsState=2, partsOpen=0b1111111111),
+              'pictures missing': dict(wide, speed=0, partsState=2, stillsHave=3180, stillsAll=10551, packsSays='What is missing was refused, and waits for the next run'),
+              'pictures missing, drives': dict(wide, speed=188, stillsHave=3180, stillsAll=10551), 'no pictures taken': dict(wide, speed=0, partsState=2, picturesTaken=0),
               **{f'drives, {m}': dict(wide, speed=188, mode=m) for m in MODES}, 'race, turbo not known': dict(wide, speed=188, mode='dynamic', turbo=-1000), 'race, nothing known': dict(speed=188, mode='dynamic')}
     for scenery in 0, 1:
         tell(p, scenery=scenery, speed=0, partsState=2)

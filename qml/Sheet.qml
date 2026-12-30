@@ -46,35 +46,36 @@ Rectangle {
         Item {
             visible: !sheet.rich || sheet.tab === 2
             Column {
-                x: 20; y: 104
-                Item { width: 708; height: 29; Text { text: "Live values"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullLive"; x: 200; width: 508; maximumLineCount: 1; value: root.liveSays } }
-                Item { width: 708; height: 29; Text { text: "Doors, windows"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullMore"; x: 200; width: 508; maximumLineCount: 1; value: root.moreSays } }
-                Item { width: 708; height: 29; Text { text: "Tyres, fuel"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullSettings"; x: 200; width: 508; maximumLineCount: 1; value: root.settingsSays } }
-                Item { width: 708; height: 29; Text { text: "Position"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullPosition"; x: 200; width: 508; maximumLineCount: 1; value: root.positionSays } }
-                Item { width: 708; height: 29; Text { text: "Speed"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullMotion"; x: 200; width: 508; maximumLineCount: 1; value: root.motionSays } }
-                Item { width: 708; height: 29; Text { text: "Weather"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullWeather"; x: 200; width: 508; maximumLineCount: 1; value: root.weatherSays } }
+                x: 20; y: 100
+                Item { width: 708; height: 27; Text { text: "Live values"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullLive"; x: 200; width: 508; maximumLineCount: 1; value: root.liveSays } }
+                Item { width: 708; height: 27; Text { text: "Doors, windows"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullMore"; x: 200; width: 508; maximumLineCount: 1; value: root.moreSays } }
+                Item { width: 708; height: 27; Text { text: "Tyres, fuel"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullSettings"; x: 200; width: 508; maximumLineCount: 1; value: root.settingsSays } }
+                Item { width: 708; height: 27; Text { text: "Position"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullPosition"; x: 200; width: 508; maximumLineCount: 1; value: root.positionSays } }
+                Item { width: 708; height: 27; Text { text: "Speed"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullMotion"; x: 200; width: 508; maximumLineCount: 1; value: root.motionSays } }
+                Item { width: 708; height: 27; Text { text: "Weather"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullWeather"; x: 200; width: 508; maximumLineCount: 1; value: root.weatherSays } }
+                Item { width: 708; height: 54; Text { text: "Pictures"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullPictures"; x: 200; width: 508; value: root.megabytes(root.picturesHave, root.picturesAll) + (root.packsSays ? ". " + root.packsSays : "") } }
             }
             Row {
-                x: 20; y: 292
-                Value { objectName: "fullTyre1"; width: 125; name: "Tyre 1, bar"; value: root.bar(root.tyre1) }
+                x: 20; y: 318
+                Value { objectName: "fullTyre1"; width: 125; name: "Tyre 1, bar"; pixels: 38; value: root.bar(root.tyre1) }
                 Value { objectName: "fullRaw1"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw1) }
-                Value { objectName: "fullTyre2"; width: 125; name: "Tyre 2, bar"; value: root.bar(root.tyre2) }
+                Value { objectName: "fullTyre2"; width: 125; name: "Tyre 2, bar"; pixels: 38; value: root.bar(root.tyre2) }
                 Value { objectName: "fullRaw2"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw2) }
-                Value { objectName: "fullTyre3"; width: 125; name: "Tyre 3, bar"; value: root.bar(root.tyre3) }
+                Value { objectName: "fullTyre3"; width: 125; name: "Tyre 3, bar"; pixels: 38; value: root.bar(root.tyre3) }
                 Value { objectName: "fullRaw3"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw3) }
-                Value { objectName: "fullTyre4"; width: 125; name: "Tyre 4, bar"; value: root.bar(root.tyre4) }
+                Value { objectName: "fullTyre4"; width: 125; name: "Tyre 4, bar"; pixels: 38; value: root.bar(root.tyre4) }
                 Value { objectName: "fullRaw4"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw4) }
             }
-            Value { objectName: "fullRange"; x: 20; y: 376; width: 120; name: "Range"; value: root.number(root.range) }
-            Value { objectName: "fullSpeed"; x: 140; y: 376; width: 160; name: "Speed, km/h"; value: root.number(root.speed) }
+            Value { objectName: "fullRange"; x: 20; y: 392; width: 120; name: "Range"; pixels: 38; value: root.number(root.range) }
+            Value { objectName: "fullSpeed"; x: 140; y: 392; width: 160; name: "Speed, km/h"; pixels: 38; value: root.number(root.speed) }
             Value {
                 objectName: "fullOpen"
-                x: 300; y: 376; width: 428
+                x: 300; y: 392; width: 428
                 name: "Open"; pixels: 24; lines: 2
                 value: root.openParts(root.partsState, root.partsOpen, "First tap All is shut now, when all is shut")
             }
             Column {
-                x: 20; y: 464
+                x: 20; y: 474
                 Line { objectName: "fullLiveRaw"; width: 708; value: root.liveRaw }
                 Line { objectName: "fullMoreRaw"; width: 708; maximumLineCount: 1; value: root.moreRaw }
             }

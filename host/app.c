@@ -137,6 +137,8 @@ static void show_packs(void)
   static int told = NONE;
   int now = packs_have();
   if (now == told) return;
+  tile_set("stillsAll", packs_stills_all());
+  tile_set("stillsHave", packs_stills_have());
   tile_set("picturesAll", packs_all());
   tile_set("picturesHave", told = now);
 }
@@ -253,6 +255,7 @@ void on_start(void)
   road_leftovers();
   packs_begin();
   provider_begin();
+  tile_set("picturesTaken", provider_there());
   sources_begin();
   scenery_begin();
   show();

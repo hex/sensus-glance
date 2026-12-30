@@ -21,7 +21,7 @@ static BYTE block[BLOCK];                                /* the thread's too */
 
 /* For Qt's thread */
 enum { SOME, STILLS, ALL };                              /* of the packs are there: STILLS is all still pictures */
-static int have_kb, all_kb, many, reached;               /* many: how many packs are there; reached: one of the three */
+static int have_kb, all_kb, stills_have_kb, stills_all_kb, many, reached;        /* many: how many packs are there; reached: one of the three */
 static BYTE seen[PACK_MOST];                             /* `there`, as it was then */
 
 static struct { int packs; DWORD bytes, ms; } came[PACK_WAYS];        /* in this run. As `there` */
@@ -34,18 +34,22 @@ static int same(const wchar_t *a, const wchar_t *b)
 
 static void tally(void)
 {
-  DWORD have = 0, all = 0;
-  int stills = 1;
+  DWORD have = 0, all = 0, stills_have = 0, stills_all = 0;
   many = 0;
   memcpy(seen, there, sizeof seen);
   for (int i = 0; i < pack_count(); i++) {
-    all += pack_entry(i)->bytes;
-    if (there[i]) { have += pack_entry(i)->bytes; many++; }
-    else if (!pack_entry(i)->road.text[0]) stills = 0;
+    DWORD bytes = pack_entry(i)->bytes, here = there[i] ? bytes : 0;
+    int still = !pack_entry(i)->road.text[0];
+    all += bytes;
+    have += here;
+    if (still) { stills_all += bytes; stills_have += here; }
+    many += there[i];
   }
   have_kb = have / 1000;
   all_kb = all / 1000;
-  reached = many == pack_count() ? ALL : stills ? STILLS : SOME;
+  stills_have_kb = stills_have / 1000;
+  stills_all_kb = stills_all / 1000;
+  reached = have == all ? ALL : stills_have == stills_all ? STILLS : SOME;
 }
 
 /* Never the size or the time of one pack: the size tells its road, the road of the first download the hour, and that the position by the sun. So the log has
@@ -69,6 +73,8 @@ static void tell(int before)                             /* before: what was rea
 
 int packs_have(void) { return have_kb; }
 int packs_all(void) { return all_kb; }
+int packs_stills_have(void) { return stills_have_kb; }
+int packs_stills_all(void) { return stills_all_kb; }
 int packs_complete(void) { return reached == ALL; }
 int packs_stills_there(void) { return reached >= STILLS; }
 
@@ -175,7 +181,14 @@ int packs_next(const RoadName *wanted, const RoadName *ahead, const BYTE without
   return first;
 }
 
-int packs_room(int pack) { return keep_free_mb(L"pictures") > (int)(pack_entry(pack)->bytes >> 20) + SPARE_MB; }
+int packs_room(int pack)
+{
+  static int said;                                       /* atomic: Qt's thread asks, and that of the sticks */
+  int free_mb = keep_free_mb(L"pictures");
+  if (free_mb >= 0) return free_mb > (int)(pack_entry(pack)->bytes >> 20) + SPARE_MB;
+  if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED)) ihu_log(L"[packs] The disk does not say how much of it is free");
+  return 1;                                              /* all packs take 42 MB, once. Else none would ever come */
+}
 
 /* ---- one pack on its way to the disk ---- */
 

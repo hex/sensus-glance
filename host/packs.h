@@ -8,6 +8,8 @@
 void packs_begin(void);                                  /* once, on Qt's thread: what the list does not have goes, for an update of the app copies all of data\ */
 int packs_have(void);                                    /* kilobytes of the packs that are there, and of all: for the page */
 int packs_all(void);
+int packs_stills_have(void);                             /* the same of the still pictures alone */
+int packs_stills_all(void);
 int packs_complete(void);                                /* all are there */
 int packs_stills_there(void);                            /* all of the still pictures are */
 int packs_road_there(const RoadName *road);              /* that with its sheets is. As the others here: at the last look of packs_local */
@@ -20,7 +22,7 @@ int packs_local(const RoadName *wanted, const RoadName *ahead);
 /* For the thread that has the folder. The still pictures, the road that is wanted, that of the next drive, the rest; each in the order of the list.
  * -1: all are there, but for those that `without` has by their numbers */
 int packs_next(const RoadName *wanted, const RoadName *ahead, const BYTE without[PACK_MOST]);
-int packs_room(int pack);                                /* it fits on the disk, with 600 MB beside it: keep.h */
+int packs_room(int pack);                                /* it fits on the disk, with 600 MB beside it: keep.h. A disk that does not say how much of it is free has room */
 
 /* One pack on its way to the disk. pack_open and pack_drop on Qt's thread or that of packs_local, pack_add on that of the request too */
 typedef enum { FROM_STICK, FROM_NETWORK, PACK_WAYS } PackWay;
