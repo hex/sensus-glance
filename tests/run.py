@@ -131,14 +131,15 @@ def told():
     the car's 0 stands while it drives; when one source takes over from the other, a car that stands seems to drive; because the places are late, a right number is dropped or a wrong one believed"""
     class Place(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('longitude', 'latitude', 'second')]
     class Motion(ctypes.Structure): _fields_ = [('at', Place * 4), ('count', ctypes.c_int), ('came', ctypes.c_uint)]
-    class Told(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('kmh', 'degrees')] + [('came', ctypes.c_uint)] + [(n, ctypes.c_int) for n in ('believed', 'row', 'steady_kmh', 'steady_degrees')] + [('steady', ctypes.c_uint)]
+    class Told(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('kmh', 'degrees')] + [('came', ctypes.c_uint)] + [(n, ctypes.c_int) for n in ('believed', 'row', 'steady_kmh', 'steady_degrees')] + [('steady', ctypes.c_uint), ('stood', ctypes.c_uint), ('drives', ctypes.c_int), ('own_m', ctypes.c_double), ('places_m', ctypes.c_double), ('turns', ctypes.c_int), ('along', ctypes.c_int), ('moved', ctypes.c_int)]
     class Known(ctypes.Structure): _fields_ = [('known', ctypes.c_int), ('value', ctypes.c_int)]
     lib, why = built_here('motion')
     if why: return why
     lib.motion_add.argtypes = [ctypes.POINTER(Motion), Place, ctypes.c_uint]
     lib.told_speed.restype = lib.told_heading.restype = Known
-    def shown(*parts, ask=lib.told_speed, late=0):
+    def shown(*parts, ask=lib.told_speed, late=0, off=((0, 0),)):
         """parts: (seconds, km/h by the places, the car's number, its tenths of a degree), all of it to the north, and each place comes late by so many seconds
+        and lies off the car by so many metres to the north and to the east, one pair after the other
         -> what the page gets after each second, the same again left out, and all of it"""
         m, t, north, now, got = Motion(), Told(), [100000000.0], 100000, []
         for seconds, places, number, *tenths in parts:
@@ -147,7 +148,8 @@ def told():
                 north.append(north[-1] + places / 3.6 / 0.0308874796)           # metres of a thousandth of an arcsecond
                 if number is not None: lib.told_add(ctypes.byref(t), ctypes.c_uint(number << 16 | (tenths or [0])[0]), ctypes.c_uint(now))
                 if len(north) > late + 1:
-                    lib.motion_add(ctypes.byref(m), Place(90000000, round(north[-1 - late]), now // 1000 - late), now)
+                    up, side = off[len(north) % len(off)]
+                    lib.motion_add(ctypes.byref(m), Place(90000000 + round(side / 0.0273), round(north[-1 - late] + up / 0.0308874796), now // 1000 - late), now)
                     lib.told_weigh(ctypes.byref(t), ctypes.byref(m), ctypes.c_uint(now))
                 k = ask(ctypes.byref(t), ctypes.byref(m), ctypes.c_uint(now))
                 got.append(k.value if k.known else None)
@@ -156,8 +158,27 @@ def told():
     trip = each([50] * 14 + [40, 30, 20, 10, *[0] * 5, 7, 14, 21, 28, 35, 42, 49, 50, 50] * 5 + [120] * 9 + [100, 80, 60, 40, 20] + [0] * 9)
     away = [25] * 3 + [35, 45, 56, 68, 79] + [90] * 30
     stop = (14, 100, 100), (1, 90, 80), (1, 70, 60), (1, 50, 40), (1, 30, 20), (1, 10, 0), (12, 0, None)
-    twice = Motion()
+    twice, halts = Motion(), ((5, 50, 52), (1, 30, 20), (1, 10, 0), (12, 4, 0))
+    # 2.25 km through a city in 400 s: every 112 m it stands for seven seconds, and never keeps a speed for six. The car's number is 2 more than it drives
+    block = [9, 18, 27, 36, 45, 45, 45, 45, 45, 36, 27, 18, 9, *[0] * 7]
+    city, astray = [(1, v, v and v + 2) for v in block * 20], ((2, -3), (-3, 1), (1, 3), (-2, -2), (3, 2), (0, -3), (-1, 0))
+    # the way alone decides in these: 180 and 150 km/h in turns, three seconds each, are never steady. 1500 m at 165 km/h take 33 s, and the places are behind by their delay
+    fast, own = [180, 180, 180, 150, 150, 150], lambda got, said: next((i for i, (g, (_, _, n)) in enumerate(zip(got, said)) if n and g == n), None)      # the first second with the car's number on the page
+    brakes = each(fast * 7 + [144, 108, 72, 36, *[0] * 10] + [60, 60, 60, 90, 90, 90] * 4, 1 / 1.04)
+    slows = [(1, 180, None)] * 10 + [(1, v, v + 2) for v in [180] * 3 + [150] * 3 + [120] * 3 + [90] * 3 + [60, 60, 60, 45, 45, 45] * 20]
+    stays = lambda got, n: any(got[i:i + 5] == [n] * 5 for i in range(len(got)))      # the five seconds at 45 km/h, as the car says them
+    off_fast = [0] * 5 + [30, 60, 90, 120, 150] + fast * 14
+    parked = [(1, 0, 0)] * 59 + [(1, 72, 0)]
     return (unlike('the car says 52, the places 50', shown(drives)[1], [None, *[50] * 9, 52, 52, 52, 52])
+            + unlike('the last 450 m of a city drive, with places up to 3 s late and 3 m off', [shown(*city, late=n, off=astray)[1][-80:] for n in range(4)], [[v and v + 2 for v in block * 4]] * 4)
+            + unlike('and after an hour in which it was parked and its places jumped 20 m every minute', shown(*parked * 60, *city, late=3, off=astray)[1][-80:], [v and v + 2 for v in block * 4])
+            + unlike('the same drive, the way 90 degrees beside: never the car\'s 47', [stays(shown(*((1, v, n, 900) for _, v, n in city), late=n, off=astray)[1], 47) for n in range(4)], [False] * 4)
+            + unlike('a number 4 % too high counts after 1500 m, with a hard stop from 180 behind it', [own(shown(*brakes, late=n)[1], brakes) for n in range(4)], [33, 34, 35, 36])
+            + unlike('and is on the page after the stop', shown(*brakes, late=3)[1][-12:], [62, 62, 62, 94, 94, 94] * 2)
+            + unlike('it begins at 180 and slows down: the places have 225 m more at the most', [own(shown(*slows, late=n)[1], slows) for n in range(4)], [91, 88, 86, 83])
+            + unlike('miles, knots and metres a second, driving off hard to 180, and 3.8 km on', [[own(shown(*(said := each(off_fast, unit)), late=n)[1], said) for n in range(4)] for unit in (1.609, 1.852, 3.6)], [[None] * 4] * 3)
+            + unlike('miles, twice through the city: never the car\'s 28', [stays(shown(*each(block * 40, 1.609), late=n, off=astray)[1], 28) for n in range(4)], [False] * 4)
+            + unlike('a tenth of a km/h for 2 km, and a hundredth', [shown((300, 25, 250))[0], shown((3000, 3, 300))[0]], [[None, 25], [None, 3]])
             + unlike('miles, metres a second, a hundredth of a km/h', [shown((30, 50, n))[0] for n in (31, 14, 5000)], [[None, 50]] * 3)
             + unlike('a tenth of a km/h, at 25', shown((30, 25, 250))[0], [None, 25])
             + unlike('the way 90 degrees beside, and one of no compass', [shown((30, 50, 52, w))[0] for w in (900, 3601)], [[None, 50]] * 2)
@@ -168,6 +189,11 @@ def told():
             + unlike('a number of no car in between', shown(drives, (2, 50, 400), (2, 50, 52))[1][14:], [52, 52, 52, 52])
             + unlike('it brakes, stands and drives off five times, and stops hard from 120, with places up to 3 s late', [shown(*trip, late=n)[1][16:] for n in range(4)], [[v for _, v, _ in trip][16:]] * 4)
             + unlike('miles, driving off with places up to 3 s late', [shown(*each(away, 1.609), late=n)[1] for n in range(4)], [shown(*((1, v, None) for v in away), late=n)[1] for n in range(4)])
+            + unlike('it is not believed yet, has said 52, and stops: its 0 at once, with places 3 s late that then wander at 4', shown(*halts, late=3)[1][6:], [0] * 13)
+            + unlike('and no heading beside that 0', shown(*halts, ask=lib.told_heading, late=3)[1][6:], [None] * 13)
+            + unlike('it has never said another number than 0, and the places wander at 4', shown((10, 4, 0))[0], [None, 4])
+            + unlike('not believed yet, it says 0 and drives at 50: the fifth place has the say', shown((5, 50, 52), (10, 50, 0))[1][5:], [0, 0, 0, 0, 50, 50, 50, 50, 50, 50])
+            + unlike('not believed yet, it says 0 and falls silent: the places again after three seconds', shown((5, 50, 52), (5, 0, 0), (6, 4, None))[1][5:], [0] * 8 + [4] * 3)
             + unlike('a place comes, and the same again', [lib.motion_add(ctypes.byref(twice), Place(1, 1, 10), n) for n in (1000, 1200)], [1, 0])
             + unlike('it falls silent', shown(drives, (6, 50, None))[1][14:], [52, 52, 52, 50, 50, 50])
             + unlike('it is parked, and the places jump 20 m twice, a minute apart', shown(drives, (10, 0, 0), (1, 72, 0), (60, 0, 0), (1, 72, 0), (20, 0, 0))[1][14:], [0] * 92)
@@ -760,7 +786,9 @@ def position():
 
 
 def motion():
-    """the car's own speed: it comes, and counts once it fits the position; it never comes, which leaves all as it is without it and holds nothing up; it stops; and it ends the app in its first call back"""
+    """the car's own speed: it comes, and counts once it fits the position; it never comes, which leaves all as it is without it and holds nothing up; it stops; and it ends the app in its first call back.
+    What a run has found of it, the next has from its first number on: that it fits, until the position contradicts it, and that it has said another number than 0, which makes its 0 count.
+    Only as a yes or a no, only for the version that found it, and never without a position. The log says how its way compares with the position's, as a percentage"""
     drive, says = '--drive=50.1,20.1,50,90', lambda log: gets(log, 'motionSays')
     waits = ['Not asked yet', 'Asked, nothing yet']
 
@@ -784,7 +812,52 @@ def motion():
         log, more, _ = app.unit('motion-ends', f'{drive} --motion 0,52,90 --ends motion --exit-after 10')
         return bad + more + ['MOTION is asked again'] * ('sim: motion ends the app' in log) + lacks(log, '[motion] Left out: the app ended while asking it') + unlike('the speed without it', gets(log, 'speed'), ['50'])
 
-    return side_by_side(comes_in, never, stops, ends)
+    fits, quick = 'It comes and fits the position', '--motion 0,52,93 --exit-after 6'         # too short for a number to fit in
+    facts = lambda name: (f := app.data(name) / 'told').exists() and f.read_bytes()
+    kept = lambda moved, fitted, version=b'2026.12.4': version.ljust(32, b'\0') + bytes([moved, fitted])
+    def with_facts(*what): return lambda root: (app.data(root.parent.name) / 'told').write_bytes(kept(*what))
+
+    def is_kept():
+        log, bad, _ = app.unit('motion-kept', f'{drive} --motion 0,52,93 --close-at 17')
+        bad += unlike('the states of the run that finds it', says(log), [*waits, 'It comes', fits]) + unlike('data/told', facts('motion-kept'), kept(1, 1))
+        log, more, _ = app.unit('motion-kept', f'{drive} {quick}')
+        bad += more + unlike('the states and the last speed of the next run', [says(log), gets(log, 'speed')[-1:]], [[*waits, fits], ['52']])
+        log, more, _ = app.unit('motion-kept', f'{drive} --motion 0,31,90 --exit-after 20')      # miles now
+        bad += more + unlike('the states and the last speed when the position contradicts it', [says(log), gets(log, 'speed')[-1:]], [[*waits, fits, 'It comes'], ['50']]) + unlike('data/told after that', facts('motion-kept'), kept(1, 0))
+        log, more, _ = app.unit('motion-kept', f'{drive} {quick}')
+        return bad + more + unlike('the states of the run after that', says(log), [*waits, 'It comes'])
+
+    def of_another_version():
+        log, bad, _ = app.unit('motion-kept-older', f'{drive} {quick}', with_facts(1, 1, b'0.0.9'))
+        bad += unlike('the states after another version found that it fits', says(log), [*waits, 'It comes'])
+        log, more, _ = app.unit('motion-kept-odd', f'{drive} {quick}', with_facts(7, 1))
+        return bad + more + unlike('the states with a file that is not a yes or a no', says(log), [*waits, 'It comes'])
+
+    def nowhere():
+        log, bad, _ = app.unit('motion-kept-nowhere', quick, with_facts(1, 1))
+        return bad + unlike('the speeds and states without a position', [gets(log, 'speed'), says(log)], [[], ['Not asked yet']]) + [ln for ln in log.splitlines() if 'the car is asked' in ln and 'CarStat' in ln]
+
+    def stands():
+        log, bad, _ = app.unit('motion-stood', f'{drive} --motion 0,52,90 --exit-after 5')
+        bad += unlike('data/told after its first number', facts('motion-stood'), kept(1, 0))
+        log, more, _ = app.unit('motion-stood', '--drive=50.1,20.1,8,45 --motion 0,0,45 --exit-after 8')      # it stands, and its places wander
+        bad += more + unlike('the last speed and heading, and its state', [gets(log, 'speed')[-1:], [h for h in gets(log, 'heading')[-1:] if h != '-1'], says(log)], [['0'], [], [*waits, 'It comes']])
+        log, more, _ = app.unit('motion-stood', f'{drive} --motion 0,0,90 --exit-after 10')                 # it says 0 and drives
+        bad += more + unlike('the last speeds when it says 0 and drives', gets(log, 'speed')[-2:], ['0', '50'])
+        log, more, _ = app.unit('motion-never-moved', '--drive=50.1,20.1,8,45 --motion 0,0,45 --exit-after 8')
+        return bad + more + unlike('the speeds of one that has only ever said 0', gets(log, 'speed'), ['8']) + unlike('data/told of that one', facts('motion-never-moved'), False)
+
+    def way():
+        """1500 m at 90 km/h take a minute. The car says 93, which is 103 % of it, and 56 in miles, 62 %. Its numbers begin up to a second after the places that count, which takes up to 2 % off"""
+        far, line = '--drive=50.1,20.1,90,90', lambda log: [re.sub(r'\d+', lambda m: '#' if 101 <= int(m[0]) <= 104 or 60 <= int(m[0]) <= 63 else m[0], t) for t in lines_with(log, '[motion] Its way')]
+        log, bad, _ = app.unit('motion-way', f'{far} --motion 0,93,90 --exit-after 68')
+        bad += unlike('what the log says of its way, 101 to 104 %', line(log), ["is # % of the position's"]) + unlike('data/told', facts('motion-way'), kept(1, 1))
+        log, more, _ = app.unit('motion-way-miles', f'{far} --motion 0,56,90 --exit-after 68')
+        bad += more + unlike('in miles, 60 to 63 %', [line(log), says(log)], [["is # % of the position's: no fit"], [*waits, 'It comes']]) + unlike('data/told in miles', facts('motion-way-miles'), kept(1, 0))
+        log, more, _ = app.unit('motion-way-beside', f'{far} --motion 0,93,180 --exit-after 68')
+        return bad + more + unlike('its direction 90 degrees beside', [line(log), says(log)], [["is # % of the position's, but its direction is another"], [*waits, 'It comes']])
+
+    return side_by_side(comes_in, never, stops, ends, is_kept, of_another_version, nowhere, stands, way)
 
 
 def hung():
