@@ -29,6 +29,21 @@ spec = importlib.util.spec_from_file_location('ihu_tile_sim', KIT / 'sim/ihu-til
 T = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(T)
 
+TURN = 200_000                                                # instructions of a second thread, some ms
+cpu = T.S.Uc
+
+
+def cpu_with_counted_turns(*a):
+    """The kit ends the turn of a second thread after a time, and Unicorn 2.1.4 does that from a thread of its own: now and then the program then goes on in the middle of an instruction and crashes,
+    as it never would on a unit. After a number of instructions Unicorn stops by itself, between two of them"""
+    u = cpu(*a)
+    start = u.emu_start
+    u.emu_start = lambda begin, until, timeout=0, count=0: start(begin, until, count=TURN if timeout else count)
+    return u
+
+
+T.S.Uc = cpu_with_counted_turns
+
 SIGNALS, STAT, USER_SETTING = 0x7011, 0x7012, 'APS_UserDataSetting'
 LIVE = struct.pack('<ib4B3x7i', 1, 15, 1, 1, 1, 1, 0, 0, 0, 97, 33, 506, 750)
 MORE = bytes([2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0])
@@ -282,7 +297,6 @@ def options():
     ap.add_argument('--free-unknown', action='store_true', help='no volume says how much of it is free')
     ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')
     ap.add_argument('--slow-write', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the first write of data\\alive after T takes as long')
-
     ap.add_argument('--frames', type=float, metavar='N', help='something on the page moves: Qt draws N frames a second')
     ap.add_argument('--event', action='append', default=[], type=lambda s: (float(parts(s)[0]), int(parts(s)[1])), metavar='T,NUMBER', help="the window gets an event, by QEvent's number")
     ap.add_argument('--stalls', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help="the unit gives Qt's thread nothing to do for so long; the second thread goes on")
