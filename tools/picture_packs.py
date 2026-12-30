@@ -4,6 +4,7 @@
 
   picture_packs.py sheets qml RENDERS           rebuild the sheets in build/sheets from the road renders
   picture_packs.py make qml build/sheets        write build/pictures and pictures/list.json
+  picture_packs.py compare qml build/sheets     write the cuts and sizes for a board in build/compare
 
 RENDERS has L4/ROAD/000.png to 029.png, far/ and L2/ROAD/s/air.png for rain and snow.
 The renders are needed only once. Use --still 85 and --road 80 to set the two qualities for make.
@@ -220,6 +221,10 @@ def make(files, still, road):
     PACKS.mkdir(parents=True, exist_ok=True)
 
     def finish():
+        # The downloader refuses anything larger, including a single road at high quality.
+        if len(raw) > 4_000_000:
+            owner = current or pictures[-1]['name']
+            sys.exit(f'{owner}: pack of {len(raw)} bytes, wanted at most 4000000')
         sha = hashlib.sha256(raw).hexdigest()
         packs.append(dict(name=sha[:16], bytes=len(raw), sha256=sha, road=current))
         (PACKS / f'{sha[:16]}.pack').write_bytes(raw)
@@ -247,6 +252,56 @@ def make(files, still, road):
           f'{len(packs)} packs, largest {max(sizes):,} bytes, all together {sum(sizes):,} bytes')
 
 
+def compare(stills, files):
+    folder = Path('build/compare')
+    folder.mkdir(parents=True, exist_ok=True)
+    cuts = [
+        ('Day sky, pale bands', 'img/p-day', (235, 200, 935, 550)),
+        ('Dusk sky, bands above the mountains', 'img/p-dusk', (100, 265, 800, 615)),
+        ('Stars against dark blue', 'sky/stars-comfort', (24, 0, 724, 240)),
+        ('Day car, roof and tyre edges', 'car/comfort-day', (10, 0, 710, 700)),
+        ('Night car, roof and tyre edges', 'car/comfort-night', (10, 0, 710, 700)),
+        ('Wheel, tread in shadow', 'wheel/day', (0, 0, 648, 312)),
+        ('Lake, reflections by the bonnet', 'img/p-day', (0, 510, 700, 890)),
+        ('Day road, cliffs by the horizon', 'run/dynamic-day-as0', (0, 0, 682, 256)),
+        ('Dusk road, trees against the sky', 'run/eco-dusk-as0', (0, 0, 682, 256)),
+        ('Snow road, tracks and mist', 'run/comfort-snowday-as0', (0, 0, 682, 256)),
+    ]
+    qualities = (85, 80, 75)
+    totals = {False: [0] * 4, True: [0] * 4}
+    kinds = {}
+
+    def measure(item):
+        name, path, road = item
+        original = stills / f'{name}.jpg' if road else path
+        im = read(path)
+        # Compress the whole picture. Cropping before encoding changes the edges and the bit budget.
+        versions = [webp(im, q) for q in qualities]
+        for row, (_, source, box) in enumerate(cuts, 1):
+            if source != name: continue
+            for column, data in enumerate([None, *versions], 1):
+                with Image.open(original if data is None else io.BytesIO(data)) as picture:
+                    cut = picture.crop(box).convert('RGBA')
+                    ground = Image.new('RGB', cut.size, '#15212f')
+                    ground.paste(cut, mask=cut.getchannel('A'))
+                    ground.save(folder / f'{row}-{column}.png')
+        return name, bool(road), [original.stat().st_size, *map(len, versions)]
+
+    with ThreadPoolExecutor(8) as pool:
+        for name, road, sizes in pool.map(measure, files):
+            kinds[name] = road
+            for i, size in enumerate(sizes): totals[road][i] += size
+    cells = []
+    for row, (label, name, _) in enumerate(cuts, 1):
+        if name not in kinds: sys.exit(f'{name} is missing for the comparison')
+        for column, size in enumerate(totals[kinds[name]], 1):
+            cells.append(dict(row=row, column=column, label=label, mb=round(size / 1e6, 3)))
+    (folder / 'index.json').write_text('[\n' + lines(cells) + ']\n', encoding='utf-8')
+    for column, label in enumerate(('Original', *qualities)):
+        still, road = totals[False][column], totals[True][column]
+        print(f'{label}: stills {still:,} bytes, roads {road:,} bytes, together {still + road:,} bytes')
+
+
 def quality(text):
     value = int(text)
     if not 0 <= value <= 100: raise argparse.ArgumentTypeError(f'{text}, wanted 0 to 100')
@@ -255,13 +310,14 @@ def quality(text):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('command', choices=('sheets', 'make'))
+    parser.add_argument('command', choices=('sheets', 'make', 'compare'))
     parser.add_argument('stills', type=Path)
     parser.add_argument('folder', type=Path, metavar='SHEETS')
     parser.add_argument('--still', type=quality, default=85)
     parser.add_argument('--road', type=quality, default=80)
     args = parser.parse_args()
     if args.command == 'sheets': sheets(args.stills, args.folder)
+    elif args.command == 'compare': compare(args.stills, sources(args.stills, args.folder))
     else: make(sources(args.stills, args.folder), args.still, args.road)
 
 
