@@ -88,9 +88,9 @@ Which tyre, door and window is at which corner is the order of another Volvo, an
 
 At first the app works out the speed and the heading from the position. An IHU 3.2 also has a function that tells an app the car's own speed and direction, about twice a second. The app takes these once they have fitted the position five times in a row: the speed to an eighth, the direction to 20 degrees. If they then contradict the position five times in a row, by more than a quarter of the speed or by more than 30 degrees, the app goes back to the position until they fit again.
 
-The position is a few seconds behind the car. The app therefore compares the two only at 20 km/h or more, and only when the car's own speed and direction have stayed about the same for six seconds. In city traffic it can take a while until the car's own speed is on the page.
+The position is a few seconds behind the car. This is why the app compares the two only at 20 km/h or more, and only when the car's own speed and direction have stayed about the same for six seconds. In city traffic it can take a while until the car's own speed is on the page.
 
-When they stop, the position takes over after three seconds. If the car stood at that moment, it counts as driving again only when the position gives 5 km/h or more, because the position of a parked car wanders a little. Under 5 km/h the page has no heading, whoever gives the speed. Without any position in a run there is no speed, because nothing could check the car's own.
+When the car's own numbers stop coming, the position takes over after three seconds. If the car stood at that moment, it counts as driving again only when the position gives 5 km/h or more, because the position of a parked car wanders a little. Under 5 km/h the page has no heading, whoever gives the speed. Without any position in a run there is no speed, because nothing could check the car's own.
 
 ## The weather
 
