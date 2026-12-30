@@ -702,7 +702,9 @@ def position():
 
 
 def motion():
-    """the car's own speed: it comes, and counts once it fits the position; it never comes, which leaves all as it is without it and holds nothing up; it stops; and it ends the app in its first call back"""
+    """the car's own speed: it comes, and counts once it fits the position; it never comes, which leaves all as it is without it and holds nothing up; it stops; and it ends the app in its first call back.
+    What a run has found of it, the next has from its first number on: that it fits, until the position contradicts it, and that it has said another number than 0, which makes its 0 count.
+    Only as a yes or a no, only for the version that found it, and never without a position. The log says how its way compares with the position's, as a percentage"""
     drive, says = '--drive=50.1,20.1,50,90', lambda log: gets(log, 'motionSays')
     waits = ['Not asked yet', 'Asked, nothing yet']
 
@@ -726,7 +728,52 @@ def motion():
         log, more, _ = app.unit('motion-ends', f'{drive} --motion 0,52,90 --ends motion --exit-after 10')
         return bad + more + ['MOTION is asked again'] * ('sim: motion ends the app' in log) + lacks(log, '[motion] Left out: the app ended while asking it') + unlike('the speed without it', gets(log, 'speed'), ['50'])
 
-    return side_by_side(comes_in, never, stops, ends)
+    fits, quick = 'It comes and fits the position', '--motion 0,52,93 --exit-after 6'         # too short for a number to fit in
+    facts = lambda name: (f := app.data(name) / 'told').exists() and f.read_bytes()
+    kept = lambda moved, fitted, version=b'2026.12.4': version.ljust(32, b'\0') + bytes([moved, fitted])
+    def with_facts(*what): return lambda root: (app.data(root.parent.name) / 'told').write_bytes(kept(*what))
+
+    def is_kept():
+        log, bad, _ = app.unit('motion-kept', f'{drive} --motion 0,52,93 --close-at 17')
+        bad += unlike('the states of the run that finds it', says(log), [*waits, 'It comes', fits]) + unlike('data/told', facts('motion-kept'), kept(1, 1))
+        log, more, _ = app.unit('motion-kept', f'{drive} {quick}')
+        bad += more + unlike('the states and the last speed of the next run', [says(log), gets(log, 'speed')[-1:]], [[*waits, fits], ['52']])
+        log, more, _ = app.unit('motion-kept', f'{drive} --motion 0,31,90 --exit-after 20')      # miles now
+        bad += more + unlike('the states and the last speed when the position contradicts it', [says(log), gets(log, 'speed')[-1:]], [[*waits, fits, 'It comes'], ['50']]) + unlike('data/told after that', facts('motion-kept'), kept(1, 0))
+        log, more, _ = app.unit('motion-kept', f'{drive} {quick}')
+        return bad + more + unlike('the states of the run after that', says(log), [*waits, 'It comes'])
+
+    def of_another_version():
+        log, bad, _ = app.unit('motion-kept-older', f'{drive} {quick}', with_facts(1, 1, b'0.0.9'))
+        bad += unlike('the states after another version found that it fits', says(log), [*waits, 'It comes'])
+        log, more, _ = app.unit('motion-kept-odd', f'{drive} {quick}', with_facts(7, 1))
+        return bad + more + unlike('the states with a file that is not a yes or a no', says(log), [*waits, 'It comes'])
+
+    def nowhere():
+        log, bad, _ = app.unit('motion-kept-nowhere', quick, with_facts(1, 1))
+        return bad + unlike('the speeds and states without a position', [gets(log, 'speed'), says(log)], [[], ['Not asked yet']]) + [ln for ln in log.splitlines() if 'the car is asked' in ln and 'CarStat' in ln]
+
+    def stands():
+        log, bad, _ = app.unit('motion-stood', f'{drive} --motion 0,52,90 --exit-after 5')
+        bad += unlike('data/told after its first number', facts('motion-stood'), kept(1, 0))
+        log, more, _ = app.unit('motion-stood', '--drive=50.1,20.1,8,45 --motion 0,0,45 --exit-after 8')      # it stands, and its places wander
+        bad += more + unlike('the last speed and heading, and its state', [gets(log, 'speed')[-1:], [h for h in gets(log, 'heading')[-1:] if h != '-1'], says(log)], [['0'], [], [*waits, 'It comes']])
+        log, more, _ = app.unit('motion-stood', f'{drive} --motion 0,0,90 --exit-after 10')                 # it says 0 and drives
+        bad += more + unlike('the last speeds when it says 0 and drives', gets(log, 'speed')[-2:], ['0', '50'])
+        log, more, _ = app.unit('motion-never-moved', '--drive=50.1,20.1,8,45 --motion 0,0,45 --exit-after 8')
+        return bad + more + unlike('the speeds of one that has only ever said 0', gets(log, 'speed'), ['8']) + unlike('data/told of that one', facts('motion-never-moved'), False)
+
+    def way():
+        """1500 m at 90 km/h take a minute. The car says 93, and its way is longer by what it drives in the 1.5 s that the places' speed is behind"""
+        far, line = '--drive=50.1,20.1,90,90', lambda log: [re.sub(r'\d+', lambda m: '#' if 104 <= int(m[0]) <= 108 or 62 <= int(m[0]) <= 66 else m[0], t) for t in lines_with(log, '[motion] Its way')]
+        log, bad, _ = app.unit('motion-way', f'{far} --motion 0,93,90 --exit-after 68')
+        bad += unlike('what the log says of its way, 104 to 108 %', line(log), ["is # % of the position's"]) + unlike('data/told', facts('motion-way'), kept(1, 1))
+        log, more, _ = app.unit('motion-way-miles', f'{far} --motion 0,56,90 --exit-after 68')
+        bad += more + unlike('in miles, 62 to 66 %', [line(log), says(log)], [["is # % of the position's: no fit"], [*waits, 'It comes']]) + unlike('data/told in miles', facts('motion-way-miles'), kept(1, 0))
+        log, more, _ = app.unit('motion-way-beside', f'{far} --motion 0,93,180 --exit-after 68')
+        return bad + more + unlike('its direction 90 degrees beside', [line(log), says(log)], [["is # % of the position's, but its direction is another"], [*waits, 'It comes']])
+
+    return side_by_side(comes_in, never, stops, ends, is_kept, of_another_version, nowhere, stands, way)
 
 
 def hung():
