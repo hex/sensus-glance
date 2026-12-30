@@ -4,7 +4,7 @@
 
   publish.py links         before the tag: the links in the documents lead somewhere
   publish.py notes         before the tag: prints the text of the release, and the commands from the tag on
-  publish.py index ZIP     once the release is public and has this very ZIP: writes version, address, size and SHA-256 into spappstore.json
+  publish.py index ZIP     once this ZIP and its picture packs are public: writes version, address, size and SHA-256 into spappstore.json
   publish.py public        once spappstore.json is pushed: the public index, and the package at its address, are the ones from here
 
 It never pushes, tags, commits or makes a release. It prints the next command, for the maintainer to approve: a push of spappstore.json to main reaches cars.
@@ -34,6 +34,7 @@ from urllib.parse import quote, unquote, urlsplit
 HERE = Path(__file__).resolve().parent.parent
 REPOSITORY = 'https://github.com/hex/sensus-glance'
 PUBLIC_INDEX = 'https://raw.githubusercontent.com/hex/sensus-glance/main/spappstore.json'
+PICTURES = 'https://raw.githubusercontent.com/hex/sensus-glance-pictures/main'
 DOCUMENTS = ('README.md', 'CHANGELOG.md', 'THIRD-PARTY.md', 'AGENTS.md')
 SILENCE = 20                                                    # seconds that a server may say nothing
 LAG, PAUSE = 360, 30                                            # seconds: GitHub keeps a raw file for five minutes
@@ -180,6 +181,26 @@ def notes():
                       f'tools/publish.py notes >dist/notes.md && {shlex.join(create)}', ['tools/publish.py', 'index', package]), file=sys.stderr)
 
 
+def check_pictures():
+    """A car that sees the index must already be able to get every picture."""
+    where = 'pictures/list.json'
+    try: listing = json.loads(read(where))
+    except ValueError as e: sys.exit(f'{where}: {e}, wanted JSON')
+    if not isinstance(listing, dict) or listing.get('format') != 1: sys.exit(f'{where}: wanted format 1')
+    packs = listing.get('packs')
+    if not isinstance(packs, list) or not packs: sys.exit(f'{where}: wanted a list of packs')
+    print(f'checking {len(packs)} public picture packs ...', flush=True)
+    for i, pack in enumerate(packs):
+        if not isinstance(pack, dict): sys.exit(f'{where}: wanted a pack at {i}')
+        name, size, sha = pack.get('name'), pack.get('bytes'), pack.get('sha256')
+        if not isinstance(sha, str) or not re.fullmatch('[0-9a-f]{64}', sha) or name != sha[:16]:
+            sys.exit(f'{where}: pack {i}, name {name!r} and SHA-256 {sha!r} do not fit')
+        if type(size) is not int or not 0 < size <= 4_000_000:
+            sys.exit(f'{where}: {name}.pack has size {size!r}, wanted 1 to 4000000 bytes')
+        address = f'{PICTURES}/{name}.pack'
+        agree(address, public(address, weigh), {'size': size, 'sha256': sha})
+
+
 def index(package):
     app = release()
     agree(package, {'name': package.name}, {'name': app['url'].rsplit('/', 1)[1]})
@@ -199,6 +220,7 @@ def index(package):
     with package.open('rb') as f: weight = weigh(f)
     print(f'downloading {app["url"]} to compare it ...', flush=True)
     agree(app['url'], public(app['url'], weigh), weight)
+    check_pictures()
     here.update(app | weight)
     (HERE / 'spappstore.json').write_text(json.dumps(whole, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     print(f'spappstore.json: {app["name"]} {app["version"]} ({app["versionCode"]}), {weight["size"]} bytes, SHA-256 {weight["sha256"]}, the same as the public file')
