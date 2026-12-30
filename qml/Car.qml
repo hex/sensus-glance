@@ -17,6 +17,7 @@ QtObject {
     property string hour: root.hour === "day" || root.hour === "night" ? root.hour : "dusk"
     property string weather: root.weather === "rain" || root.weather === "snow" ? root.weather : "clear"
     property string scene: weather === "clear" ? hour : weather + (hour === "day" ? "day" : "night")
+    property string road: mode + "-" + scene    // whose sheets the drive needs
     property bool lamps: root.lamps < 0 ? hour !== "day" : root.lamps > 0
 
     // ---- standing or driving: a red light is no end of the drive, and an unknown speed changes nothing ----

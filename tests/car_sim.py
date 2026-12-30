@@ -75,13 +75,15 @@ class CarSim(firewall_sim.FirewallSim, permit_sim.PermitSim, weather_sim.Weather
         if '\\asking-' in self.wstr(name) and self.now() < self.own.marks_stay: return self.no(5)
         return super().DeleteFileW(name, *a)
 
-    slowed = False
+    slowed, sheets = False, 0
     def WriteFile(self, h, buf, n, put, *a):
-        """--slow-write: the disk takes long over data\\alive once. Both threads go on meanwhile. --slow-sheet: over the first sheet of a road.
+        """--slow-write: the disk takes long over data\\alive once. Both threads go on meanwhile. --slow-sheet: over one sheet of a road, the first or the N-th that is written.
         --full-at: no file on the disk grows any more"""
         f = self.handles[h]
         name = str(getattr(f, 'name', ''))
-        slow = self.own.slow_write if name.endswith('alive') else (0, self.own.slow_sheet) if name.endswith('part') and self.own.slow_sheet else None
+        sheet = name.endswith('part') and self.own.slow_sheet and not f.tell()       # the head of a sheet
+        if sheet: self.sheets += 1
+        slow = self.own.slow_write if name.endswith('alive') else (0, self.own.slow_sheet[0]) if sheet and self.sheets == self.own.slow_sheet[1] else None
         if slow and not self.slowed and self.now() >= slow[0]:
             self.slowed, end = True, self.now() + slow[1]
             while self.now() < end: self.rest(0.01)
@@ -272,7 +274,7 @@ def options():
     ap.add_argument('--loads', type=float, default=0.3, metavar='SECONDS', help='the page needs as long to load the pictures it was given')
     ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')
     ap.add_argument('--slow-write', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the first write of data\\alive after T takes as long')
-    ap.add_argument('--slow-sheet', type=float, metavar='SECONDS', help='the first write of a sheet of a road takes as long')
+    ap.add_argument('--slow-sheet', type=lambda s: (float(parts(s)[0]), int((parts(s) + [1])[1])), metavar='SECONDS[,N]', help='the first write of a sheet of a road takes as long: of the first sheet that is written, or of the N-th')
     ap.add_argument('--frames', type=float, metavar='N', help='something on the page moves: Qt draws N frames a second')
     ap.add_argument('--event', action='append', default=[], type=lambda s: (float(parts(s)[0]), int(parts(s)[1])), metavar='T,NUMBER', help="the window gets an event, by QEvent's number")
     ap.add_argument('--stalls', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help="the unit gives Qt's thread nothing to do for so long; the second thread goes on")
