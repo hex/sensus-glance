@@ -167,8 +167,7 @@ static int ask_position(Source *s, int first)
   int there = fix.longitude || fix.latitude;             /* 0, 0 is in the sea: no satellites yet */
   if (fresh && there) {
     Place p = { fix.longitude, fix.latitude, fix.hour * 3600 + fix.minute * 60 + fix.second };
-    motion_add(&motion, p, GetTickCount());
-    told_weigh(&told, &motion, GetTickCount());
+    if (motion_add(&motion, p, GetTickCount())) told_weigh(&told, &motion, GetTickCount());
     Clock c = { .year = 2000 + fix.year, .month = fix.month, .day = fix.day, .hour = fix.hour, .minute = fix.minute, .second = fix.second };
     satellites.time = clock_count(&c);
     satellites.came = GetTickCount();
@@ -181,7 +180,7 @@ static int ask_position(Source *s, int first)
 /* ---- MOTION: QVICIFCarStat of QtVictoriaIF.dll. It is asked once as well, and then calls back about twice a second. That and its functions were read in the code of an
  * IHU 3.2 by Enzo-Amorim/sensus-apps, dash/host/car.c (MIT) ---- */
 
-static const wchar_t FITS[] = L"It comes and fits the position";
+static const wchar_t FITS[] = L"It comes and fits the position", QUIET[] = L"Nothing of use for 3 s";
 static struct { unsigned both; int fresh; } word;        /* from that thread to Qt's */
 
 static void moves(void *self, int longitude, int latitude, unsigned both)
@@ -223,7 +222,8 @@ static int ask_motion(Source *s, int first)
   }
   int fresh = __atomic_exchange_n(&word.fresh, 0, __ATOMIC_ACQUIRE);
   if (fresh) told_add(&told, __atomic_load_n(&word.both, __ATOMIC_RELAXED), GetTickCount());
-  return waits(s, s->note == WAITING && !fresh ? WAITING : told.believed ? FITS : COMES, began, watch_no_more);
+  DWORD now = GetTickCount();
+  return waits(s, s->note == WAITING && !fresh ? WAITING : told_counts(&told, now) ? FITS : told_comes(&told, now) ? COMES : QUIET, began, watch_no_more);
 }
 
 Speed source_speed(void) { return told_speed(&told, &motion, GetTickCount()); }
@@ -423,8 +423,9 @@ static Source source[SOURCES] = {
  * one such end may be the car that was switched off. MOTION's can stand for 30 s too, but without it nothing is missing: the position gives the same */
 static int ends_most(const Source *s) { return s == source + POSITION || s == source + WEATHER ? 2 : 1; }
 
-/* source_ask_weather begins it, not its turn */
-static int on_call(const Source *s) { return s == source + WEATHER; }
+/* What an untried source still waits for. The weather is begun by source_ask_weather, not by its turn. MOTION has nothing to be measured by until a position has come, and by
+ * then the position's mark is gone: if MOTION ends the app, that is no strike against the position */
+static int waits_for_more(const Source *s) { return s == source + WEATHER || (s == source + MOTION && unit_car_calls() && source[POSITION].note != COMES); }
 
 /* What the profile's row asks for does not change while the car runs */
 static int profile_done(const Source *s) { return s->state == UNTRIED ? s->note != 0 : s->note != PARTIAL || profile_asks >= PROFILE_ASKS; }
@@ -505,7 +506,7 @@ int sources_beat(void)
   for (Source *s = source; s < source + SOURCES; s++) {
     if (s == source + PROFILE && profile_done(s)) continue;
     if (s->state == ABSENT || s->state == SKIPPED || now - s->asked < s->every) continue;
-    if (s->state == UNTRIED && on_call(s)) continue;
+    if (s->state == UNTRIED && waits_for_more(s)) continue;
     s->asked = now;
     return turn(s);                                      /* the others at the next beats: a slow call holds the page */
   }
@@ -526,17 +527,18 @@ int sources_tried(void)
   if (!unit_car_calls()) return 1;
   for (Source *s = source; s < source + SOURCES; s++) {
     if (s->note == WAITING && s != source + MOTION) return 0;       /* a unit that never calls back for MOTION holds nothing up. If it ends the app late, the next run asks it no more */
-    if (s->state == UNTRIED && !on_call(s)) return 0;
+    if (s->state == UNTRIED && !waits_for_more(s)) return 0;
   }
   return 1;
 }
 
-void source_ask_weather(void)
+int source_ask_weather(void)
 {
   Source *s = source + WEATHER;
-  if (!motion.count || !sources_tried()) return;
-  if (s->state == UNTRIED) turn(s);
-  else if (s->state == WORKS && weather.step == RESTS && clock_seconds() - weather.rests_from >= weather.rests_for) weather.step = DUE;
+  if (!motion.count || !sources_tried()) return 0;
+  if (s->state == UNTRIED) return turn(s);
+  if (s->state == WORKS && weather.step == RESTS && clock_seconds() - weather.rests_from >= weather.rests_for) weather.step = DUE;
+  return 0;
 }
 
 static void hears_no_more(Source *s, void (*no_more)(const Source *))

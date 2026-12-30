@@ -128,39 +128,48 @@ def heading():
 
 def told():
     """host/motion.c, built for this computer: whose speed the page gets, one place a second and the car's own number with it. What can go wrong unnoticed: a number in another unit is shown as km/h;
-    the car's 0 stands while it drives; when one source takes over from the other, a car that stands seems to drive"""
+    the car's 0 stands while it drives; when one source takes over from the other, a car that stands seems to drive; because the places are late, a right number is dropped or a wrong one believed"""
     class Place(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('longitude', 'latitude', 'second')]
     class Motion(ctypes.Structure): _fields_ = [('at', Place * 4), ('count', ctypes.c_int), ('came', ctypes.c_uint)]
-    class Told(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('kmh', 'degrees')] + [('came', ctypes.c_uint)] + [(n, ctypes.c_int) for n in ('believed', 'row')]
+    class Told(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('kmh', 'degrees')] + [('came', ctypes.c_uint)] + [(n, ctypes.c_int) for n in ('believed', 'row', 'steady_kmh', 'steady_degrees')] + [('steady', ctypes.c_uint)]
     class Known(ctypes.Structure): _fields_ = [('known', ctypes.c_int), ('value', ctypes.c_int)]
     lib, why = built_here('motion')
     if why: return why
     lib.motion_add.argtypes = [ctypes.POINTER(Motion), Place, ctypes.c_uint]
     lib.told_speed.restype = lib.told_heading.restype = Known
-    def shown(*parts, ask=lib.told_speed):
-        """parts: (seconds, km/h by the places, the car's number, its tenths of a degree), all of it to the north -> what the page gets after each second, the same again left out"""
-        m, t, north, now, got = Motion(), Told(), 100000000.0, 100000, []
+    def shown(*parts, ask=lib.told_speed, late=0):
+        """parts: (seconds, km/h by the places, the car's number, its tenths of a degree), all of it to the north, and each place comes late by so many seconds
+        -> what the page gets after each second, the same again left out, and all of it"""
+        m, t, north, now, got = Motion(), Told(), [100000000.0], 100000, []
         for seconds, places, number, *tenths in parts:
             for _ in range(seconds):
                 now += 1000
-                north += places / 3.6 / 0.0308874796                # metres of a thousandth of an arcsecond
+                north.append(north[-1] + places / 3.6 / 0.0308874796)           # metres of a thousandth of an arcsecond
                 if number is not None: lib.told_add(ctypes.byref(t), ctypes.c_uint(number << 16 | (tenths or [0])[0]), ctypes.c_uint(now))
-                lib.motion_add(ctypes.byref(m), Place(90000000, round(north), now // 1000), now)
-                lib.told_weigh(ctypes.byref(t), ctypes.byref(m), ctypes.c_uint(now))
+                if len(north) > late + 1:
+                    lib.motion_add(ctypes.byref(m), Place(90000000, round(north[-1 - late]), now // 1000 - late), now)
+                    lib.told_weigh(ctypes.byref(t), ctypes.byref(m), ctypes.c_uint(now))
                 k = ask(ctypes.byref(t), ctypes.byref(m), ctypes.c_uint(now))
                 got.append(k.value if k.known else None)
         return [v for i, v in enumerate(got) if not i or v != got[i - 1]], got
-    drives = 9, 50, 52
-    return (unlike('the car says 52, the places 50', shown(drives)[1], [None, 50, 50, 50, 50, 52, 52, 52, 52])
-            + unlike('miles, metres a second, a hundredth of a km/h', [shown((20, 50, n))[0] for n in (31, 14, 5000)], [[None, 50]] * 3)
-            + unlike('a tenth of a km/h, at 25', shown((20, 25, 250))[0], [None, 25])
-            + unlike('the way 90 degrees beside, and one of no compass', [shown((20, 50, 52, w))[0] for w in (900, 3601)], [[None, 50]] * 2)
-            + unlike('too slow to tell', shown((20, 15, 16))[0], [None, 15])
-            + unlike('the way north by the places, 5 degrees by the car, and none under 5 km/h', shown((9, 50, 52, 50), (9, 0, 0, 50), ask=lib.told_heading)[0], [None, 0, 5, None])
-            + unlike('the car says 0 and drives', shown(drives, (9, 50, 0))[1][9:], [0, 0, 0, 0, 50, 50, 50, 50, 50])
-            + unlike('it brakes hard, and the places are late', shown((9, 120, 120), *((1, v, v) for v in range(108, -1, -12)), (3, 0, 0))[1][-4:], [0, 0, 0, 0])
-            + unlike('it falls silent', shown(drives, (6, 50, None))[1][9:], [52, 52, 52, 50, 50, 50])
-            + unlike('it stands and falls silent, and the places wander at 4; it drives off, and creeps at 4', shown(drives, (6, 0, 0), (9, 4, None), (9, 30, None), (9, 4, None))[1][9::3], [0, 0, 0, 0, 0, 13, 30, 30, 21, 4, 4]))
+    drives, each = (14, 50, 52), lambda speeds, unit=1: [(1, v, round(v / unit)) for v in speeds]
+    trip = each([50] * 14 + [40, 30, 20, 10, *[0] * 5, 7, 14, 21, 28, 35, 42, 49, 50, 50] * 5 + [120] * 9 + [100, 80, 60, 40, 20] + [0] * 9)
+    away = [25] * 3 + [35, 45, 56, 68, 79] + [90] * 30
+    twice = Motion()
+    return (unlike('the car says 52, the places 50', shown(drives)[1], [None, *[50] * 9, 52, 52, 52, 52])
+            + unlike('miles, metres a second, a hundredth of a km/h', [shown((30, 50, n))[0] for n in (31, 14, 5000)], [[None, 50]] * 3)
+            + unlike('a tenth of a km/h, at 25', shown((30, 25, 250))[0], [None, 25])
+            + unlike('the way 90 degrees beside, and one of no compass', [shown((30, 50, 52, w))[0] for w in (900, 3601)], [[None, 50]] * 2)
+            + unlike('too slow to tell', shown((30, 15, 16))[0], [None, 15])
+            + unlike('the way north by the places, 5 degrees by the car, and none under 5 km/h', shown((14, 50, 52, 50), (9, 0, 0, 50), ask=lib.told_heading)[0], [None, 0, 5, None])
+            + unlike('the way by the car is beside it later', shown(drives, (20, 50, 52, 900), ask=lib.told_heading)[0], [None, 0, 90, 0])
+            + unlike('the car says 0 and drives', shown(drives, (14, 50, 0))[1][14:], [*[0] * 10, 50, 50, 50, 50])
+            + unlike('a number of no car in between', shown(drives, (2, 50, 400), (2, 50, 52))[1][14:], [52, 52, 52, 52])
+            + unlike('it brakes, stands and drives off five times, and stops hard from 120, with places up to 3 s late', [shown(*trip, late=n)[1][16:] for n in range(4)], [[v for _, v, _ in trip][16:]] * 4)
+            + unlike('miles, driving off with places up to 3 s late', [shown(*each(away, 1.609), late=n)[1] for n in range(4)], [shown(*((1, v, None) for v in away), late=n)[1] for n in range(4)])
+            + unlike('a place comes, and the same again', [lib.motion_add(ctypes.byref(twice), Place(1, 1, 10), n) for n in (1000, 1200)], [1, 0])
+            + unlike('it falls silent', shown(drives, (6, 50, None))[1][14:], [52, 52, 52, 50, 50, 50])
+            + unlike('it stands and falls silent, and the places wander at 4; it drives off, and creeps at 4', shown(drives, (6, 0, 0), (9, 4, None), (9, 30, None), (9, 4, None))[1][14::3], [0, 0, 0, 0, 0, 13, 30, 30, 21, 4, 4]))
 
 
 def sky():
@@ -249,9 +258,9 @@ def odd():
 def other_unit():
     """on another unit than a 3.2 none of the car's functions is called"""
     asked = 'sim: the car is asked: '
-    log, bad, _ = app.unit('other-unit-control', '--motion 0,0,0 --exit-after 4')
+    log, bad, _ = app.unit('other-unit-control', '--drive=50.1,20.1,50,90 --motion 0,0,0 --exit-after 4')
     bad += unlike('functions called on a 3.2', len(set(ln for ln in log.splitlines() if ln.startswith(asked))), 30)
-    log, more, _ = app.unit('other-unit', '--unit 3.0 --motion 0,0,0 --exit-after 4')
+    log, more, _ = app.unit('other-unit', '--unit 3.0 --drive=50.1,20.1,50,90 --motion 0,0,0 --exit-after 4')
     return bad + more + [ln for ln in log.splitlines() if ln.startswith(asked)] + lacks(log, 'main.qml gets liveSays Not asked: this is not an IHU 3.2')
 
 
@@ -668,7 +677,7 @@ def motion():
     waits = ['Not asked yet', 'Asked, nothing yet']
 
     def comes_in():
-        log, bad, _ = app.unit('motion', f'{drive} --motion 0,52,93 --close-at 10')
+        log, bad, _ = app.unit('motion', f'{drive} --motion 0,52,93 --close-at 17')
         bad += unlike('the speeds, headings and states', [gets(log, 'speed'), gets(log, 'heading'), says(log)], [['50', '52'], ['90', '93'], [*waits, 'It comes', 'It comes and fits the position']])
         return bad + lacks(log, 'sim: nobody waits for the motion') + [f'{m} is left' for m in marks('motion')]
 
@@ -678,12 +687,12 @@ def motion():
         return bad + order(log, 'main.qml gets scenery 1', 'sim: nobody waits for the motion', '[motion] Asked, nothing in 30 s')
 
     def stops():
-        log, bad, _ = app.unit('motion-stops', f'{drive} --motion 0,52,90 --motion 9,none --exit-after 15')
-        return bad + unlike('the speeds when it stops', gets(log, 'speed'), ['50', '52', '50'])
+        log, bad, _ = app.unit('motion-stops', f'{drive} --motion 0,52,90 --motion 17,none --exit-after 23')
+        return bad + unlike('the speeds and states when it stops', [gets(log, 'speed'), says(log)], [['50', '52', '50'], [*waits, 'It comes', 'It comes and fits the position', 'Nothing of use for 3 s']])
 
     def ends():
-        log, bad, _ = app.unit('motion-ends', f'{drive} --motion 0,52,90 --ends motion --exit-after 4')
-        bad += lacks(log, 'sim: motion ends the app') + unlike('the mark', 'asking-motion' in marks('motion-ends'), True)
+        log, bad, _ = app.unit('motion-ends', f'{drive} --first-fix 2 --motion 0,52,90 --ends motion --exit-after 5')
+        bad += lacks(log, 'sim: motion ends the app') + unlike('the marks', marks('motion-ends'), ['asking-motion'])      # and none of the position
         log, more, _ = app.unit('motion-ends', f'{drive} --motion 0,52,90 --ends motion --exit-after 10')
         return bad + more + ['MOTION is asked again'] * ('sim: motion ends the app' in log) + lacks(log, '[motion] Left out: the app ended while asking it') + unlike('the speed without it', gets(log, 'speed'), ['50'])
 
@@ -719,7 +728,7 @@ def disk():
     A disk that does not delete a mark at first: the mark goes later, so that the next run asks that source again"""
     log, bad, _ = app.unit('full-disk', '--fail full --exit-after 4')
     bad += [ln for ln in log.splitlines() if ln.startswith('sim: the car is asked: ')] + [f'{m} is left' for m in marks('full-disk') + scenery_marks('full-disk')]
-    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-profile', 'asking-position', 'asking-motion', 'asking-pictures'])
+    bad += unlike('the marks that were tried', lines_with(log, 'sim: a mark is put: '), ['asking-live', 'asking-more', 'asking-settings', 'asking-profile', 'asking-position', 'asking-pictures'])
     bad += lacks(log, *(f'main.qml gets {s}Says Not asked: the disk takes no mark' for s in ('live', 'more', 'settings', 'position')), '--exit-after reached')
     log, more, _ = app.unit('stuck-marks', '--drive=50.1,20.1,50,90 --marks-stay 3 --exit-after 6')
     return bad + more + lacks(log, '[live] Works', '[position] It comes') + [f'{m} is left' for m in marks('stuck-marks')]
@@ -811,7 +820,7 @@ def weather_again():
 QML_RULES = (                                                   # what it is, and how it looks; the last three look into texts too
     ('a property with that name', r'\bproperty\s+[\w.<>]+\s+((?:z|right|left|top|bottom|long|on\w*)\b)'), ('on as a name', r'(\b(?:var|function|id\s*:)\s*on\b)'),
     ('newer JavaScript than ES5', r'(=>|`|\b(?:let|const|class)\s+\w+)'), ('text under 24 pixels', r'(pixelSize\s*:\s*(?:1?\d|2[0-3])\b(?!\.))'),
-    ('wrong in the unit, ask Maths.js', r'(\bMath\s*\.\s*(?:sin|cos|tan|log|pow)\b)'),
+    ('wrong in the unit, ask Maths.js', r'(\bMath\b\s*(?:\.\s*(?:sin|cos|tan|log|pow)\b|[^\s.]))'),       # Math by another name or in brackets hides which
     ('another import than QtQuick 2.0 and a script beside it', r'^\s*(import\s+(?!QtQuick 2\.0\s*$|"\w+\.js" as \w+\s*$).+)'), ('SVG', r'([\w-]*\.svg\b)'), ('JPEG', r'([\w-]*\.jpe?g\b)'))
 COUNTERS = {'index', 'i', 'n', 'delta', 'length'}               # these names are whole numbers everywhere in qml/, and so is what is declared as int
 
@@ -844,11 +853,11 @@ import "Maths.js" as Maths
 import QtQuick.Controls 1.0   // property int left
 Item { property real right: 1; property int lefts; property bool only; function f(on) { var on = 1; let a = "let b"; return a => a }
 Text { font.pixelSize: 23; text: "a.svg" } Text { font.pixelSize: 24 } Image { source: "road-a.jpg" } /* b.jpg */
-function g(a) { return Math.sin(a) + Math.sqrt(a) + Math . pow(a, 2) }
+function g(a) { return Math.sin(a) + Math.sqrt(a) + Math . pow(a, 2) + Math["cos"](a) }
 function h(a) { return (index * 3 + a.lefts) % 8 * 1.5 + (Math.floor(a / 0.4) - 1) % (2 * index) + [index % 2 ? a : 0, "5 % a"].length }
 function k(a) { return a % 2 + index * 0.6 % 1 + (index / 3) % 4 + index % a.height + [1][0] % 2 + Math.max(index, 1) % 7 } }"""
     want = ['a property with that name: right', 'a property with that name: only', 'on as a name: var on', 'newer JavaScript than ES5: let a', 'newer JavaScript than ES5: =>', 'text under 24 pixels: pixelSize: 23',
-            'wrong in the unit, ask Maths.js: Math.sin', 'wrong in the unit, ask Maths.js: Math . pow', 'another import than QtQuick 2.0 and a script beside it: import QtQuick.Controls 1.0', 'SVG: a.svg', 'JPEG: road-a.jpg',
+            'wrong in the unit, ask Maths.js: Math.sin', 'wrong in the unit, ask Maths.js: Math . pow', 'wrong in the unit, ask Maths.js: Math[', 'another import than QtQuick 2.0 and a script beside it: import QtQuick.Controls 1.0', 'SVG: a.svg', 'JPEG: road-a.jpg',
             *(f'% on a fraction, ask Maths.js: {t}' for t in ('a % 2', 'index * 0.6 % 1', '0.5 % 4', 'index % a.height', '? % 2', '0.5 % 7'))]
     files = {f.name: f.read_text(encoding='utf-8') for f in sorted((app.pkg / 'qml').rglob('*')) if f.suffix in ('.qml', '.js')}
     whole = COUNTERS | set(re.findall(r'\bproperty int (\w+)', ''.join(files.values()))) - set(re.findall(r'\bproperty real (\w+)', ''.join(files.values())))

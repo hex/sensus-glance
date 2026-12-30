@@ -7,14 +7,22 @@ typedef struct { int known, degrees; } Heading;           /* 0 is north, 90 east
 enum { PLACES = 4 };                                     /* with a place each second, both are of the last three seconds */
 typedef struct { Place at[PLACES]; int count; unsigned came; } Motion;
 
-void motion_add(Motion *m, Place p, unsigned now_ms);    /* now_ms: when it came, by the unit */
+int motion_add(Motion *m, Place p, unsigned now_ms);     /* now_ms: when it came, by the unit. 0: it is of the same second as the last one, and dropped */
 Speed motion_speed(const Motion *m, unsigned now_ms);
 Heading motion_heading(const Motion *m, unsigned now_ms); /* not known under 5 km/h: the places are not that exact */
 
 /* What the car says itself. That it means km/h and tenths of a degree was read in the unit's code and never seen in a car, so the places judge it */
-typedef struct { int kmh, degrees; unsigned came; int believed, row; /* of places that speak against believed */ } Told;
+typedef struct {
+  int kmh, degrees;
+  unsigned came;
+  int believed, row;                                     /* row: of places that speak against believed */
+  int steady_kmh, steady_degrees;
+  unsigned steady;                                       /* since when kmh and degrees have been about these */
+} Told;
 
 void told_add(Told *t, unsigned both, unsigned now_ms);  /* both: the speed in the upper half, the direction in the lower */
-void told_weigh(Told *t, const Motion *m, unsigned now_ms); /* after each place */
-Speed told_speed(const Told *t, const Motion *m, unsigned now_ms); /* the car's own while it is believed and comes, else by the places */
+void told_weigh(Told *t, const Motion *m, unsigned now_ms); /* after each place that motion_add took */
+int told_comes(const Told *t, unsigned now_ms);          /* a number that a car can have came in the last three seconds */
+int told_counts(const Told *t, unsigned now_ms);         /* and it is believed: the next two give the car's own */
+Speed told_speed(const Told *t, const Motion *m, unsigned now_ms); /* the car's own while it counts, else by the places */
 Heading told_heading(const Told *t, const Motion *m, unsigned now_ms); /* the same, and not known under 5 km/h either */

@@ -229,7 +229,7 @@ void on_beat(void)
   if (sources_beat() || GetTickCount() - shown_at >= 60000 /* the sun moves, and the weather grows old */) { show(); shown_at = GetTickCount(); }
   show_way();
   Speed s = source_speed();
-  if (scenery_beat(s.known && s.kmh)) source_ask_weather();
+  if (scenery_beat(s.known && s.kmh) && source_ask_weather()) show();
 }
 
 void on_shown(int shown) { scenery_shown(shown); }

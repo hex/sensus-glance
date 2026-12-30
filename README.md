@@ -32,7 +32,7 @@ Without internet in the car, Homebrew also installs from a stick (**Repositories
 
 All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car.
 
-1. Open Glance and tap the lower part of the tile for the full screen, then the round button at its top right for the sheet. Once the pictures are there the sheet has four parts, and what follows is in **Diagnostics**. Leave that open until the **Position** and **Speed** lines no longer say "Asked, nothing yet", which takes a little over half a minute at most, see [Left out](#left-out). Then take a photo: the lines from **Live values** to **Speed** say what the unit gives. If the full screen takes no taps, use the upper round button of the tile instead: it opens the same lines, **All is shut now** and the marks for steps 2 to 5. The speed itself, the four pressures and the line about the run before are only on the full screen.
+1. Open Glance and tap the lower part of the tile for the full screen, then the round button at its top right for the sheet. Once the pictures are there the sheet has four parts, and what follows is in **Diagnostics**. Leave that open until the **Position** and **Speed** lines no longer say "Asked, nothing yet", which takes a little over a minute at most, see [Left out](#left-out). The app asks for the speed only once a position has come: until then that line says "Not asked yet". Then take a photo: the lines from **Live values** to **Speed** say what the unit gives. If the full screen takes no taps, use the upper round button of the tile instead: it opens the same lines, **All is shut now** and the marks for steps 2 to 5. The speed itself, the four pressures and the line about the run before are only on the full screen.
 2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut. If it answers "Not kept: the car does not give the doors", the unit gave none, or ten zeros, which the app takes for not filled in: the `[more]` line of the log has them.
 3. Open one door, tap **Door**, wait three seconds, shut it. Do the same with each door, then with the windows, the tailgate and the roof (**Other**). Write down which one you opened and what the app calls it: its "Door 1" may be any of your doors. The headline behind the sheet names a corner instead, and takes Door 1 for the front left, 2 for the front right, 3 for the rear left and 4 for the rear right: write down whether that is so.
 4. With your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change.
@@ -45,7 +45,7 @@ All doors, the tailgate, the windows and the roof are shut, and an empty USB sti
 
 The driver drives, a passenger does the rest.
 
-1. Put the stick in, open Glance and leave it on the full screen for five minutes. The passenger looks whether the road moves smoothly, then opens **Diagnostics** in the sheet, compares the speed with the car's, reads the **Speed** line, and taps a mark when something happens. "It comes and fits the position" there means that the speed on the page is the car's own, see [The speed](#the-speed).
+1. Put the stick in, open Glance and leave it on the full screen for five minutes. The passenger looks whether the road moves smoothly, then opens **Diagnostics** in the sheet, compares the speed with the car's, reads the **Speed** line, and taps a mark when something happens. While it says "It comes and fits the position", the speed on the page is the car's own, see [The speed](#the-speed).
 2. Open CarPlay for at least ten minutes.
 3. Park, open Glance again and read the line about the run before, as in step 7 above. Wait 15 seconds and take the stick out.
 
@@ -86,7 +86,9 @@ Which tyre, door and window is at which corner is the order of another Volvo, an
 
 ### The speed
 
-At first the app works out the speed and the heading from the position. An IHU 3.2 also has a function that tells an app the car's own speed and direction, about twice a second. The app takes these once they have fitted the position five times in a row, at 20 km/h or more: the speed to an eighth, the direction to 20 degrees. If they then contradict the position five times in a row, by more than half the speed or by more than 90 degrees, the app goes back to the position until they fit again.
+At first the app works out the speed and the heading from the position. An IHU 3.2 also has a function that tells an app the car's own speed and direction, about twice a second. The app takes these once they have fitted the position five times in a row: the speed to an eighth, the direction to 20 degrees. If they then contradict the position five times in a row, by more than a quarter of the speed or by more than 30 degrees, the app goes back to the position until they fit again.
+
+The position is a few seconds behind the car. The app therefore compares the two only at 20 km/h or more, and only when the car's own speed and direction have stayed about the same for six seconds. In city traffic it can take a while until the car's own speed is on the page.
 
 When they stop, the position takes over after three seconds. If the car stood at that moment, it counts as driving again only when the position gives 5 km/h or more, because the position of a parked car wanders a little. Under 5 km/h the page has no heading, whoever gives the speed. Without any position in a run there is no speed, because nothing could check the car's own.
 
@@ -126,7 +128,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 | `[touch] full screen: touch begins` | the window has got a finger. Then `touch ends`, or `touch taken back` when the touch was ended from outside the page, as for a swipe that the unit keeps for itself. `mouse down` and `mouse up` mean the same for a unit that sends a mouse |
 | `[touch] full screen, the page: openSheet pressed` | what on the page has the finger, and `tapped` once the finger has left it on the same control: without that line it was moved away or taken back. `nothing at 300,500`: no control is at this place of the screen. For a finger beside the open tile the log does not say where it was. This line can come twice for one finger |
 | `[touch] open tile: no more lines of this kind in this run` | 100 lines are the most in a run, for the open tile and for the full screen by themselves |
-| `[motion] It comes and fits the position` | the page has [the car's own speed](#the-speed) from now on, so the car has driven at 20 km/h or more. `It comes`: it has not fitted yet, or no longer does |
+| `[motion] It comes and fits the position` | the page has [the car's own speed](#the-speed) from now on, so the car has driven at 20 km/h or more. `It comes`: it has not fitted yet, or no longer does. `Nothing of use for 3 s`: it has stopped, or gives numbers that no car has. After both the speed is that of the position |
 | `[weather] the unit's leave: given, 0` | what the unit said when the app asked it to let the weather through, and its own number for it. After `no word in 2 s` the app tries all the same |
 | `[weather] the unit's firewall: open for this app` | the connection was blocked, and the app has added its rule. `refused` or `cannot be asked`: there is none, with the step that failed and the unit's number for it |
 | `[weather] state 7, error 0, status 200, 900 ms` | how a request ended: the state from [the table above](#the-weather), the error, the server's status, and how long it took |
@@ -154,7 +156,7 @@ Before the app asks a source for the first time in a run, it leaves a mark on th
 
 The position is asked for once, and the unit then sends it when it has one, so its mark stays until the first one has come. If two runs in a row end before that, the next runs have no position and no speed. One alone may be the car that was switched off. If none has come after 30 seconds, the app stops waiting and the **Position** line says "Asked, nothing in 30 s": there is no position and no speed until the app starts again.
 
-**The car's own speed** has a mark too, until its first number has come. One run that ends before that is enough: the next runs go by the position alone, until you install another version. If no number has come after 30 seconds, the app stops waiting and the **Speed** line says "Asked, nothing in 30 s".
+The app asks for **the car's own speed** once a position has come. This source has a mark too, until its first number has come. One run that ends before that is enough: the next runs go by the position alone, until you install another version. If no number has come after 30 seconds, the app stops waiting and the **Speed** line says "Asked, nothing in 30 s".
 
 **The weather** has a mark for the first request of a run, until that request is over. If two runs in a row end meanwhile, the next runs have no weather.
 
@@ -168,7 +170,7 @@ What the marks do not catch:
 ## Not known yet
 
 - Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so. It takes a 3.1 for a 3.2.
-- Whether the car gives its own speed and direction, also while it stands, and whether they are in km/h and in tenths of a degree. [sensus-apps](https://github.com/Enzo-Amorim/sensus-apps/tree/main/dash) read that in the code of an IHU 3.2, and nobody has seen it in a car. Numbers in miles or in metres a second do not fit the position, so the page would keep the position's.
+- Whether the car gives its own speed and direction, also while it stands, and whether they are in km/h and in tenths of a degree. [sensus-apps](https://github.com/Enzo-Amorim/sensus-apps/tree/main/dash) read that in the code of an IHU 3.2, and nobody has seen it in a car. Numbers in miles or in metres a second do not fit the position at a steady speed, so the page would keep the position's.
 - Whether the unit lets the app reach the internet after it was asked to, and if not, whether the app's own rule in the firewall helps.
 - Which tyre, door and window is which, and in which unit the range is.
 - Whether the unit has the memory and the speed for the pictures and the moving road, and whether it loads a typeface from a file.

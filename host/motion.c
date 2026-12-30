@@ -13,11 +13,11 @@ static double cosine(double x)
   return 1 - s / 2 * (1 - s / 12 * (1 - s / 30 * (1 - s / 56 * (1 - s / 90 * (1 - s / 132)))));
 }
 
-void motion_add(Motion *m, Place p, unsigned now_ms)
+int motion_add(Motion *m, Place p, unsigned now_ms)
 {
   if (m->count) {
     int gap = seconds(&m->at[m->count - 1], &p);
-    if (!gap) return;
+    if (!gap) return 0;
     if (gap > FRESH_S) m->count = 0;
   }
   if (m->count == PLACES) {
@@ -26,6 +26,7 @@ void motion_add(Motion *m, Place p, unsigned now_ms)
   }
   m->at[m->count++] = p;
   m->came = now_ms;
+  return 1;
 }
 
 /* the metres from the first place to the last */
@@ -68,10 +69,13 @@ Heading motion_heading(const Motion *m, unsigned now_ms)
 
 /* ---- the car's own numbers ---- */
 
-enum { WEIGHS_KMH = 20, ROW = 5 };                       /* slower than that all units look alike. ROW: places, one a second */
+enum { WEIGHS_KMH = 20, ROW = 5, STEADY_S = 6 };         /* slower than that all units look alike. ROW: places, one a second */
 
-static int comes(const Told *t, unsigned now_ms) { return now_ms - t->came <= FRESH_S * 1000; }
 static int size(int n) { return n < 0 ? -n : n; }
+static int between(int a, int b) { return 180 - size(180 - size(a - b)); }                 /* two directions */
+
+int told_comes(const Told *t, unsigned now_ms) { return now_ms - t->came <= FRESH_S * 1000; }
+int told_counts(const Told *t, unsigned now_ms) { return t->believed && told_comes(t, now_ms); }
 
 void told_add(Told *t, unsigned both, unsigned now_ms)
 {
@@ -79,22 +83,28 @@ void told_add(Told *t, unsigned both, unsigned now_ms)
   if (kmh > MOST_KMH || tenths > 3600) return;           /* no car's */
   t->kmh = kmh;
   t->degrees = (tenths + 5) / 10 % 360;
+  if (!told_comes(t, now_ms) || size(kmh - t->steady_kmh) * 16 > kmh || between(t->degrees, t->steady_degrees) > 10) {
+    t->steady_kmh = kmh;
+    t->steady_degrees = t->degrees;
+    t->steady = now_ms;
+  }
   t->came = now_ms;
 }
 
-/* Believed after five places in a row that it fits: to an eighth of the speed, which is less than what lies between km/h and miles, and to 20 degrees. No more after five
- * that say something else altogether, as when it stays at 0 while the car drives. In between are a car that brakes or turns: the places are a second or two late */
+/* Believed after five places that it fits: to an eighth of the speed and to 20 degrees. No more after five in a row that say something else: by a quarter, which is less than what
+ * lies between km/h and miles, or by 30 degrees. A place has a say only when the car's number has stayed about the same for six seconds: the places come up to three seconds late,
+ * and their speed is that of three more, so while the car brakes, drives off or turns the two differ, or meet by chance */
 void told_weigh(Told *t, const Motion *m, unsigned now_ms)
 {
   Speed s = motion_speed(m, now_ms);
   Heading h = motion_heading(m, now_ms);
-  if (!comes(t, now_ms)) {
+  if (!told_comes(t, now_ms)) {
     if (s.kmh >= TURNS_KMH) t->kmh = s.kmh;              /* it has driven off since: told_speed asks whether it stands */
     return;
   }
-  int far = size(t->kmh - s.kmh), most = t->kmh > s.kmh ? t->kmh : s.kmh, turned = h.known ? 180 - size(180 - size(t->degrees - h.degrees)) : 0;
-  if (!s.known || most < WEIGHS_KMH) return;
-  int against = t->believed ? far * 2 > most || turned > 90 : far * 8 <= most && turned <= 20;
+  int far = size(t->kmh - s.kmh), most = t->kmh > s.kmh ? t->kmh : s.kmh, turned = h.known ? between(t->degrees, h.degrees) : 0;
+  if (!s.known || most < WEIGHS_KMH || now_ms - t->steady < STEADY_S * 1000) return;
+  int against = t->believed ? far * 4 > most || turned > 30 : far * 8 <= most && turned <= 20;
   t->row = against ? t->row + 1 : 0;
   if (t->row < ROW) return;
   t->believed = !t->believed;
@@ -103,7 +113,7 @@ void told_weigh(Told *t, const Motion *m, unsigned now_ms)
 
 Speed told_speed(const Told *t, const Motion *m, unsigned now_ms)
 {
-  if (t->believed && comes(t, now_ms)) return (Speed){ 1, t->kmh };
+  if (told_counts(t, now_ms)) return (Speed){ 1, t->kmh };
   Speed s = motion_speed(m, now_ms);
   if (t->believed && !t->kmh && s.kmh < TURNS_KMH) s.kmh = 0;       /* the last it said was that it stands. The places of a car that stands wander, and must not make it drive */
   return s;
@@ -111,6 +121,6 @@ Speed told_speed(const Told *t, const Motion *m, unsigned now_ms)
 
 Heading told_heading(const Told *t, const Motion *m, unsigned now_ms)
 {
-  if (t->believed && comes(t, now_ms)) return (Heading){ t->kmh >= TURNS_KMH, t->degrees };
+  if (told_counts(t, now_ms)) return (Heading){ t->kmh >= TURNS_KMH, t->degrees };
   return motion_heading(m, now_ms);
 }
