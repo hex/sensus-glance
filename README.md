@@ -135,7 +135,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 | `[scenery] Up to step 1: memory in use 52 % of 1024 MB` | the page has its pictures (step 1), or may move the road (step 2). `waits` and `Back to step`: too much memory is in use |
 | `[scenery] The pictures: 10 s on the screen, ...` | they have stood, and their mark is gone. `The moving road` has the same line |
 | `[scenery] 24 frames a second while the road moves: ...` | how smooth the road is, every ten seconds that it moves |
-| `[road] comfort-day: 2 sheets, 0 of them were there, 900 ms` | the app has unpacked the pictures of one road, and how long that took |
+| `[road] comfort-day: 6 sheets, 0 of them were there, 900 ms: 40 to read, 500 to decode, 250 to write, 90 to flush` | the app has unpacked the pictures of one road, how long that took, and how much of it went into reading the packed pictures, unpacking them, writing the bitmaps and waiting until the disk has them |
 | `[alive] hidden, 610 s after ...` | the app runs. It writes this every ten seconds, also behind CarPlay |
 | `[alive] The app was stopped for 62 s` | the unit held the app and let it go on |
 | `[alive] A call of the car has not come back for 30 s: the app ends` | a function of the unit did not answer, the page stood still, and the app ended itself |
