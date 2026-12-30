@@ -833,7 +833,6 @@ def packs_damaged():
     left = {n: b for n, b in there.items() if n not in (damaged, other_size)}
     bad += unlike('the packs without a network', packs_there(own, 'damaged-alone', files), sorted(left))
     bad += unlike('what the page has of them, and of how many', [gets(log, f'pictures{n}')[-1:] for n in ('Have', 'All')], [[str(sum(map(len, b.values())) // 1000)] for b in (left, files)])
-
     bad += unlike('what the log says', lines_with(log, '[packs]')[:2], ['4 of 5 packs are there', 'A pack on the disk is damaged, and goes'])
     with AT_ONCE: log, more, _ = own.unit('damaged', f'{FETCHES} answer --picture 1,img/numbat --picture 14,img/numbat --exit-after 16', lambda _: before('damaged'))
     bad += more + unlike('the packs that are fetched', sorted(fetched(log, packs)), [STILL, SNOW]) + unlike('the packs with a network', packs_there(own, 'damaged', files), sorted(files))

@@ -208,7 +208,6 @@ void scenery_want(const wchar_t *road, int length)
   if (!wanted.text[0] && !stood(trial + ROAD)) road_back();
 }
 
-
 void scenery_stands(int much) { on_screen = much; }
 
 void scenery_end(void)

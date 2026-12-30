@@ -9,6 +9,5 @@ int scenery_tries(void);                                 /* a step is on trial: 
 void scenery_shown(int shown);                           /* the tile has come to the screen, or left it */
 void scenery_frame(void);                                /* Qt has put a frame on the screen */
 void scenery_want(const wchar_t *road, int length);      /* the page needs this road's sheets; "" when it needs none */
-
 void scenery_stands(int much);                           /* so much of what it was given the page has on the screen now: 0, 1 or 2 */
 void scenery_end(void);                                  /* the app is closed in good order */
