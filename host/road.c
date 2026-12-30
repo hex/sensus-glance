@@ -2,11 +2,12 @@
 #include "road.h"
 #include "core.h"
 #include "jpeg.h"
+#include "keep.h"
 #include "log.h"
 #include "tile.h"
 
 enum { HEAD = 54, JPEG_MOST = 4 << 20, NAME_MOST = 80 };        /* a bitmap's head; bytes of a sheet; letters of a file's name */
-enum { KEPT = 4, ROAD_MB = 60, SPARE_MB = 600 };         /* roads on the disk at most; what one takes there, and what stays free beside it: road.h */
+enum { KEPT = 4, ROAD_MB = 60 };                         /* roads on the disk at most; what one takes there */
 
 static RoadName job, held;                               /* the thread reads them while busy: then nobody writes them */
 static int state, stop, written, silent;                 /* a RoadState; all four are atomic */
@@ -203,16 +204,6 @@ static void clear(const WIN32_FIND_DATAW *file)
   if (road_of(file->cFileName, &road) && road_same(&road, &goes)) drop(file->cFileName);
 }
 
-static int free_mb(void)                                 /* of the disk; -1: it does not say */
-{
-  struct { DWORD lo, hi; } mine = { 0, 0 }, size, all;
-  wchar_t path[320];
-  int (*get)(const wchar_t *, void *, void *, void *) = (int (*)(const wchar_t *, void *, void *, void *))core(L"GetDiskFreeSpaceExW");
-  wsprintfW(path, L"%sdata\\road", tile_base());
-  if (!get || !get(path, &mine, &size, &all)) return -1;
-  return mine.hi >> 18 ? 1 << 30 : (int)(mine.hi << 12 | mine.lo >> 20);
-}
-
 static void make_room(void)                              /* for the job's road: another one goes only for that, the one that was written first */
 {
   wchar_t path[320];
@@ -220,7 +211,7 @@ static void make_room(void)                              /* for the job's road: 
   CreateDirectoryW(path, 0);
   many = 0;
   each_file(tally);
-  while (many >= KEPT || (many && free_mb() < ROAD_MB + SPARE_MB)) {
+  while (many >= KEPT || (many && keep_free_mb(L"road") < ROAD_MB + SPARE_MB)) {
     int first = -1;
     for (int i = 0; i < many; i++) if (!road_same(&others[i].road, &held) && (first < 0 || earlier(others[i].first, others[first].first))) first = i;
     if (first < 0) return;

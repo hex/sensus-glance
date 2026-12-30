@@ -1,8 +1,19 @@
 /* SPDX-License-Identifier: MIT */
 #include "keep.h"
+#include "core.h"
 #include "tile.h"
 
 static void path_of(const wchar_t *name, wchar_t to[320]) { wsprintfW(to, L"%sdata\\%s", tile_base(), name); }
+
+int keep_free_mb(const wchar_t *folder)
+{
+  struct { DWORD lo, hi; } mine = { 0, 0 }, size, all;
+  wchar_t path[320];
+  int (*get)(const wchar_t *, void *, void *, void *) = (int (*)(const wchar_t *, void *, void *, void *))core(L"GetDiskFreeSpaceExW");
+  path_of(folder, path);
+  if (!get || !get(path, &mine, &size, &all)) return -1;
+  return mine.hi >> 18 ? 1 << 30 : (int)(mine.hi << 12 | mine.lo >> 20);
+}
 
 int keep_read(const wchar_t *name, void *to, DWORD most)
 {

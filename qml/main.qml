@@ -72,6 +72,8 @@ Item {
     property int moonTilt: -1000            // degrees that its north leans to the left
     property int scenery: 0                 // 0: no pictures; 1: still ones; 2: the moving road too
     property int pictureFaults: 0           // how many pictures of image://glance/ the program could not give in this run: a clear point is in the place of each
+    property int picturesHave: 0            // kilobytes of the pictures that the program has fetched so far
+    property int picturesAll: 0             // and of all of them
     property string roadFiles               // where the sheets of wantsRoad's road are unpacked, ending in its name; "" until they are
     property int partsState: 0              // 0: the car does not give them; 1: it is not known yet how they look when shut; 2: partsOpen is right
     property int partsOpen: 0               // a bit for each of partNames, the first is 1

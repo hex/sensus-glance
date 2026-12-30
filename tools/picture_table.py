@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""The list of the pictures as C tables, for host/pictures.c.
+"""The list of the packs and their pictures as C tables, for host/pictures.c.
 
   picture_table.py pictures/list.json build/picture_table.inc
 
@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 SIDE_MOST = 4096
+PACK_MOST = 64                                                  # host/pictures.h
 
 
 def wrong(what): sys.exit(f'picture_table: {what}')
@@ -23,6 +24,7 @@ def whole(entry, *keys):
 
 def packs_of(listed):
     names = set()
+    if len(listed) > PACK_MOST: wrong(f'{len(listed)} packs, and the program has room for {PACK_MOST}')
     for i, p in enumerate(listed):
         name, sha = str(p.get('name')), str(p.get('sha256'))
         if not re.fullmatch('[0-9a-f]{16}', name): wrong(f'pack {i} has the name {name!r}, not 16 hex digits')
@@ -30,6 +32,7 @@ def packs_of(listed):
         if not re.fullmatch('[0-9a-f]{64}', sha): wrong(f'pack {name} has the SHA-256 {sha!r}, not 64 hex digits')
         if not sha.startswith(name): wrong(f'pack {name} has not the first 16 digits of its SHA-256 as its name')
         if not whole(p, 'bytes') or not p['bytes']: wrong(f'pack {name} has {p.get("bytes")!r} bytes')
+        if not re.fullmatch('[a-z-]{0,31}', str(p.get('road'))): wrong(f'pack {name} has the road {p.get("road")!r}, not up to 31 small letters and dashes')
         names.add(name)
     return listed
 
@@ -57,8 +60,8 @@ def main():
     if not isinstance(whole_list, dict) or whole_list.get('format') != 1: wrong(f'{source} has not the format 1')
     packs = packs_of(whole_list.get('packs', []))
     pictures = pictures_of(whole_list.get('pictures', []), packs)
-    to.write_text(f'/* {source.as_posix()}, by tools/picture_table.py */\nstatic const wchar_t *const PACK[] = {{\n'
-                  + ''.join(f'  L"{p["name"]}",\n' for p in packs) + '};\nstatic const PictureEntry PICTURE[] = {\n'
+    to.write_text(f'/* {source.as_posix()}, by tools/picture_table.py */\nstatic const PackEntry PACK[] = {{\n'
+                  + ''.join(f'  {{ L"{p["name"]}", {p["bytes"]}, {{ {", ".join(f"0x{b:02x}" for b in bytes.fromhex(p["sha256"]))} }}, {{ L"{p["road"]}" }} }},\n' for p in packs) + '};\nstatic const PictureEntry PICTURE[] = {\n'
                   + ''.join(f'  {{ L"{p["name"]}", {p["pack"]}, {p["offset"]}, {p["bytes"]}, {{ {p["wide"]}, {p["high"]} }} }},\n' for p in pictures) + '};\n', encoding='ascii')
 
 

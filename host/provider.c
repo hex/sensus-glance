@@ -2,6 +2,7 @@
 #include "provider.h"
 #include "log.h"
 #include "mark.h"
+#include "packs.h"
 #include "pictures.h"
 
 /* ---- Qt 5.1.0, as far as it is needed here: qlist.h, qimage.h, qqmlengine.h ---- */
@@ -94,12 +95,19 @@ static void *request_image(Provider *self, void *to, const String *id, Size *siz
   if (!p) return no_picture(to, L"[pictures] A picture is not in the list", 0);
   DWORD began = GetTickCount();
   BYTE *file = picture_bytes(p);
-  if (!file) return no_picture(to, L"[pictures] A picture cannot be read: error %d", GetLastError());
+  if (!file) {
+    DWORD unread = GetLastError();
+    packs_doubt(p->pack);
+    return no_picture(to, L"[pictures] A picture cannot be read: error %d", unread);
+  }
   DWORD there = GetTickCount();
   Size s = fitted(p->size, *requested);
   int error = webp_read(file, p->bytes, s, &d);
   ihu_free(file);
-  if (error) return no_picture(to, L"[pictures] A picture cannot be decoded: error %d", error);
+  if (error) {
+    packs_doubt(p->pack);
+    return no_picture(to, L"[pictures] A picture cannot be decoded: error %d", error);
+  }
   took.points += p->size.wide * p->size.high;
   took.bytes += p->bytes;
   took.read_ms += there - began;

@@ -11,6 +11,10 @@ static int same(const wchar_t *a, const wchar_t *b)
   return *a == *b;
 }
 
+int pack_count(void) { return sizeof PACK / sizeof *PACK; }
+const PackEntry *pack_entry(int pack) { return PACK + pack; }
+void pack_path(int pack, const wchar_t *end, wchar_t to[320]) { wsprintfW(to, L"%sdata\\pictures\\%s.%s", tile_base(), PACK[pack].name, end); }
+
 const PictureEntry *picture_find(const wchar_t *name)
 {
   for (int i = 0; i < (int)(sizeof PICTURE / sizeof *PICTURE); i++) if (same(PICTURE[i].name, name)) return PICTURE + i;
@@ -21,7 +25,7 @@ BYTE *picture_bytes(const PictureEntry *p)
 {
   wchar_t path[320];
   DWORD got = 0;
-  wsprintfW(path, L"%sdata\\pictures\\%s.pack", tile_base(), PACK[p->pack]);
+  pack_path(p->pack, L"pack", path);
   HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
   if (f == INVALID_HANDLE_VALUE) return 0;
   BYTE *b = LocalAlloc(LMEM_FIXED, p->bytes);

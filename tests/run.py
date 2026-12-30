@@ -742,14 +742,14 @@ def drawn(wide, high, clear):
 PACKS = [('', {'img/quokka': (129, 97, False), 'img/axolotl': (90, 59, True)}), ('comfort-dusk', {'run/comfort-dusk-a': (40, 30, False)}), ('', {'sky/capybara': (44, 30, False)})]
 
 
-def picture_app(name):
+def picture_app(name, contents=PACKS):
     """the app with a list of pictures of its own, for the list is compiled in: a copy of this tree is built further, so only the list and what reads it are another
-    -> (the app, [the name and the bytes of each of PACKS], {the name of a picture: its WebP}, what is wrong)"""
+    -> (the app, [the name and the bytes of each of these packs], {the name of a picture: its WebP}, what is wrong)"""
     tree, pkg = app.out / f'{name}-tree', app.out / f'{name}-package'
     left_out = {HERE.parent: ['.git', 'kit', 'qml', 'dist'], HERE.parent / 'build': ['pkg', 'test']}
     shutil.copytree(HERE.parent, tree, ignore=lambda folder, _: left_out.get(Path(folder), []))
     packs, pictures, webp = [], [], {}
-    for road, inside in PACKS:
+    for road, inside in contents:
         pack = b''
         for picture, (wide, high, clear) in inside.items():
             out = io.BytesIO()
@@ -767,6 +767,15 @@ def picture_app(name):
     return ihu_app.App(pkg, app.out / name), [(h[:16], b) for h, b, _ in packs], webp, [p.stdout + p.stderr] * bool(p.returncode)
 
 
+def fill(folder, files):
+    """these files, by their names, in a folder of the unit"""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, b in files.items(): (folder / name).write_bytes(b)
+
+
+def broken(b): return b[:20] + bytes(12) + b[32:]               # no decoder takes a WebP file like that
+
+
 def apart(a, b): return max(abs(x - y) for x, y in zip(a, b)) if len(a) == len(b) else 256
 
 
@@ -776,8 +785,7 @@ def pictures():
     own, packs, webp, bad = picture_app('pictures')
     if bad: return bad
     def on_the_disk(_):
-        (own.data('run') / 'pictures').mkdir()
-        for name, b in packs: (own.data('run') / f'pictures/{name}.pack').write_bytes(b)
+        fill(own.data('run') / 'pictures', {f'{name}.pack': b for name, b in packs})
     with AT_ONCE: log, bad, root = own.unit('run', '--picture 0.5,img/quokka --picture 1,img/axolotl --picture 1.5,img/axolotl,50,50 --exit-after 4', on_the_disk)
     # 50 of 90 points wide are less than 50 of 59 high: 59 * 50 / 90 = 32.8
     wrong = unlike('the pictures', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['129 x 97 of 129 x 97, format 4', '90 x 59 of 90 x 59, format 6', '50 x 33 of 90 x 59, format 6']) + ['the mark of the provider is left'] * (own.data('run') / 'asking-provider').exists()
@@ -794,22 +802,55 @@ def pictures():
 
 
 def pictures_broken():
-    """a pack that is not there, one with damaged bytes, one that is too short, and a name that no list has. Qt gets a clear point for each, never a null picture, whose address it
+    """a pack that is not there, one with damaged bytes, and a name that no list has. Qt gets a clear point for each, never a null picture, whose address it
     would write into the log. The page hears of each, the log has no name of a picture, a road or a pack, and the next picture comes"""
     own, packs, webp, bad = picture_app('pictures-broken')
     if bad: return bad
     def on_the_disk(_):
-        (own.data('run') / 'pictures').mkdir()
         (still, b), _, (sky, damaged) = packs
-        (own.data('run') / f'pictures/{still}.pack').write_bytes(b[:-9])
-        (own.data('run') / f'pictures/{sky}.pack').write_bytes(damaged[:20] + bytes(12) + damaged[32:])
-    asked = 'run/comfort-dusk-a', 'sky/capybara', 'img/axolotl', 'img/quagga', 'img/quokka'
+        fill(own.data('run') / 'pictures', {f'{still}.pack': b, f'{sky}.pack': broken(damaged)})
+    asked = 'run/comfort-dusk-a', 'sky/capybara', 'run/comfort-dusk-a', 'img/quagga', 'img/quokka'
     with AT_ONCE: log, bad, root = own.unit('run', ' '.join(f'--picture {0.5 + 0.5 * i},{name}' for i, name in enumerate(asked)) + ' --exit-after 5', on_the_disk)
-    bad += unlike('the pictures', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 40 x 30, format 6', '1 x 1 of 44 x 30, format 6', '1 x 1 of 90 x 59, format 6', '1 x 1 of 1 x 1, format 6', '129 x 97 of 129 x 97, format 4'])
+    bad += unlike('the pictures', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 40 x 30, format 6', '1 x 1 of 44 x 30, format 6', '1 x 1 of 40 x 30, format 6', '1 x 1 of 1 x 1, format 6', '129 x 97 of 129 x 97, format 4'])
     bad += unlike('the points', [f.read_bytes() for f in sorted(root.parent.glob('picture-[0-3]'))], [bytes(4)] * 4) + unlike('what the page hears', gets(log, 'pictureFaults')[-1:], ['4'])
-    bad += unlike('what the log says', lines_with(log, '[pictures] A picture '), ['cannot be read: error 2', 'cannot be decoded: error 3', 'cannot be read: error 38']) + lacks(log, '--exit-after reached')
+    bad += unlike('what the log says', lines_with(log, '[pictures] A picture '), ['cannot be read: error 2', 'cannot be decoded: error 3', 'cannot be read: error 2']) + lacks(log, '--exit-after reached')
     texts = [log, *(f.read_text() for f in root.rglob('*.log'))]
-    return bad + ['there is no log to look through'] * (len(texts) < 2) + [f'{t!r} is in the log' for t in ('comfort-dusk', 'capybara', 'axolotl', 'quagga', 'quokka', *(name for name, _ in packs)) if any(t in text for text in texts)]
+    return bad + ['there is no log to look through'] * (len(texts) < 2) + [f'{t!r} is in the log' for t in ('comfort-dusk', 'capybara', 'quagga', 'quokka', *(name for name, _ in packs)) if any(t in text for text in texts)]
+
+
+# In the order of the list, but they are fetched in another: the still pictures, the road that is wanted, that of the next drive, the rest. The second still pack is larger than a TLS record
+MANY_PACKS = [('comfort-dusk', {'run/comfort-dusk-a': (40, 30, False)}), ('', {'img/numbat': (129, 97, False)}), ('eco-snowday', {'run/eco-snowday-a': (44, 33, False)}), ('', {'sky/pangolin': (1500, 1100, False)}),
+              ('offroad-night', {'run/offroad-night-a': (48, 36, False)})]
+DUSK, STILL, SNOW, LARGE, NIGHT = range(len(MANY_PACKS))
+pack_apps, pack_apps_lock = [], threading.Lock()
+
+
+def pack_app():
+    """the app with MANY_PACKS, built once for all parts that want it. Each run needs a name of its own"""
+    with pack_apps_lock:
+        if not pack_apps: pack_apps.append(picture_app('packs', MANY_PACKS))
+    return pack_apps[0]
+
+
+def in_folder(own, run): return {f.name: f.read_bytes() for f in (own.data(run) / 'pictures').iterdir()}
+
+
+def packs_damaged():
+    """a pack with the right size and wrong bytes, as a power cut can leave one: its picture fails, its SHA-256 is counted again, and it goes. One that fits stays, whatever its picture does.
+    At the start all goes that the list does not have: half a pack, one of another version, one of another size"""
+    own, packs, _, bad = pack_app()
+    if bad: return bad
+    files = {f'{name}.pack': b for name, b in packs}
+    damaged, whole = f'{packs[STILL][0]}.pack', f'{packs[DUSK][0]}.pack'
+    there = {**files, damaged: broken(files[damaged]), f'{packs[SNOW][0]}.pack': files[f'{packs[SNOW][0]}.pack'] + b'.'}
+    before = lambda _: fill(own.data('damaged') / 'pictures', {**there, f'{packs[SNOW][0]}.part': b'half', '0123456789abcdef.pack': b'another'})
+    with AT_ONCE: log, bad, root = own.unit('damaged', '--picture 1,img/numbat --picture 1.5,run/comfort-dusk-a --exit-after 5', before)
+    del there[damaged], there[f'{packs[SNOW][0]}.pack']
+    left = in_folder(own, 'damaged')
+    bad += unlike('the packs after it', sorted(left), sorted(there)) + ['a pack that fits is another now'] * (left != there)
+    all_kb = sum(map(len, files.values())) // 1000
+    bad += unlike('what the page has of them, and of how many', [gets(log, f'pictures{n}')[-1:] for n in ('Have', 'All')], [[str(sum(map(len, there.values())) // 1000)], [str(all_kb)]])
+    return bad + unlike('what the log says', lines_with(log, '[packs]')[:2], ['4 of 5 packs are there', 'A pack on the disk is damaged, and goes'])
 
 
 def provider():
@@ -1856,7 +1897,7 @@ def page_apart(name):
 
 
 JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather-quiet': weather_quiet, 'weather': weather, 'decode': decode, 'heading': heading, 'told': told, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
-                        'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile, 'pictures': pictures, 'pictures-broken': pictures_broken, 'provider': provider}
+                        'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile, 'pictures': pictures, 'pictures-broken': pictures_broken, 'packs-damaged': packs_damaged, 'provider': provider}
 here = [n for n in PAGES if app.only == ['page', f'here:{n}']]       # page_apart asks for one like this
 if here: app.report({n: page(*PAGES[n]) for n in here})
 JOBS.update({n: lambda n=n: page_apart(n) for n in PAGES})
