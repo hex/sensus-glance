@@ -10,6 +10,7 @@
 #include "clock.h"
 #include "decode.h"
 #include "firewall.h"
+#include "keep.h"
 #include "life.h"
 #include "log.h"
 #include "mark.h"
@@ -142,6 +143,51 @@ static int waits(Source *s, const wchar_t *note, DWORD began, void (*no_more)(co
   return -1;
 }
 
+/* What a run has found of the car's own numbers (MOTION, below) is in data\told for the next: the version, and a yes or a no each for whether it has said another number than 0, and whether it fits.
+ * Like a mark it says nothing to another version, and it never has the speed, the way or the heading */
+enum { VERSION_MOST = 32 };
+typedef struct { char version[VERSION_MOST]; BYTE moved, fits; } Kept;
+static struct { Kept disk; int read; } kept;             /* disk: what data\told says, as far as it is this version's */
+
+static Kept kept_now(void)
+{
+  Kept k = { .moved = told.moved != 0, .fits = told.believed != 0 };
+  const wchar_t *v = tile_version();
+  for (int i = 0; v[i] && i < VERSION_MOST; i++) k.version[i] = (char)v[i];
+  return k;
+}
+
+/* With its first number of a run, and not before: until then nothing of it may count */
+static void kept_read(void)
+{
+  Kept mine = kept_now(), there;
+  kept.read = 1;
+  if (keep_read(L"told", &there, sizeof there) != sizeof there || memcmp(there.version, mine.version, VERSION_MOST) || there.moved > 1 || there.fits > 1) return;
+  kept.disk = there;
+  told.moved |= there.moved;
+  told.believed = there.fits;
+}
+
+/* Only when one of the two is another than on the disk, and one try for each such change: a disk that refuses is not asked five times a second */
+static void kept_write(void)
+{
+  Kept now = kept_now();
+  if (now.moved == kept.disk.moved && now.fits == kept.disk.fits) return;
+  kept.disk = now;
+  if (!keep_write(L"told", &now, sizeof now)) ihu_log(L"[motion] what it has shown so far is not kept: error %u", GetLastError());
+}
+
+/* How its way compares with the position's, once the way is long enough to tell, and once more if it fits only later. A percentage tells neither way */
+static void way_says(void)
+{
+  static int said;                                       /* 1: that it does not fit, 2: that it does */
+  Fit f = told_fit(&told);
+  int fits = f.length && f.direction;
+  if (!f.known || said > fits) return;
+  said = 1 + fits;
+  ihu_log(L"[motion] Its way is %d %% of the position's%s", f.percent, fits ? L"" : f.length ? L", but its direction is another" : L": no fit");
+}
+
 static int ask_position(Source *s, int first)
 {
   static DWORD began;
@@ -167,7 +213,7 @@ static int ask_position(Source *s, int first)
   int there = fix.longitude || fix.latitude;             /* 0, 0 is in the sea: no satellites yet */
   if (fresh && there) {
     Place p = { fix.longitude, fix.latitude, fix.hour * 3600 + fix.minute * 60 + fix.second };
-    if (motion_add(&motion, p, GetTickCount())) told_weigh(&told, &motion, GetTickCount());
+    if (motion_add(&motion, p, GetTickCount())) { told_weigh(&told, &motion, GetTickCount()); way_says(); kept_write(); }
     Clock c = { .year = 2000 + fix.year, .month = fix.month, .day = fix.day, .hour = fix.hour, .minute = fix.minute, .second = fix.second };
     satellites.time = clock_count(&c);
     satellites.came = GetTickCount();
@@ -221,8 +267,12 @@ static int ask_motion(Source *s, int first)
     return 0;
   }
   int fresh = __atomic_exchange_n(&word.fresh, 0, __ATOMIC_ACQUIRE);
-  if (fresh) told_add(&told, __atomic_load_n(&word.both, __ATOMIC_RELAXED), GetTickCount());
   DWORD now = GetTickCount();
+  if (fresh) told_add(&told, __atomic_load_n(&word.both, __ATOMIC_RELAXED), now);
+  if (fresh && told_comes(&told, now)) {                 /* a number that a car can have */
+    if (!kept.read) kept_read();
+    kept_write();
+  }
   return waits(s, s->note == WAITING && !fresh ? WAITING : told_counts(&told, now) ? FITS : told_comes(&told, now) ? COMES : QUIET, began, watch_no_more);
 }
 

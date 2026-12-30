@@ -764,12 +764,12 @@ def motion():
         return bad + more + unlike('the speeds of one that has only ever said 0', gets(log, 'speed'), ['8']) + unlike('data/told of that one', facts('motion-never-moved'), False)
 
     def way():
-        """1500 m at 90 km/h take a minute. The car says 93, and its way is longer by what it drives in the 1.5 s that the places' speed is behind"""
-        far, line = '--drive=50.1,20.1,90,90', lambda log: [re.sub(r'\d+', lambda m: '#' if 104 <= int(m[0]) <= 108 or 62 <= int(m[0]) <= 66 else m[0], t) for t in lines_with(log, '[motion] Its way')]
+        """1500 m at 90 km/h take a minute. The car says 93, which is 103 % of it, and 56 in miles, 62 %. Its numbers begin up to a second after the places that count, which takes up to 2 % off"""
+        far, line = '--drive=50.1,20.1,90,90', lambda log: [re.sub(r'\d+', lambda m: '#' if 101 <= int(m[0]) <= 104 or 60 <= int(m[0]) <= 63 else m[0], t) for t in lines_with(log, '[motion] Its way')]
         log, bad, _ = app.unit('motion-way', f'{far} --motion 0,93,90 --exit-after 68')
-        bad += unlike('what the log says of its way, 104 to 108 %', line(log), ["is # % of the position's"]) + unlike('data/told', facts('motion-way'), kept(1, 1))
+        bad += unlike('what the log says of its way, 101 to 104 %', line(log), ["is # % of the position's"]) + unlike('data/told', facts('motion-way'), kept(1, 1))
         log, more, _ = app.unit('motion-way-miles', f'{far} --motion 0,56,90 --exit-after 68')
-        bad += more + unlike('in miles, 62 to 66 %', [line(log), says(log)], [["is # % of the position's: no fit"], [*waits, 'It comes']]) + unlike('data/told in miles', facts('motion-way-miles'), kept(1, 0))
+        bad += more + unlike('in miles, 60 to 63 %', [line(log), says(log)], [["is # % of the position's: no fit"], [*waits, 'It comes']]) + unlike('data/told in miles', facts('motion-way-miles'), kept(1, 0))
         log, more, _ = app.unit('motion-way-beside', f'{far} --motion 0,93,180 --exit-after 68')
         return bad + more + unlike('its direction 90 degrees beside', [line(log), says(log)], [["is # % of the position's, but its direction is another"], [*waits, 'It comes']])
 
