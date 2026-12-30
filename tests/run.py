@@ -131,7 +131,7 @@ def told():
     the car's 0 stands while it drives; when one source takes over from the other, a car that stands seems to drive; because the places are late, a right number is dropped or a wrong one believed"""
     class Place(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('longitude', 'latitude', 'second')]
     class Motion(ctypes.Structure): _fields_ = [('at', Place * 4), ('count', ctypes.c_int), ('came', ctypes.c_uint)]
-    class Told(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('kmh', 'degrees')] + [('came', ctypes.c_uint)] + [(n, ctypes.c_int) for n in ('believed', 'row', 'steady_kmh', 'steady_degrees')] + [('steady', ctypes.c_uint), ('stood', ctypes.c_uint), ('drives', ctypes.c_int), ('own_m', ctypes.c_double), ('places_m', ctypes.c_double), ('turns', ctypes.c_int), ('along', ctypes.c_int)]
+    class Told(ctypes.Structure): _fields_ = [(n, ctypes.c_int) for n in ('kmh', 'degrees')] + [('came', ctypes.c_uint)] + [(n, ctypes.c_int) for n in ('believed', 'row', 'steady_kmh', 'steady_degrees')] + [('steady', ctypes.c_uint), ('stood', ctypes.c_uint), ('drives', ctypes.c_int), ('own_m', ctypes.c_double), ('places_m', ctypes.c_double), ('turns', ctypes.c_int), ('along', ctypes.c_int), ('moved', ctypes.c_int)]
     class Known(ctypes.Structure): _fields_ = [('known', ctypes.c_int), ('value', ctypes.c_int)]
     lib, why = built_here('motion')
     if why: return why

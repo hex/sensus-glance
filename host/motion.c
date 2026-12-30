@@ -114,6 +114,7 @@ void told_add(Told *t, unsigned both, unsigned now_ms)
   if (comes) t->own_m += (t->kmh + kmh) * (double)(now_ms - t->came) / 7200;               /* the mean of the two numbers, for the time between them */
   else way_begins(t);
   if (kmh || t->kmh || !comes) t->stood = now_ms;
+  if (kmh) t->moved = 1;
   t->kmh = kmh;
   t->degrees = (tenths + 5) / 10 % 360;
   if (!told_comes(t, now_ms) || size(kmh - t->steady_kmh) * 16 > kmh || between(t->degrees, t->steady_degrees) > 10) {
@@ -156,9 +157,13 @@ void told_weigh(Told *t, const Motion *m, unsigned now_ms)
   if (!t->believed) way_begins(t);                       /* or the way that fitted would have it believed again at the next place */
 }
 
+/* Its 0 before it is believed: 0 is 0 in every unit. Not from one that has never said another number, and not while the places say that the car drives */
+static int stands(const Told *t, unsigned now_ms) { return t->moved && !t->kmh && told_comes(t, now_ms) && t->drives < ROW; }
+
 Speed told_speed(const Told *t, const Motion *m, unsigned now_ms)
 {
   if (told_counts(t, now_ms)) return (Speed){ 1, t->kmh };
+  if (stands(t, now_ms)) return (Speed){ 1, 0 };
   Speed s = motion_speed(m, now_ms);
   if (t->believed && !t->kmh) s.kmh = 0;                 /* the last it said was that it stands. The places come late, and those of a car that stands wander: told_weigh says when it drives */
   return s;
@@ -167,6 +172,6 @@ Speed told_speed(const Told *t, const Motion *m, unsigned now_ms)
 Heading told_heading(const Told *t, const Motion *m, unsigned now_ms)
 {
   if (told_counts(t, now_ms)) return (Heading){ 1, t->degrees };
-  if (t->believed && !t->kmh) return (Heading){ 0, 0 };  /* it stands, as for told_speed */
+  if ((t->believed && !t->kmh) || stands(t, now_ms)) return (Heading){ 0, 0 };            /* it stands, as for told_speed */
   return motion_heading(m, now_ms);
 }
