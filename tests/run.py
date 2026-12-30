@@ -162,7 +162,7 @@ def told():
             + unlike('a tenth of a km/h, at 25', shown((30, 25, 250))[0], [None, 25])
             + unlike('the way 90 degrees beside, and one of no compass', [shown((30, 50, 52, w))[0] for w in (900, 3601)], [[None, 50]] * 2)
             + unlike('too slow to tell', shown((30, 15, 16))[0], [None, 15])
-            + unlike('the way north by the places, 5 degrees by the car, and none under 5 km/h', shown((14, 50, 52, 50), (9, 0, 0, 50), ask=lib.told_heading)[0], [None, 0, 5, None])
+            + unlike('the way north by the places, 5 degrees by the car, also while it stands', shown((14, 50, 52, 50), (9, 0, 0, 50), ask=lib.told_heading)[0], [None, 0, 5])
             + unlike('the way by the car is beside it later', shown(drives, (20, 50, 52, 900), ask=lib.told_heading)[0], [None, 0, 90, 0])
             + unlike('the car says 0 and drives', shown(drives, (14, 50, 0))[1][14:], [*[0] * 10, 50, 50, 50, 50])
             + unlike('a number of no car in between', shown(drives, (2, 50, 400), (2, 50, 52))[1][14:], [52, 52, 52, 52])
@@ -172,7 +172,7 @@ def told():
             + unlike('it falls silent', shown(drives, (6, 50, None))[1][14:], [52, 52, 52, 50, 50, 50])
             + unlike('it is parked, and the places jump 20 m twice, a minute apart', shown(drives, (10, 0, 0), (1, 72, 0), (60, 0, 0), (1, 72, 0), (20, 0, 0))[1][14:], [0] * 92)
             + unlike('it brakes, and falls silent as it stops, with places 3 s late; then it drives off', shown(*stop, (9, 30, None), late=3)[1][18:], [*[0] * 16, 10, 20, *[30] * 4])
-            + unlike('and it has no heading while it stands', shown(*stop, ask=lib.told_heading, late=3)[1][18:], [None] * 13)
+            + unlike('and its heading ends three seconds after its last number', shown(*stop, ask=lib.told_heading, late=3)[1][18:], [*[0] * 4, *[None] * 9])
             + unlike('it stands and falls silent, and the places wander at 4; it drives off, and creeps at 4', shown(drives, (6, 0, 0), (9, 4, None), (9, 30, None), (9, 4, None))[1][14::3], [0, 0, 0, 0, 0, 13, 30, 30, 21, 4, 4]))
 
 

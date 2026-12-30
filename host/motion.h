@@ -25,4 +25,4 @@ void told_weigh(Told *t, const Motion *m, unsigned now_ms); /* after each place 
 int told_comes(const Told *t, unsigned now_ms);          /* a number that a car can have came in the last three seconds */
 int told_counts(const Told *t, unsigned now_ms);         /* and it is believed: the next two give the car's own */
 Speed told_speed(const Told *t, const Motion *m, unsigned now_ms); /* the car's own while it counts, else by the places */
-Heading told_heading(const Told *t, const Motion *m, unsigned now_ms); /* the same, and not known under 5 km/h either */
+Heading told_heading(const Told *t, const Motion *m, unsigned now_ms); /* the same: by the places not known under 5 km/h, the car's own also while it stands */

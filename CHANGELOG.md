@@ -6,7 +6,7 @@ Each version says what it was tried on: a car with its IHU version, or the simul
 
 - Simulator only.
 - Rain, snow, birds, the moving road, the compass, the ring and the moon no longer depend on arithmetic that the unit's JavaScript engine gets wrong once it runs often. That engine did so in an ARM emulator. Nobody has seen it in a car.
-- The speed and the heading come from the car itself when it gives them and they fit the position, about twice a second. Otherwise they come from the position, as before. A new line **Speed** in **Diagnostics** and on the tile says which. Nobody has seen these numbers in a car.
+- The speed and the heading come from the car itself when it gives them and they fit the position, about twice a second. Otherwise they come from the position, as before. The car's own heading stays on the page while the car stands. A new line **Speed** in **Diagnostics** and on the tile says which. Nobody has seen these numbers in a car.
 
 ## 2026.12.4
 
