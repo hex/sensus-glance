@@ -80,8 +80,8 @@ Item {
             Reading { id: number; anchors.left: name.right; anchors.leftMargin: 10; anchors.baseline: name.baseline; size: 40; lean: true; color: look.low; text: parent.shown }
             Say { anchors.left: number.right; anchors.leftMargin: 7; anchors.baseline: name.baseline; size: 24; color: look.lowSoft; text: parent.unit }
         }
-        // The fuel of the moment: the number, and the last seconds as a trace that runs in from the end. What is above the average
-        // is red, what is below is white, and rolling without gas leaves a gap.
+        // The fuel use of the last kilometre: the number, and a bar for each kilometre before it, the newest at the end. What is above the average
+        // is red, what is below is white.
         Item {
             anchors.fill: parent
             visible: car.table.fuel.known

@@ -1012,11 +1012,11 @@ def page_words(p):
     touch(p, 'Rear left')
     comes(p, 'back to the numbers', lambda: [n[0] for n in numbers(p, 'fact')], ['Range', 'Tyres', 'Fuel use'])
 
-    fuel, average, tyres, heading = ('Fuel now', '7.4', 'l/100'), ('Average', '8.6', 'l/100'), ('Tyres', '2.6', 'bar'), ('Heading', 'NE', '42°')
+    fuel, average, tyres, heading = ('Last km', '7.4', 'l/100'), ('Average', '8.6', 'l/100'), ('Tyres', '2.6', 'bar'), ('Heading', 'NE', '42°')
     coolant, gearbox, outside = ('Coolant', '91', '°C'), ('Gearbox', '84', '°C'), ('Outside', '\u22121', '°C')
     for mode, all_known, today, figure, figure_today in (
-            ('comfort', [coolant, gearbox, outside, fuel], [average, tyres, heading], ('Turbo', '0.6', 'bar'), ('Now', '7.4', 'l/100')),
-            ('eco', [average, outside, tyres, heading], [average, tyres, heading], ('Now', '7.4', 'l/100'), ('Now', '7.4', 'l/100')),
+            ('comfort', [coolant, gearbox, outside, fuel], [average, tyres, heading], ('Turbo', '0.6', 'bar'), ('Last km', '7.4', 'l/100')),
+            ('eco', [average, outside, tyres, heading], [average, tyres, heading], ('Last km', '7.4', 'l/100'), ('Last km', '7.4', 'l/100')),
             ('dynamic', [coolant, gearbox, fuel, average], [fuel, tyres], ('Turbo', '0.6', 'bar'), ('Average', '8.6', 'l/100')),
             ('offroad', [gearbox, coolant, tyres, outside], [tyres, average], heading, heading)):
         for what, values, facts, one in (mode, {**known, **engine}, all_known, figure), (mode + ' today', known, today, figure_today):
@@ -1031,7 +1031,13 @@ def page_words(p):
             comes(p, f'numbers in the tile, {what}', lambda: numbers(p, 'fact'), facts[:1])
             comes(p, f'the one number in the tile, {what}', lambda: numbers(p, 'figure'), [one])
     tell(p, **NOTHING); tell(p, speed=84)
-    p.expect('drives, nothing known', (numbers(p, 'fact'), numbers(p, 'figure'), text_of(p, 'range')), ([], [('Now', '\u2013', 'l/100')], '\u2013'))
+    p.expect('drives, nothing known', (numbers(p, 'fact'), numbers(p, 'figure'), text_of(p, 'range')), ([], [('Last km', '\u2013', 'l/100')], '\u2013'))
+    uses = lambda: p.find('car').property('uses').toVariant()
+    before = len(uses())
+    tell(p, fuelNow=400); tell(p, fuelNow=152)
+    p.find('car').setProperty('driving', False)
+    p.expect('a bar for each kilometre, also after a stop', uses()[before:], [40, 15.2])
+    tell(p, **NOTHING); tell(p, speed=0); tell(p, speed=84)
     for what, values, want in (('turbo below the air outside', dict(turbo=-40), ('Turbo', '\u22120.4', 'bar')), ('north', dict(mode='offroad', heading=0), ('Heading', 'N', '0°')),
                                ('nearly north', dict(mode='offroad', heading=350), ('Heading', 'N', '350°')), ('no heading', dict(mode='offroad', heading=-1), ('Heading', '\u2013', ''))):
         tell(p, mode='comfort', turbo=-1000); tell(p, **values)

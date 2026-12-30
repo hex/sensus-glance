@@ -59,14 +59,16 @@ The round button at the top right of the full screen opens the sheet. **Overview
 
 | Look | Its large number |
 |---|---|
-| **Comfort** | the turbo pressure, or the fuel use now while that is not known |
-| **Eco** | the fuel use now |
+| **Comfort** | the turbo pressure, or the fuel use of the last kilometre while that is not known |
+| **Eco** | the fuel use of the last kilometre |
 | **Polestar** | the turbo pressure, or the average fuel use while that is not known |
 | **Off Road** | the heading |
 
 ![The four looks: Comfort, Eco, Polestar and Off Road](images/looks.webp)
 
 Choose the colour of the car in the sheet, under **Appearance**: White, Blue, Graphite or Sage. White is the car of the pictures. The others lie over it and are not Volvo's exact paints.
+
+**Last km** is the fuel use of the last kilometre. In one XC40 with an IHU 3.2 the car gave a new number about once a kilometre, and none in the first one. An app has no known way to the use of the moment. **Average** is an average of the car, but not the one that the driver display shows for the trip.
 
 The app keeps your choice. It does not follow the car's own drive mode, which it does not know. Nothing gives it the turbo pressure or the temperatures of the coolant and the gearbox yet. Two owners of an IHU 3.2 report that the car's gateway closes every connection from the unit, so the app does not ask the engine.
 

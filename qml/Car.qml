@@ -79,7 +79,7 @@ QtObject {
         coolant: { label: "Coolant", shown: signed(root.coolant), unit: "°C", icon: "coolant", known: root.coolant !== -1000 },
         gearbox: { label: "Gearbox", shown: signed(root.gearbox), unit: "°C", icon: "gearbox", known: root.gearbox !== -1000 },
         outside: { label: "Outside", shown: signed(root.outside), unit: "°C", icon: root.outside < 4 ? "frost" : "outside", known: root.outside !== -100 },
-        fuel: { label: "Fuel now", shown: tenths(root.fuelNow), unit: "l/100", icon: "fuel", known: root.fuelNow >= 0 },
+        fuel: { label: "Last km", shown: tenths(root.fuelNow), unit: "l/100", icon: "fuel", known: root.fuelNow >= 0 },
         average: { label: "Average", shown: tenths(root.fuelAverage), unit: "l/100", icon: "average", known: root.fuelAverage >= 0 },
         use: { label: "Fuel use", shown: tenths(root.fuelAverage), unit: "l/100", icon: "fuel", known: root.fuelAverage >= 0 },
         tyres: { label: "Tyres", shown: pressure(lowest), unit: "bar", icon: "tyre", known: lowest >= 0 },
@@ -99,11 +99,10 @@ QtObject {
     property var turbo: ({ key: "turbo", label: "Turbo", shown: signed((root.turbo / 100).toFixed(1)), unit: "bar", most: "1.5", part: Math.max(0, Math.min(1, root.turbo / 150)), known: root.turbo !== -1000 })
     function fuelRing(key, label, n) { return { key: key, label: label, shown: tenths(n), unit: "l/100", most: "15", part: Math.max(0, Math.min(1, n / 150)), known: n >= 0 } }
     property var figure: mode === "offroad" ? { key: "heading", label: "Heading", shown: root.heading < 0 ? dash : point(root.heading), unit: root.heading < 0 ? "" : root.heading + "°", most: "", part: 0, known: root.heading >= 0 }
-        : mode !== "eco" && turbo.known ? turbo : mode === "dynamic" ? fuelRing("average", "Average", root.fuelAverage) : fuelRing("fuel", "Now", root.fuelNow)
+        : mode !== "eco" && turbo.known ? turbo : mode === "dynamic" ? fuelRing("average", "Average", root.fuelAverage) : fuelRing("fuel", "Last km", root.fuelNow)
 
-    // The fuel use of the last thirty seconds of the drive, one number a second.
+    // The fuel use of the last thirty kilometres. The car gives a new number about once a kilometre and none for the moment. Two alike in a row are one here.
     property var uses: []
-    property bool drinks: driving && root.fuelNow >= 0
-    onDrinksChanged: uses = []
-    property Timer sampling: Timer { interval: 1000; repeat: true; running: car.drinks; onTriggered: { var a = car.uses.slice(-29); a.push(root.fuelNow / 10); car.uses = a } }
+    property int lastUse: root.fuelNow
+    onLastUseChanged: if (lastUse >= 0) { var a = uses.slice(-29); a.push(lastUse / 10); uses = a }
 }

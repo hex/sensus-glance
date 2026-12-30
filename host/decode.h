@@ -11,7 +11,7 @@ typedef enum { HOUR_UNKNOWN, HOUR_DAY, HOUR_NIGHT, HOUR_DUSK } Hour;    /* by on
 typedef enum { PART_UNKNOWN, PART_SHUT, PART_OPEN } Part;               /* four doors, the tailgate, four windows, the roof */
 
 /* 0 for a block that the car does not give, or not in its known size */
-typedef struct { const unsigned char *live, *more, *settings, *shut; } Blocks;    /* settings: the tyres, then the fuel now and on average. shut: what MORE began with when all was shut */
+typedef struct { const unsigned char *live, *more, *settings, *shut; } Blocks;    /* settings: the tyres, then the fuel in the last kilometre, which the car calls now, and on average. shut: what MORE began with when all was shut */
 typedef struct { Pressure tyre[TYRES]; Fuel fuel_now, fuel_average; Range range; Hour hour; Part part[PARTS]; } Snapshot;
 
 void decode(const Blocks *from, Snapshot *to);

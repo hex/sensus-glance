@@ -38,7 +38,7 @@ Item {
     property int tyreRaw4: -1
     property int range: -1                  // in the car's unit, whichever that is
     property int speed: -1                  // km/h
-    property int fuelNow: -1                // tenths of a litre for 100 km
+    property int fuelNow: -1                // tenths of a litre for 100 km, in the last kilometre: the car's own "now"
     property int fuelAverage: -1
     property int heading: -1                // degrees, 0 is north
     property int outside: -100              // degrees Celsius; -100 is not known
