@@ -595,7 +595,7 @@ def picture_app(name, contents=PACKS):
     """the app with a list of pictures of its own, for the list is compiled in: a copy of this tree is built further, so only the list and what reads it are another
     -> (the app, [the name and the bytes of each of these packs], {the name of a picture: its WebP}, what is wrong)"""
     tree, pkg = app.out / f'{name}-tree', app.out / f'{name}-package'
-    left_out = {HERE.parent: ['.git', 'kit', 'qml', 'dist'], HERE.parent / 'build': ['pkg', 'test']}
+    left_out = {HERE.parent: ['.git', 'kit', 'qml', 'pictures', 'dist'], HERE.parent / 'build': ['pkg', 'test']}
     shutil.copytree(HERE.parent, tree, ignore=lambda folder, _: left_out.get(Path(folder), []))
     packs, pictures, webp = [], [], {}
     for road, inside in contents:
@@ -607,10 +607,10 @@ def picture_app(name, contents=PACKS):
             pictures.append({'name': picture, 'pack': len(packs), 'offset': len(pack), 'bytes': len(webp[picture]), 'wide': wide, 'high': high, 'clear': clear})
             pack += webp[picture]
         packs.append((hashlib.sha256(pack).hexdigest(), pack, road))
-    (tree / 'pictures').mkdir(exist_ok=True)
+    (tree / 'pictures').mkdir()
     (tree / 'pictures/list.json').write_text(json.dumps({'format': 1, 'packs': [{'name': h[:16], 'bytes': len(b), 'sha256': h, 'road': road} for h, b, road in packs], 'pictures': pictures}))
     p = subprocess.run(['make', '-C', str(tree), f'KIT={KIT.resolve()}', f'build/{app.exe.name}'], capture_output=True, text=True)
-    shutil.copytree(app.pkg, pkg, copy_function=os.link, ignore=shutil.ignore_patterns('*.jpg', app.exe.name))
+    shutil.copytree(app.pkg, pkg, copy_function=os.link, ignore=shutil.ignore_patterns(app.exe.name))
     if not p.returncode: shutil.copy(tree / 'build' / app.exe.name, pkg)
     shutil.rmtree(tree)
     return ihu_app.App(pkg, app.out / name), [(h[:16], b) for h, b, _ in packs], webp, [p.stdout + p.stderr] * bool(p.returncode)
@@ -1216,7 +1216,8 @@ def against(text, whole):
 
 
 def qml():
-    """no file in qml/ has what Qt 5.1 or the unit is known not to take or to get wrong. First the same search in a text that breaks each rule"""
+    """no file in qml/ has what Qt 5.1 or the unit is known not to take or to get wrong. First the same search in a text that breaks each rule. And the package has no picture but the icons: all others
+    come in packs, and one that is copied into it by mistake would be megabytes that every car fetches again with every update"""
     sample = """import QtQuick 2.0
 import "Maths.js" as Maths
 import QtQuick.Controls 1.0   // property int left
@@ -1230,7 +1231,9 @@ function k(a) { return a % 2 + index * 0.6 % 1 + (index / 3) % 4 + index % a.hei
             *(f'% on a fraction, ask Maths.js: {t}' for t in ('a % 2', 'index * 0.6 % 1', '0.5 % 4', 'index % a.height', '? % 2', '0.5 % 7'))]
     files = {f.name: f.read_text(encoding='utf-8') for f in sorted((app.pkg / 'qml').rglob('*')) if f.suffix in ('.qml', '.js')}
     whole = COUNTERS | set(re.findall(r'\bproperty int (\w+)', ''.join(files.values()))) - set(re.findall(r'\bproperty real (\w+)', ''.join(files.values())))
-    return unlike('found in the sample', against(sample, COUNTERS | {'lefts'}), want) + [f'{name}: {b}' for name, text in files.items() for b in against(text, whole)]
+    beside = sorted(f.relative_to(app.pkg / 'qml').as_posix() for f in (app.pkg / 'qml').rglob('*') if f.is_file() and f.suffix not in ('.qml', '.js', '.ttf'))
+    icons = 'close', 'i-average', 'i-coolant', 'i-frost', 'i-fuel', 'i-gearbox', 'i-outside', 'i-range', 'i-range-l', 'i-tyre', 'i-tyre-a', 'i-tyre-w', 'mark', 'mark-l', 'more'
+    return unlike('the pictures in the package', beside, sorted(f'img/{n}.png' for n in icons)) + unlike('found in the sample', against(sample, COUNTERS | {'lefts'}), want) + [f'{name}: {b}' for name, text in files.items() for b in against(text, whole)]
 
 
 def items(item):
@@ -1298,7 +1301,7 @@ def held(p):
 def big(pictures): return {n: b for n, b in pictures.items() if not n.startswith('img/i-') and n not in ICONS}
 
 
-PICTURES = HERE.parent / 'qml'
+PICTURES = HERE.parent / 'pictures'
 LISTED = {q['name']: LIST['packs'][q['pack']]['road'] for q in LIST['pictures']}      # the road whose sheet it is, '' for a still picture
 ICONS = {f'img/{n}{end}.png' for n in ('mark', 'more', 'close') for end in ('', '-l')}
 MODES, SCENES = ('comfort', 'eco', 'dynamic', 'offroad'), ('day', 'dusk', 'night', 'rainday', 'rainnight', 'snowday', 'snownight')

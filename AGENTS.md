@@ -24,7 +24,9 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - `app.conf`: name, ID and version, for the manifest and the program.
 - `images/0x0000009A.png`: the icon, as Homebrew's list shows it. `kit/tools/ihu-icons.py images/0x0000009A.png icons` makes the four in `icons/` from it.
 - `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it, `tests/weather_sim.py` Open-Meteo and the server of the pictures, `tests/permit_sim.py` the unit's leave, `tests/firewall_sim.py` its firewall and `tests/provider_sim.py` the thread of Qt that asks for pictures, without a socket on the PC (all GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
-- `tools/pictures.py`: copies the pictures and typefaces that `qml/` names out of the mock of the look, which is not in this repository.
+- `pictures/`: the pictures of the scenery and their list, `pictures/list.json`. They are not in the package: it has no picture but the page's icons, `qml/img`, and the four in `icons/`. The page tests read them from here, a car as packs.
+- `tools/pictures.py`: copies the pictures, the icons and the typefaces that the page names out of the mock of the look, which is not in this repository.
+- `tools/picture_packs.py`: makes the packs of `pictures/` in `build/pictures`, and their list. `tests/picture_packs.py` has its tests.
 - `tools/picture_table.py`: makes the list of the packs and their pictures, `pictures/list.json`, into the tables that `pictures.c` compiles in: names, sizes, SHA-256 and roads. The build runs it, and it refuses a list with a mistake.
 - `tools/publish.py`: the links in the documents, and the steps of a release that follow the build: see Release. `tests/run.py` has no part for it, because it needs the network.
 - `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.

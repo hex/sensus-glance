@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Pictures for Glance. Run in the repository with Pillow and, for sheets, NumPy.
 
-  picture_packs.py sheets qml RENDERS           rebuild the sheets in build/sheets from the road renders
-  picture_packs.py make qml build/sheets        write build/pictures and pictures/list.json
-  picture_packs.py compare qml build/sheets     write the cuts and sizes for a board in build/compare
+  picture_packs.py sheets pictures RENDERS           rebuild the sheets in build/sheets from the road renders
+  picture_packs.py make pictures build/sheets        write build/pictures and pictures/list.json
+  picture_packs.py compare pictures build/sheets     write the cuts and sizes for a board in build/compare
 
 RENDERS has L4/ROAD/000.png to 029.png, far/ and L2/ROAD/s/air.png for rain and snow.
 The renders are needed only once. Use --still 85 and --road 80 to set the two qualities for make.
@@ -178,7 +178,7 @@ def sources(stills, folder):
     result = [(name, path, '') for name, path in sorted(pictures.items())]
     if not result: sys.exit(f'no still pictures in {stills}')
 
-    # Include the roads in the package so a whole missing road cannot go unnoticed.
+    # Include the roads beside the still pictures so a whole missing road cannot go unnoticed.
     for path in (stills / 'run').glob('*.jpg'):
         roads[path.stem.rsplit('-', 1)[0]] = '.png'
     if not folder.is_dir(): sys.exit(f'{folder} is missing')

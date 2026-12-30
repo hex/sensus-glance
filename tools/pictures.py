@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Copies the pictures and typefaces that qml/ names out of the mock of the look, and nothing else of it.
+"""Copies the pictures and typefaces that the page names out of the mock of the look, and nothing else of it.
 
   pictures.py MOCK SHEETS        MOCK: the mock's folder; SHEETS: the folder with the sharp road sheets in halves of at most 2048 points
 
+The typefaces and the icons go to qml/, which is in the package. All other pictures go to pictures/, out of which tools/picture_packs.py makes the packs; the package has none of those.
 The unit's Qt reads neither JPEG nor, as far as anybody has seen, SVG. So all of them become PNG here, but for the sheets of the moving
-road, qml/run/ROAD-SHEET.jpg: as PNG those would be five times as large. The program unpacks the one road that is wanted (host/road.c); the QML names none of them.
+road, pictures/run/ROAD-SHEET.jpg: as PNG those would be five times as large.
 The part "page" of tests/run.py fails when the page asks for a picture that is not here, and when there is one that it never asks for.
 Needs PySide6-Essentials."""
 import shutil
@@ -24,7 +25,12 @@ ICONS = ('average', 'coolant', 'frost', 'fuel', 'gearbox', 'outside', 'range', '
 KNOBS = ('mark', 'more', 'close')
 KNOB_POINTS = 84                                                # twice what the page shows
 
-NAMES = [                                                       # without an ending: whichever the mock has
+PACKAGE = [                                                     # without an ending, as the next: whichever the mock has
+    *(f'img/i-{n}' for n in ICONS), 'img/i-range-l', 'img/i-tyre-w', 'img/i-tyre-a',
+    *(f'img/{n}' for n in KNOBS), 'img/mark-l',
+    *(f'type/saira-{w}' for w in ('400', '500', 'i600')),
+]
+PICTURES = [
     *(f'car/{m}-{s}' for m in MODES for s in SCENES), 'car/glass',
     *(f'far/{r}-{s}' for r in ('plain', 'dyn') for s in SCENES),
     *(f'run/{m}-{s}-light' for m in MODES for s in SCENES), *(f'run/{m}-{s}-dark' for m in MODES for s in DARK),
@@ -34,12 +40,9 @@ NAMES = [                                                       # without an end
     *(f'img/{n}' for n in ('tail', 'tail-on', 'lamps', 'lamps-rest', 'lamps-on', 'pool', 'blink', 'glow', 'lamp', 'contact', 'drop', 'vapour-back', 'vignette', 'vignette-day', 'wake-wet', 'wake-snow', 'wake-dust', 'edges-day', 'edges-dark')),
     *(f'img/ahead-{m}' for m in MODES),
     *(f'img/water-{s}-{side}' for s in SCENES for side in 'lr'), 'img/mist-lake', 'img/clouds', 'img/clouds-dusk', 'img/cover',
-    *(f'img/i-{n}' for n in ICONS), 'img/i-range-l', 'img/i-tyre-w', 'img/i-tyre-a',
-    *(f'img/{n}' for n in KNOBS), 'img/mark-l',
     'img/parked-title', *(f'img/above/{n}' for n in ('floor', 'snow', 'wet', 'shade', 'sill', 'shut', 'bare', 'lid', 'beam', 'red', 'puddle', 'cabin', 'jamb', 'beads', 'wipers', 'ripple')), *(f'img/above/air-{i}' for i in range(5, 10)),
     *(f'img/above/{n}-{i}' for n in ('leaf', 'leafshade', 'leafline') for i in range(4)),
     *(f'sky/{n}' for n in ('bird', 'moon', 'moonlight', 'stars-comfort', 'stars-dynamic', 'stars-eco')),
-    *(f'type/saira-{w}' for w in ('400', '500', 'i600')),
 ]
 
 
@@ -73,17 +76,20 @@ def still(sheets, road, target):
 def main():
     if len(sys.argv) != 3: sys.exit(__doc__)
     mock, sheets = map(Path, sys.argv[1:])
-    qml = Path(__file__).resolve().parent.parent / 'qml'
-    for name in ('car', 'far', 'run', 'wheel', 'img', 'sky', 'type'): shutil.rmtree(qml / name, ignore_errors=True)
-    for name in NAMES:
-        found = [f for f in (mock / f'{name}{end}' for end in ('.png', '.jpg', '.svg', '.ttf')) if f.exists()]
-        if len(found) != 1: sys.exit(f'{name}: {len(found)} of them in {mock}')
-        copy(found[0], qml / f'{name}{".ttf" if found[0].suffix == ".ttf" else ".png"}')
+    here = Path(__file__).resolve().parent.parent
+    qml, pictures = here / 'qml', here / 'pictures'
+    folders = [*(qml / n for n in ('img', 'type')), *(pictures / n for n in ('car', 'far', 'run', 'wheel', 'img', 'sky'))]
+    for folder in folders: shutil.rmtree(folder, ignore_errors=True)
+    for to, names in (qml, PACKAGE), (pictures, PICTURES):
+        for name in names:
+            found = [f for f in (mock / f'{name}{end}' for end in ('.png', '.jpg', '.svg', '.ttf')) if f.exists()]
+            if len(found) != 1: sys.exit(f'{name}: {len(found)} of them in {mock}')
+            copy(found[0], to / f'{name}{".ttf" if found[0].suffix == ".ttf" else ".png"}')
     for road in (f'{m}-{s}' for m in MODES for s in SCENES):
-        still(sheets, road, qml / f'run/{road}-still.png')
-        for part in ('a', 'b'): shutil.copyfile(mock / f'run/{road}-{part}.jpg', qml / f'run/{road}-{part}.jpg')
-        for part in ('as0', 'as1', 'bs0', 'bs1'): shutil.copyfile(sheets / f'run/{road}-{part}.jpg', qml / f'run/{road}-{part}.jpg')
-    files = [f for f in qml.rglob('*') if f.is_file() and f.suffix != '.qml']
+        still(sheets, road, pictures / f'run/{road}-still.png')
+        for part in ('a', 'b'): shutil.copyfile(mock / f'run/{road}-{part}.jpg', pictures / f'run/{road}-{part}.jpg')
+        for part in ('as0', 'as1', 'bs0', 'bs1'): shutil.copyfile(sheets / f'run/{road}-{part}.jpg', pictures / f'run/{road}-{part}.jpg')
+    files = [f for folder in folders for f in folder.rglob('*') if f.is_file()]
     print(len(files), 'files,', round(sum(f.stat().st_size for f in files) / 1e6), 'MB')
 
 
