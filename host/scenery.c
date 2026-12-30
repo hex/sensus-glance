@@ -129,10 +129,10 @@ static void road_look(int shown, Memory m)
   }
   if (s == ROAD_FAILED && road_same(&unpacked, &wanted)) refused = 1;
   if (may && !refused && !road_same(&given, &wanted) && sources_tried() && m.percent >= 0 && m.percent < UP_BELOW) {
-    road_back();                                         /* its files go now */
+    road_back();                                         /* its files may go now */
     if (!trial_begin(trial + ROAD)) { leave_out(ROAD, L"the disk takes no mark"); give(PICTURES); return; }
     unpacked = wanted;
-    refused = !road_unpack(&unpacked);
+    refused = !road_unpack(&unpacked, &given);
     if (!refused) { ihu_log(L"[scenery] The page wants %s: " IN_USE, unpacked.text, m.percent, m.megabytes); return; }
   }
   if (!given.text[0]) trial_end(trial + ROAD);
