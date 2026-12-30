@@ -41,13 +41,12 @@ int mark_ends(const wchar_t *name)
   return got == n ? 1 : got == n + 1 && there[n] == '+' ? 2 : 0;
 }
 
-int mark_put(const wchar_t *name)
+int mark_put(const wchar_t *name, int again)
 {
   wchar_t path[320];
   char mine[VERSION_MOST + 1];
   DWORD n = version_bytes(mine), put = 0;
-  int late_one = *late_place(name) == name;              /* of this run, and it came to a good end */
-  if (!late_one && mark_ends(name)) mine[n++] = '+';
+  if (again) mine[n++] = '+';
   path_of(name, path);
   HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL | 0x80000000 /* FILE_FLAG_WRITE_THROUGH */, 0);
   if (f == INVALID_HANDLE_VALUE) return 0;

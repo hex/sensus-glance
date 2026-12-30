@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * The page gets the pictures first, and once they have stood, the road: 10 s on the screen in this run. Until then a mark on the disk says that they
  * are on trial (mark.h), from before the page has them. The page says when they are there: the time that it loads them does not count. The mark goes too
- * when the page gives them back, because it is hidden, the car has stopped or the memory is short: an app that ends then did not end of them. Whoever finds at the start that two runs in a row have ended under a mark leaves that
+ * when the page gives them back, because it is hidden, the car has stopped or the memory is short: an app that ends then did not end of them. If the page
+ * gets them again in the same run, the mark still says that the run before has ended under it: only a good end clears that. Whoever finds at the start that two runs in a row have ended under a mark leaves that
  * step out for as long as this version is installed; one such end may be the car that was switched off.
  * The road is on trial from when the page gets its files, not from step 2 on: that step only lets the page ask for one.
  * Unpacking a road has a mark of its own, which goes when that is over: what a run unpacks says nothing of a road that ended the run before on the
@@ -25,6 +26,7 @@ enum { UP_BELOW = 70, BACK_FROM = 85 };                  /* % of the unit's memo
 typedef struct {
   const wchar_t *mark, *name;
   int marked;                                            /* its mark is on the disk */
+  int again;                                             /* the run before has ended under it, and this one has not come to a good end of it yet */
   DWORD seen;                                            /* ms that it was on the screen in this run */
 } Trial;
 static Trial trial[STEPS] = { [PICTURES] = { L"pictures", L"The pictures" }, [ROAD] = { L"road", L"The moving road" } };
@@ -60,7 +62,7 @@ static int stood(const Trial *t) { return t->seen >= STOOD_MS; }
 
 static int trial_begin(Trial *t)                         /* 0: the disk takes no mark */
 {
-  if (!stood(t) && !t->marked) t->marked = mark_put(t->mark);
+  if (!stood(t) && !t->marked) t->marked = mark_put(t->mark, t->again);
   return stood(t) || t->marked;
 }
 
@@ -70,12 +72,25 @@ static void trial_end(Trial *t)
   t->marked = 0;
 }
 
+static void trial_good(Trial *t)
+{
+  t->again = 0;
+  trial_end(t);
+}
+
+static int trial_ends(Trial *t)                          /* once, at the start: how many runs in a row have ended under it */
+{
+  int ends = mark_ends(t->mark);
+  t->again = ends > 0;
+  return ends;
+}
+
 static void on_the_screen(Trial *t, DWORD ms, Memory m)
 {
   if (stood(t)) return;
   t->seen += ms;
   if (!stood(t)) return;
-  trial_end(t);
+  trial_good(t);
   ihu_log(L"[scenery] %s: 10 s on the screen, " IN_USE, t->name, m.percent, m.megabytes);
 }
 
@@ -98,7 +113,8 @@ static void road_back(void)
 
 static void back(Memory m)
 {
-  if (step == ROAD) { road_back(); road_stop(); }
+  static const RoadName none;
+  if (step == ROAD) { road_back(); road_stop(&none); }
   else trial_end(trial + PICTURES);
   give(step - 1);
   backed = 1;
@@ -143,14 +159,15 @@ static void road_look(int shown, Memory m)
   const RoadName *aim = shown && wanted.text[0] ? &wanted : ahead_may(shown) ? &ahead : &none;      /* what the page wants now goes before the next drive */
   if (!given.text[0]) trial_end(trial + ROAD);
   if (s == ROAD_BUSY) {
-    if (!road_same(&unpacked, aim) || m.percent >= BACK_FROM) road_stop();
+    if (!road_same(&unpacked, aim) || m.percent >= BACK_FROM) road_stop(aim);
     if (road_written() == written) return;
     written = road_written();
-    trial_end(&unpacking);                               /* a run that ends from here on is no second one in a row */
-    if (!trial_begin(&unpacking)) { road_stop(); road_back(); no_mark(); }
+    trial_good(&unpacking);                              /* a run that ends from here on is no second one in a row */
+    if (!trial_begin(&unpacking)) { road_stop(aim); road_back(); no_mark(); }
     return;
   }
-  trial_end(&unpacking);
+  if (s == ROAD_READY || s == ROAD_FAILED) trial_good(&unpacking);
+  else trial_end(&unpacking);
   written = road_written();
   if (s != ROAD_IDLE) settled = s != ROAD_STOPPED;
   int may = shown && step == ROAD && wanted.text[0], room = sources_tried() && m.percent >= 0 && m.percent < UP_BELOW;
@@ -160,7 +177,7 @@ static void road_look(int shown, Memory m)
     given = wanted;
     road_files(&given, files);
     tile_set_text("roadFiles", files, (int)ihu_wcslen(files));
-    ihu_log(L"[scenery] The page has %s: " IN_USE, road_told(&given).text, m.percent, m.megabytes);
+    if (!road_silent()) ihu_log(L"[scenery] The page has %s: " IN_USE, road_told(&given).text, m.percent, m.megabytes);
   }
   if (s == ROAD_FAILED && road_same(&unpacked, &wanted)) refused = 1;
   if (may && !refused && !road_same(&given, &wanted) && room) {
@@ -170,12 +187,14 @@ static void road_look(int shown, Memory m)
     unpacked = wanted;
     settled = 0;
     refused = !road_unpack(&unpacked, &given);
-    if (!refused) { ihu_log(L"[scenery] The page wants %s: " IN_USE, road_told(&unpacked).text, m.percent, m.megabytes); return; }
+    if (!refused && !road_silent()) ihu_log(L"[scenery] The page wants %s: " IN_USE, road_told(&unpacked).text, m.percent, m.megabytes);
+    if (!refused) return;
   } else if (aim == &ahead && room && !road_same(&given, &ahead) && !(settled && road_same(&unpacked, &ahead))) {
     if (!trial_begin(&unpacking)) { no_mark(); return; }
     unpacked = ahead;
     settled = !road_unpack(&unpacked, &given);
-    if (!settled) { ihu_log(L"[scenery] For the next drive, %s: " IN_USE, road_told(&unpacked).text, m.percent, m.megabytes); return; }
+    if (!settled && !road_silent()) ihu_log(L"[scenery] For the next drive, %s: " IN_USE, road_told(&unpacked).text, m.percent, m.megabytes);
+    if (!settled) return;
   }
 }
 
@@ -183,9 +202,9 @@ static void road_look(int shown, Memory m)
 
 void scenery_begin(void)
 {
-  if (mark_ends(trial[PICTURES].mark) > 1) leave_out(PICTURES, L"two runs ended within the first 10 s of it on the screen");
-  if (mark_ends(trial[ROAD].mark) > 1) leave_out(ROAD, L"two runs ended within the first 10 s of it on the screen");
-  if (mark_ends(unpacking.mark) > 1) leave_out(ROAD, L"two runs ended while it was unpacked");
+  if (trial_ends(trial + PICTURES) > 1) leave_out(PICTURES, L"two runs ended within the first 10 s of it on the screen");
+  if (trial_ends(trial + ROAD) > 1) leave_out(ROAD, L"two runs ended within the first 10 s of it on the screen");
+  if (trial_ends(&unpacking) > 1) leave_out(ROAD, L"two runs ended while it was unpacked");
 }
 
 int scenery_beat(int moves)

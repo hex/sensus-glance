@@ -9,7 +9,7 @@ enum { HEAD = 54, JPEG_MOST = 4 << 20, NAME_MOST = 80 };        /* a bitmap's he
 enum { KEPT = 4, ROAD_MB = 60, SPARE_MB = 600 };         /* roads on the disk at most; what one takes there, and what stays free beside it: road.h */
 
 static RoadName job, held;                               /* the thread reads them while busy: then nobody writes them */
-static int state, stop, written;                         /* a RoadState; all three are atomic */
+static int state, stop, written, silent;                 /* a RoadState; all four are atomic */
 static struct { DWORD read, decode, write, flush; } took;       /* ms of the job's sheets, for the log: only the thread has them */
 
 static DWORD since(DWORD *then)                          /* ms from then to now, which is then from here on */
@@ -39,6 +39,14 @@ RoadName road_told(const RoadName *name)
   for (int i = 0; name->text[i] && name->text[i] != '-'; i++) look.text[i] = name->text[i];
   return look;
 }
+
+static int by_the_sky(const RoadName *a, const RoadName *b)       /* they differ in the hour or the weather alone */
+{
+  RoadName look = road_told(a), other = road_told(b);
+  return road_same(&look, &other) && !road_same(a, b);
+}
+
+int road_silent(void) { return __atomic_load_n(&silent, __ATOMIC_RELAXED); }
 
 void road_files(const RoadName *name, wchar_t to[320])
 {
@@ -218,7 +226,7 @@ static void make_room(void)                              /* for the job's road: 
     if (first < 0) return;
     goes = others[first].road;
     each_file(clear);
-    ihu_log(L"[road] One of %s goes: one of %s needs its room", road_told(&goes).text, road_told(&job).text);
+    if (!road_silent()) ihu_log(L"[road] One of %s goes: one of %s needs its room", road_told(&goes).text, road_told(&job).text);
     others[first] = others[--many];
   }
 }
@@ -243,9 +251,10 @@ static DWORD unpack(void *unused)
     FindClose(h);
   }
   ok = ok && sheets;
-  if (ok) ihu_log(L"[road] %s: %d sheets, %d of them were there, %u ms: %u to read, %u to decode, %u to write, %u to flush", road_told(&job).text, sheets, there, GetTickCount() - began,
+  int said = (!ok && !stopped) || !road_silent();
+  if (said && ok) ihu_log(L"[road] %s: %d sheets, %d of them were there, %u ms: %u to read, %u to decode, %u to write, %u to flush", road_told(&job).text, sheets, there, GetTickCount() - began,
                   took.read, took.decode, took.write, took.flush);
-  else ihu_log(L"[road] %s: %s after %d sheets", road_told(&job).text, stopped ? L"stopped" : L"it cannot be had,", sheets);
+  else if (said) ihu_log(L"[road] %s: %s after %d sheets", road_told(&job).text, stopped ? L"stopped" : L"it cannot be had,", sheets);
   __atomic_store_n(&state, ok ? ROAD_READY : stopped ? ROAD_STOPPED : ROAD_FAILED, __ATOMIC_RELEASE);
   return 0;
 }
@@ -253,6 +262,7 @@ static DWORD unpack(void *unused)
 int road_unpack(const RoadName *name, const RoadName *page)
 {
   if (__atomic_load_n(&state, __ATOMIC_ACQUIRE) != ROAD_IDLE) return 0;
+  __atomic_store_n(&silent, by_the_sky(&job, name), __ATOMIC_RELAXED);
   job = *name;
   held = *page;
   __atomic_store_n(&stop, 0, __ATOMIC_RELAXED);
@@ -262,7 +272,12 @@ int road_unpack(const RoadName *name, const RoadName *page)
   return 0;
 }
 
-void road_stop(void) { __atomic_store_n(&stop, 1, __ATOMIC_RELAXED); }
+void road_stop(const RoadName *next)
+{
+  if (by_the_sky(&job, next)) __atomic_store_n(&silent, 1, __ATOMIC_RELAXED);
+  __atomic_store_n(&stop, 1, __ATOMIC_RELAXED);
+}
+
 int road_written(void) { return __atomic_load_n(&written, __ATOMIC_RELAXED); }
 
 RoadState road_state(void)

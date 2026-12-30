@@ -4,6 +4,6 @@
 #pragma once
 #include <ihu/ihu.h>
 int mark_ends(const wchar_t *name);                      /* how many runs of this version in a row have ended under it: 0, 1, or 2 for all from two on */
-int mark_put(const wchar_t *name);                       /* 0: the disk does not take it, and nothing of it is there */
+int mark_put(const wchar_t *name, int again);            /* again: the run before has ended under it too. 0: the disk does not take it, and nothing of it is there */
 void mark_drop(const wchar_t *name);                     /* name: a text that stays where it is */
 void marks_again(void);                                  /* now and then: those that the disk has not deleted yet */

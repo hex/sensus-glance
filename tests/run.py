@@ -652,18 +652,42 @@ def road_wishes():
         return bad + more + lacks(log, '[scenery] The moving road: left out, two runs ended while it was unpacked') + unlike('what is said of the road', lines_with(log, '[road]'), [])
 
     def ended():
-        """the app ends within the first 10 s of the road on the screen, in run after run: that counts, whatever the second run unpacks before. The road of the next drive in one, another road in the other"""
+        """the app ends within the first 10 s of the road on the screen, in run after run: that counts, whatever the second run does before. It unpacks the road of the next drive, or another road,
+        or the page gets another road or the same one again before the first has been there for 10 s"""
         bad = []
-        for name, second in ('road-ended-ahead', '--signal 3,roadAhead,comfort-day --signal 14.5,wantsRoad,comfort-day'), ('road-ended-other', '--slow-sheet 1,2 --signal 14.5,wantsRoad,eco-day'):      # its first sheet is there a second before the other
+        for name, second, last in (('road-ended-ahead', '--signal 3,roadAhead,comfort-day --signal 14.5,wantsRoad,comfort-day', 'comfort-day'),
+                                   ('road-ended-other', '--slow-sheet 1,2 --signal 14.5,wantsRoad,eco-day', 'eco-day'),      # its first sheet is there a second before the other
+                                   ('road-ended-change', '--signal 14.5,wantsRoad,comfort-day --signal 16,wantsRoad,eco-day', 'eco-day'),
+                                   ('road-ended-back', '--signal 14.5,wantsRoad,comfort-day --state 15.5,2 --state 16.5,3', 'comfort-day')):
             package(name, comfort_day_b=SHEET, eco_day_as0=SHEET, eco_day_b=SHEET)
-            for wishes, twice in ('--signal 14.5,wantsRoad,comfort-day', False), (second, True):
-                log, more, _ = app.unit(name, f'{ROLLS} {wishes} --exit-after 18')
+            for wishes, road, twice in ('--signal 14.5,wantsRoad,comfort-day', 'comfort-day', False), (second, last, True):
+                log, more, _ = app.unit(name, f'{ROLLS} {wishes} --exit-after 20')
                 mark = app.data(name) / 'asking-road'
-                bad += more + unlike(f'{name}, the road on the page', gets(log, 'roadFiles'), [ROADS + wishes.rsplit(',')[-1]])
+                bad += more + unlike(f'{name}, the road on the page', gets(log, 'roadFiles')[-1:], [ROADS + road])
                 bad += unlike(f'{name}, the marks, and whether two runs in a row ended so', (scenery_marks(name), mark.exists() and mark.read_bytes().endswith(b'+')), (['asking-road'], twice))
             log, more, _ = app.unit(name, f'{ROLLS} {second} --exit-after 16')
             bad += more + lacks(log, '[scenery] The moving road: left out, two runs ended within the first 10 s of it on the screen') + unlike(f'{name}, the road after two ends', gets(log, 'roadFiles'), [])
         return bad
+
+    def closed():
+        """the app is closed while it unpacks a road: that is no end under a mark"""
+        package('road-closed', comfort_day_as0=SHEET, comfort_day_b=SHEET)
+        log, bad, _ = app.unit('road-closed', f'{BEHIND} --slow-sheet 3 --signal 3,roadAhead,comfort-day --close-at 4')
+        return bad + lacks(log, 'sim: a mark is put: asking-unpack') + unlike('the marks', scenery_marks('road-closed'), [])
+
+    def hour():
+        """when the hour or the weather in a road's name changes tells the position by the sun. So the change leaves no line: none of the road that comes, and none of the one that is stopped for it"""
+        said = lambda log: [re.split('[:,] (?!eco|comfort)', t)[0] for t in lines_with(log, '[road]') + lines_with(log, '[scenery]') if 'step' not in t and 'pictures' not in t]
+        there = lambda name: sorted(f.name for f in (app.data(name) / 'road').iterdir())
+        package('road-hour', comfort_day_b=SHEET, comfort_dusk_b=SHEET, comfort_duskrain_b=SHEET, eco_duskrain_b=SHEET)
+        log, bad, _ = app.unit('road-hour', f'{BEHIND} --signal 3,roadAhead,comfort-day --signal 4,roadAhead,comfort-dusk --signal 5,roadAhead,comfort-duskrain --signal 6,roadAhead,eco-duskrain --exit-after 7')
+        bad += unlike('what is said, hidden', said(log), ['comfort', 'eco', 'For the next drive, comfort', 'For the next drive, eco']) + unlike('the roads', there('road-hour'), ['comfort-day-b.bmp', 'comfort-dusk-b.bmp', 'comfort-duskrain-b.bmp', 'eco-duskrain-b.bmp'])
+        package('road-hour-stopped', comfort_day_as0=SHEET, comfort_day_b=SHEET, comfort_dusk_b=SHEET)
+        log, more, _ = app.unit('road-hour-stopped', f'{BEHIND} --slow-sheet 2 --signal 3,roadAhead,comfort-day --signal 4,roadAhead,comfort-dusk --exit-after 7')
+        bad += more + unlike('what is said of a road that is stopped for its dusk', said(log), ['For the next drive, comfort']) + unlike('the sheets', there('road-hour-stopped'), ['comfort-day-as0.bmp', 'comfort-dusk-b.bmp'])
+        package('road-hour-shown', comfort_day_b=SHEET, comfort_dusk_b=SHEET)
+        log, more, _ = app.unit('road-hour-shown', f'{ROLLS} --signal 13,wantsRoad,comfort-day --signal 15,wantsRoad,comfort-dusk --exit-after 17')
+        return bad + more + unlike('what is said on the screen', said(log), ['comfort', 'The page wants comfort', 'The page has comfort']) + unlike('the roads on the page', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'comfort-dusk'])
 
     def ahead_held():
         """the road that the page has stays on the disk when another is unpacked for the next drive, however little room there is"""
@@ -680,7 +704,7 @@ def road_wishes():
         whole, read, decode, write, flush = map(int, m.groups())
         return more + [f'of {whole} ms: {read} to read, {decode} to decode, {write} to write, {flush} to flush, with a write that took 2000'] * (not (2000 <= write <= 2600 and read + decode + flush <= 400 and write <= whole <= write + 600))
 
-    return side_by_side(last, parked, early, memory, kept, times, ahead, ahead_shown, ahead_wish, ahead_memory, ahead_off, ended, ahead_held)
+    return side_by_side(last, parked, early, memory, kept, times, ahead, ahead_shown, ahead_wish, ahead_memory, ahead_off, ended, closed, hour, ahead_held)
 
 
 def road_broken():

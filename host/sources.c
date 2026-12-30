@@ -352,7 +352,7 @@ static int opens(Source *s)
   static int tried;
   if (tried) return 0;
   tried = 1;
-  if (s->note != WAITING && !mark_put(s->name)) return 0;
+  if (s->note != WAITING && !mark_put(s->name, 0)) return 0;
   s->note = WAITING;
   FirewallAnswer f = firewall_open();
   if (f.state == FIREWALL_OPEN) ihu_log(L"[weather] the unit's firewall: open for this app");
@@ -508,7 +508,7 @@ static SourceState first(Source *s)
 {
   if (!unit_car_calls()) { s->note = L"Not asked: this is not an IHU 3.2"; return UNTRIED; }
   s->note = 0;
-  if (!mark_put(s->name)) { s->note = L"Not asked: the disk takes no mark"; return ABSENT; }       /* once: every try writes to the disk */
+  if (!mark_put(s->name, mark_ends(s->name))) { s->note = L"Not asked: the disk takes no mark"; return ABSENT; }       /* once: every try writes to the disk */
   life_call(1);                                          /* to load the unit's library is one too */
   int n = found(s) ? ask(s, 1) : -1;
   life_call(0);
