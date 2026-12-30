@@ -7,8 +7,8 @@ Column {
     id: missing
     property bool taken: root.picturesTaken > 0
     property bool all: taken && !car.driving           // in the drive just what is read at a glance
-    // while one is asked for, or on its way, nothing holds them up
-    property string reason: ["The server answers", "Asked, nothing yet", "Asked again, nothing yet"].indexOf(root.packsSays) < 0 ? root.packsSays : ""
+    // before the first is asked for, and while one is asked for or on its way, nothing holds them up
+    property string reason: ["Not asked yet", "The server answers", "Asked, nothing yet", "Asked again, nothing yet"].indexOf(root.packsSays) < 0 ? root.packsSays : ""
     visible: root.scenery === 0 && (!taken || root.stillsHave < root.stillsAll)
     x: 20; width: 708; spacing: 9                      // as wide as the rows of the sheet: the longest reason has 55 letters, and the unit's own typeface may be wider than a PC's
 

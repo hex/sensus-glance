@@ -1417,9 +1417,10 @@ def page_words(p):
 
     # while pictures are missing the middle of the page says so, and only then: not when there are none for another reason
     title, held, much, stick = 'Loading the pictures', 'Pictures are missing', '3 of 11 MB', 'Or copy the folder Glance-pictures to a USB stick'
-    missing, network = dict(speed=0, stillsHave=3180, stillsAll=10551), 'raw.githubusercontent.com not found, error 11001'
+    missing, network, room = dict(speed=0, stillsHave=3180, stillsAll=10551), 'raw.githubusercontent.com not found, error 11001', 'Not asked: too little room on the disk'
     for what, values, words, bar in (
             ('all is there', dict(speed=0, stillsHave=10551, stillsAll=10551), [], None), ('a picture is missing, and the others are shown', dict(missing, scenery=1), [], None),
+            ('not asked yet', dict(missing, packsSays='Not asked yet'), [title, much, stick], 0.3), ('not asked for a reason', dict(missing, packsSays=room), [held, much, room, stick], 0.3),
             ('they come', dict(missing, packsSays='The server answers'), [title, much, stick], 0.3), ('asked', dict(missing, packsSays='Asked, nothing yet'), [title, much, stick], 0.3),
             ('asked again', dict(missing, packsSays='Asked again, nothing yet'), [title, much, stick], 0.3), ('there is a reason', dict(missing, packsSays=network), [held, much, network, stick], 0.3),
             ('they come in the drive', dict(missing, speed=84, packsSays='The server answers'), [title, much], None), ('a reason in the drive', dict(missing, speed=84, packsSays=network), [held, much], None),
