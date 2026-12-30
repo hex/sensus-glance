@@ -237,7 +237,7 @@ def gets(log, name):
 def lacks(log, *texts): return [f'no {t!r} in the log' for t in texts if t not in log]
 
 
-SCENERY_MARKS = 'asking-pictures', 'asking-road'
+SCENERY_MARKS = 'asking-pictures', 'asking-road', 'asking-unpack'
 def marks(name): return [f.name for f in app.data(name).glob('asking-*') if f.name not in SCENERY_MARKS]      # of the car's sources
 def scenery_marks(name): return sorted(f.name for f in app.data(name).glob('asking-*') if f.name in SCENERY_MARKS)
 
@@ -540,17 +540,17 @@ def road():
     disk.mkdir(parents=True)
     for name in 'part', 'comfort-dusk-b.bmp', 'comfort-day-as0.bmp': (disk / name).write_bytes(b'BM' + bytes(100))      # half of a sheet, another road, and what is no bitmap
     log, bad, _ = app.unit('road', f'{ROLLS} --frames 10 --signal 13,wantsRoad,comfort-day --exit-after 27')
-    bad += order(log, 'main.qml gets scenery 2', 'sim: a mark is put: asking-road', '[road] comfort-day: 2 sheets, 0 of them were there', f'main.qml gets roadFiles {ROADS}comfort-day\n', '[scenery] The moving road: 10 s on the screen')
+    bad += order(log, 'main.qml gets scenery 2', 'sim: a mark is put: asking-unpack', '[road] comfort: 2 sheets, 0 of them were there', 'sim: a mark is put: asking-road', f'main.qml gets roadFiles {ROADS}comfort-day\n', '[scenery] The moving road: 10 s on the screen')
     rate = re.findall(r'\[scenery\] (\d+) frames a second while the road moves', log)
     bad += unlike('the files', files(), ['comfort-day-as0.bmp', 'comfort-day-b.bmp', 'comfort-dusk-b.bmp']) + unlike('the marks', scenery_marks('road'), []) + ([] if len(rate) == 1 and 8 <= int(rate[0]) <= 11 else [f'frames a second: {rate}, not 10'])
     bad += shows(disk / 'comfort-day-as0.bmp', *IN_CORNERS) + shows(disk / 'comfort-day-b.bmp', *IN_ONE)
     package('road', comfort_day_b=SHEET)                       # an update has another picture under the same name
     log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
-    bad += more + lacks(log, '[road] comfort-day: 2 sheets, 1 of them were there') + shows(disk / 'comfort-day-b.bmp', *IN_CORNERS) + unlike('the marks of a run that ended', scenery_marks('road'), ['asking-road'])
+    bad += more + lacks(log, '[road] comfort: 2 sheets, 1 of them were there') + shows(disk / 'comfort-day-b.bmp', *IN_CORNERS) + unlike('the marks of a run that ended', scenery_marks('road'), ['asking-road'])
     log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
     bad += more + unlike('the road after one end', gets(log, 'roadFiles'), [ROADS + 'comfort-day'])
     log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
-    return bad + more + lacks(log, '[scenery] The moving road: left out, two runs ended while it was unpacked, or within the first 10 s of it on the screen') + unlike('the scenery after two ends', gets(log, 'scenery'), ['1']) + unlike('its road', gets(log, 'roadFiles'), [])
+    return bad + more + lacks(log, '[scenery] The moving road: left out, two runs ended within the first 10 s of it on the screen') + unlike('the scenery after two ends', gets(log, 'scenery'), ['1']) + unlike('its road', gets(log, 'roadFiles'), [])
 
 
 def road_wishes():
@@ -558,7 +558,7 @@ def road_wishes():
     def last():
         package('road-wishes', comfort_day_as0=SHEET, comfort_day_b=SHEET, eco_day_b=OTHER)
         log, bad, _ = app.unit('road-wishes', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --signal 13.6,wantsRoad,eco-day --signal 14.2,wantsRoad,comfort-day --signal 18,wantsRoad,eco-day --exit-after 21')
-        bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day']) + order(log, '[road] comfort-day: stopped after 1 sheets', '[road] comfort-day: 2 sheets, 1 of them were there')
+        bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day']) + order(log, '[road] comfort: stopped after 1 sheets', '[road] comfort: 2 sheets, 1 of them were there')
         return bad + unlike('the files', sorted(f.name for f in (app.data('road-wishes') / 'road').iterdir()), ['comfort-day-as0.bmp', 'comfort-day-b.bmp', 'eco-day-b.bmp'])
 
     def parked():
@@ -573,13 +573,13 @@ def road_wishes():
         for name, over in ('road-parked-early', '--signal 14,wantsRoad,'), ('road-hidden-early', '--state 14,2'):      # while the first of its two sheets is written
             package(name, comfort_day_as0=SHEET, comfort_day_b=SHEET)
             log, more, _ = app.unit(name, f'{ROLLS} --slow-sheet 3 --signal 13,wantsRoad,comfort-day {over} --exit-after 18')
-            bad += more + unlike(f'{name}, the road', lines_with(log, '[road]'), ['comfort-day: stopped after 1 sheets']) + unlike('its name on the page', gets(log, 'roadFiles'), []) + unlike('its marks', scenery_marks(name), [])
+            bad += more + unlike(f'{name}, the road', lines_with(log, '[road]'), ['comfort: stopped after 1 sheets']) + unlike('its name on the page', gets(log, 'roadFiles'), []) + unlike('its marks', scenery_marks(name), [])
         return bad
 
     def memory():
         package('road-memory', comfort_day_b=SHEET)
         log, more, _ = app.unit('road-memory', f'{ROLLS} --memory 12.5,70 --memory 16,69 --signal 13,wantsRoad,comfort-day --exit-after 18')
-        at = seconds(log, '[road] comfort-day: 1 sheets')
+        at = seconds(log, '[road] comfort: 1 sheets')
         return more + [f'with 70 % of the memory in use the road came at {at} s, not after 16'] * (not 16 <= at <= 17.5)
 
     def kept():
@@ -594,9 +594,9 @@ def road_wishes():
                 file.write_bytes(b'BM' + bytes(100))
                 os.utime(file, (written, written))
             log, more, _ = app.unit(name, f'{ROLLS} --free {free} --signal 13,wantsRoad,comfort-day --exit-after 15')
-            went = ['offroad-day', 'eco-day'] if left else ['offroad-day', 'eco-day', 'eco-dusk', 'eco-night', 'dynamic-day']
-            bad += more + unlike(f'{name}, the roads that went', re.findall(r'\[road\] (\S+) goes: comfort-day needs its room', log), went)
-            bad += lacks(log, '[road] comfort-day: 1 sheets, 0 of them were there') + unlike(f'{name}, the files', sorted(f.name for f in disk.iterdir()), sorted(f'{r}-b.bmp' for r in (*left, 'comfort-day')))
+            went = ['offroad', 'eco'] if left else ['offroad', 'eco', 'eco', 'eco', 'dynamic']
+            bad += more + unlike(f'{name}, the looks of the roads that went', re.findall(r'\[road\] One of (\S+) goes: one of comfort needs its room', log), went)
+            bad += lacks(log, '[road] comfort: 1 sheets, 0 of them were there') + unlike(f'{name}, the files', sorted(f.name for f in disk.iterdir()), sorted(f'{r}-b.bmp' for r in (*left, 'comfort-day')))
         return bad
 
     def ahead():
@@ -604,13 +604,13 @@ def road_wishes():
         and the weather, and then the road that the page wants is there within a second. Without a position none: a garage is dark by day too"""
         package('road-ahead', comfort_day_b=SHEET)
         log, bad, _ = app.unit('road-ahead', f'{BEHIND} --signal 3,roadAhead,..\\comfort --signal 3.2,roadAhead,comfort-day --exit-after 8')
-        bad += order(log, 'sim: a mark is put: asking-road', '[scenery] For the next drive, comfort-day: memory in use 50 % of 1024 MB', '[road] comfort-day: 1 sheets, 0 of them were there')
+        bad += order(log, 'sim: a mark is put: asking-unpack', '[scenery] For the next drive, comfort: memory in use 50 % of 1024 MB', '[road] comfort: 1 sheets, 0 of them were there')
         bad += unlike('what is said of the road, hidden', len(lines_with(log, '[road]')), 1) + unlike('its marks when it is done', scenery_marks('road-ahead'), []) + unlike('what the page has, hidden', gets(log, 'scenery') + gets(log, 'roadFiles'), [])
         bad += unlike('names that are none', log.count('[scenery] The page names a road for the next drive that has no road\'s name'), 1)
         log, more, _ = app.unit('road-ahead', f'{ROLLS} --signal 3,roadAhead,comfort-day --signal 14,wantsRoad,comfort-day --exit-after 16')
-        bad += more + order(log, '[scenery] The pictures: 10 s on the screen', 'sim: a mark is put: asking-weather', '[weather] state', '[scenery] For the next drive, comfort-day', '[road] comfort-day: 1 sheets, 1 of them were there',
-                            '[scenery] The page wants comfort-day', '[road] comfort-day: 1 sheets, 1 of them were there', f'main.qml gets roadFiles {ROADS}comfort-day\n')
-        came = seconds(log, '[scenery] The page has comfort-day')
+        bad += more + order(log, '[scenery] The pictures: 10 s on the screen', 'sim: a mark is put: asking-weather', '[weather] state', '[scenery] For the next drive, comfort:', '[road] comfort: 1 sheets, 1 of them were there',
+                            '[scenery] The page wants comfort:', '[road] comfort: 1 sheets, 1 of them were there', f'main.qml gets roadFiles {ROADS}comfort-day\n')
+        came = seconds(log, '[scenery] The page has comfort:')
         package('road-ahead-nowhere', comfort_night_b=SHEET)
         nowhere, more, _ = app.unit('road-ahead-nowhere', '--state 0.1,2 --signal 3,roadAhead,comfort-night --exit-after 36')      # nobody waits for the position any more after 30 s
         bad += more + unlike('what is said of a road without a position', lines_with(nowhere, '[road]') + lines_with(nowhere, '[scenery] For the next drive'), [])
@@ -621,22 +621,22 @@ def road_wishes():
         package('road-ahead-shown', comfort_day_as0=SHEET, comfort_day_b=SHEET)
         log, bad, _ = app.unit('road-ahead-shown', f'{BEHIND} --slow-sheet 4 --signal 3,roadAhead,comfort-day --state 4,3 --exit-after 9')
         at = seconds(log, '[scenery] Up to step 1')
-        bad += [f'the pictures came at {at} s, not within a second of 4'] * (not 4 <= at <= 5) + unlike('what is said of the road', lines_with(log, '[road]'), ['comfort-day: stopped after 1 sheets'])
+        bad += [f'the pictures came at {at} s, not within a second of 4'] * (not 4 <= at <= 5) + unlike('what is said of the road', lines_with(log, '[road]'), ['comfort: stopped after 1 sheets'])
         return bad + unlike('the marks', scenery_marks('road-ahead-shown'), ['asking-pictures'])
 
     def ahead_wish():
         """a road that the page wants now goes before one for the next drive"""
         package('road-ahead-wish', comfort_day_b=SHEET, eco_day_as0=SHEET, eco_day_b=SHEET)
         log, bad, _ = app.unit('road-ahead-wish', f'{ROLLS} --slow-sheet 3 --signal 12.8,roadAhead,eco-day --signal 13.6,wantsRoad,comfort-day --exit-after 18')
-        bad += unlike('what is said of the roads', [t.split(',')[0] for t in lines_with(log, '[road]')], ['eco-day: stopped after 1 sheets', 'comfort-day: 1 sheets'])
+        bad += unlike('what is said of the roads', [t.split(',')[0] for t in lines_with(log, '[road]')], ['eco: stopped after 1 sheets', 'comfort: 1 sheets'])
         return bad + unlike('the road on the page', gets(log, 'roadFiles'), [ROADS + 'comfort-day'])
 
     def ahead_memory():
         """ahead of the drive only below 70 % of the memory in use, and no further from 85 %"""
         package('road-ahead-memory', comfort_day_as0=SHEET, comfort_day_b=SHEET)
         log, bad, _ = app.unit('road-ahead-memory', f'{BEHIND} --memory 0,70 --memory 5,69 --memory 6,85 --memory 12,50 --slow-sheet 3 --signal 3,roadAhead,comfort-day --exit-after 14')
-        bad += unlike('what is said of the road', [t.split(',')[0] for t in lines_with(log, '[road]')], ['comfort-day: stopped after 1 sheets', 'comfort-day: 2 sheets'])
-        stopped, whole = seconds(log, '[road] comfort-day: stopped'), seconds(log, '[road] comfort-day: 2 sheets, 1 of them were there')
+        bad += unlike('what is said of the road', [t.split(',')[0] for t in lines_with(log, '[road]')], ['comfort: stopped after 1 sheets', 'comfort: 2 sheets'])
+        stopped, whole = seconds(log, '[road] comfort: stopped'), seconds(log, '[road] comfort: 2 sheets, 1 of them were there')
         return bad + [f'it stopped at {stopped} s and was whole at {whole} s, not from 8 to 9 and from 12 to 13'] * (not (8 <= stopped <= 9 and 12 <= whole <= 13))
 
     def ahead_off():
@@ -646,27 +646,41 @@ def road_wishes():
         for slow, files, again in ('5,2', ['as0'], False), ('5,2', ['as0', 'b'], False), ('5,1', ['as0', 'b'], True):
             log, more, _ = app.unit('road-ahead-off', f'{BEHIND} --slow-sheet {slow} --signal 3,roadAhead,comfort-day --exit-after 6')
             bad += more + unlike('the sheets after an end', sorted(f.name for f in (disk / 'road').glob('*.bmp')), [f'comfort-day-{s}.bmp' for s in files])
-            mark = disk / 'asking-road'
+            mark = disk / 'asking-unpack'
             bad += unlike(f'the mark is there, and says that two runs in a row ended under it, with {files} written', (mark.exists(), mark.exists() and mark.read_bytes().endswith(b'+')), (True, again))
         log, more, _ = app.unit('road-ahead-off', f'{BEHIND} --signal 3,roadAhead,comfort-day --exit-after 6')
-        return bad + more + lacks(log, '[scenery] The moving road: left out, two runs ended while it was unpacked, or within the first 10 s of it on the screen') + unlike('what is said of the road', lines_with(log, '[road]'), [])
+        return bad + more + lacks(log, '[scenery] The moving road: left out, two runs ended while it was unpacked') + unlike('what is said of the road', lines_with(log, '[road]'), [])
+
+    def ended():
+        """the app ends within the first 10 s of the road on the screen, in run after run: that counts, whatever the second run unpacks before. The road of the next drive in one, another road in the other"""
+        bad = []
+        for name, second in ('road-ended-ahead', '--signal 3,roadAhead,comfort-day --signal 14.5,wantsRoad,comfort-day'), ('road-ended-other', '--slow-sheet 1,2 --signal 14.5,wantsRoad,eco-day'):      # its first sheet is there a second before the other
+            package(name, comfort_day_b=SHEET, eco_day_as0=SHEET, eco_day_b=SHEET)
+            for wishes, twice in ('--signal 14.5,wantsRoad,comfort-day', False), (second, True):
+                log, more, _ = app.unit(name, f'{ROLLS} {wishes} --exit-after 18')
+                mark = app.data(name) / 'asking-road'
+                bad += more + unlike(f'{name}, the road on the page', gets(log, 'roadFiles'), [ROADS + wishes.rsplit(',')[-1]])
+                bad += unlike(f'{name}, the marks, and whether two runs in a row ended so', (scenery_marks(name), mark.exists() and mark.read_bytes().endswith(b'+')), (['asking-road'], twice))
+            log, more, _ = app.unit(name, f'{ROLLS} {second} --exit-after 16')
+            bad += more + lacks(log, '[scenery] The moving road: left out, two runs ended within the first 10 s of it on the screen') + unlike(f'{name}, the road after two ends', gets(log, 'roadFiles'), [])
+        return bad
 
     def ahead_held():
         """the road that the page has stays on the disk when another is unpacked for the next drive, however little room there is"""
         package('road-ahead-held', comfort_day_b=SHEET, eco_day_b=SHEET)
         log, bad, _ = app.unit('road-ahead-held', f'{ROLLS} --free 659 --signal 13,wantsRoad,comfort-day --signal 25.5,wantsRoad, --signal 26,roadAhead,eco-day --exit-after 28')
-        bad += lacks(log, '[scenery] The moving road: 10 s on the screen', '[road] eco-day: 1 sheets, 0 of them were there') + unlike('the road on the page', gets(log, 'roadFiles'), [ROADS + 'comfort-day'])
+        bad += lacks(log, '[scenery] The moving road: 10 s on the screen', '[road] eco: 1 sheets, 0 of them were there') + unlike('the road on the page', gets(log, 'roadFiles'), [ROADS + 'comfort-day'])
         return bad + unlike('the files', sorted(f.name for f in (app.data('road-ahead-held') / 'road').iterdir()), ['comfort-day-b.bmp', 'eco-day-b.bmp'])
 
     def times():
         package('road-times', comfort_day_b=SHEET)
         log, more, _ = app.unit('road-times', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --exit-after 17')
-        m = re.search(r'\[road\] comfort-day: 1 sheets, 0 of them were there, (\d+) ms: (\d+) to read, (\d+) to decode, (\d+) to write, (\d+) to flush$', log, re.M)
+        m = re.search(r'\[road\] comfort: 1 sheets, 0 of them were there, (\d+) ms: (\d+) to read, (\d+) to decode, (\d+) to write, (\d+) to flush$', log, re.M)
         if not m: return more + ['the road\'s line does not say where its time went: ' + '; '.join(lines_with(log, '[road]'))]
         whole, read, decode, write, flush = map(int, m.groups())
         return more + [f'of {whole} ms: {read} to read, {decode} to decode, {write} to write, {flush} to flush, with a write that took 2000'] * (not (2000 <= write <= 2600 and read + decode + flush <= 400 and write <= whole <= write + 600))
 
-    return side_by_side(last, parked, early, memory, kept, times, ahead, ahead_shown, ahead_wish, ahead_memory, ahead_off, ahead_held)
+    return side_by_side(last, parked, early, memory, kept, times, ahead, ahead_shown, ahead_wish, ahead_memory, ahead_off, ended, ahead_held)
 
 
 def road_broken():
@@ -677,14 +691,14 @@ def road_broken():
     log, bad, _ = app.unit('road-broken', f'{ROLLS} --signal 13,wantsRoad,comfort-day --signal 14,wantsRoad,eco-day --signal 15,wantsRoad,dynamic-day --signal 16,wantsRoad,offroad-day --exit-after 18')
     said = [t for t in lines_with(log, '[road]')]
     none = 'is no JPEG of at most 2048 points a side, or the memory is not there'
-    want = [t for r in ('comfort-day', 'eco-day', 'dynamic-day') for t in (f'{r}-b {none}', f'{r}: it cannot be had, after 0 sheets')] + ['offroad-day: it cannot be had, after 0 sheets']
+    want = [t for look in ('comfort', 'eco', 'dynamic') for t in (f'a sheet of {look} {none}', f'{look}: it cannot be had, after 0 sheets')] + ['offroad: it cannot be had, after 0 sheets']
     bad += unlike('what is said of them', said, want) + unlike('the roads', gets(log, 'roadFiles'), []) + unlike('the marks', scenery_marks('road-broken'), []) + lacks(log, '--exit-after reached')
     package('road-full', comfort_day_b=SHEET)
     log, more, _ = app.unit('road-full', f'{ROLLS} --slow-sheet 2 --full-at 14 --signal 13,wantsRoad,comfort-day --exit-after 18')
-    bad += more + unlike('what is said on a full disk', lines_with(log, '[road]'), ['comfort-day-b cannot be written: error 112', 'comfort-day: it cannot be had, after 0 sheets'])
+    bad += more + unlike('what is said on a full disk', lines_with(log, '[road]'), ['a sheet of comfort cannot be written: error 112', 'comfort: it cannot be had, after 0 sheets'])
     bad += unlike('the files', list((app.data('road-full') / 'road').iterdir()), []) + unlike('the roads on a full disk', gets(log, 'roadFiles'), []) + lacks(log, '--exit-after reached')
     log, more, _ = app.unit('road-none', f'{BEHIND} --signal 3,roadAhead,offroad-day --exit-after 6')      # hidden, for the next drive: tried once too
-    return bad + more + unlike('what is said of a road that is not there', lines_with(log, '[road]'), ['offroad-day: it cannot be had, after 0 sheets']) + unlike('its marks', scenery_marks('road-none'), [])
+    return bad + more + unlike('what is said of a road that is not there', lines_with(log, '[road]'), ['offroad: it cannot be had, after 0 sheets']) + unlike('its marks', scenery_marks('road-none'), [])
 
 
 def lines_with(log, tag):

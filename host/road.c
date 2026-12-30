@@ -33,6 +33,13 @@ int road_name(const wchar_t *text, int length, RoadName *to)
 
 int road_same(const RoadName *a, const RoadName *b) { return !memcmp(a, b, sizeof *a); }
 
+RoadName road_told(const RoadName *name)
+{
+  RoadName look = { L"" };
+  for (int i = 0; name->text[i] && name->text[i] != '-'; i++) look.text[i] = name->text[i];
+  return look;
+}
+
 void road_files(const RoadName *name, wchar_t to[320])
 {
   wsprintfW(to, L"%sdata\\road\\%s", tile_base(), name->text);
@@ -118,12 +125,12 @@ static int unpack_sheet(const WIN32_FIND_DATAW *file, int *there)
   DWORD bytes = 0, at = GetTickCount();
   int n = (int)ihu_wcslen(file->cFileName) - 4;          /* without ".jpg" */
   Picture p;
-  if (n >= NAME_MOST || file->nFileSizeHigh || file->nFileSizeLow > JPEG_MOST) { ihu_log(L"[road] a sheet of %s is too large", job.text); return 0; }
+  if (n >= NAME_MOST || file->nFileSizeHigh || file->nFileSizeLow > JPEG_MOST) { ihu_log(L"[road] a sheet of %s is too large", road_told(&job).text); return 0; }
   memcpy(name, file->cFileName, n * sizeof *name);
   name[n] = 0;
   wsprintfW(path, L"%sqml\\run\\%s", tile_dir(), file->cFileName);
   BYTE *jpeg = ihu_read_file(path, &bytes);
-  if (!jpeg) { ihu_log(L"[road] %s cannot be read: error %u", name, GetLastError()); return 0; }
+  if (!jpeg) { ihu_log(L"[road] a sheet of %s cannot be read: error %u", road_told(&job).text, GetLastError()); return 0; }
   DWORD print = print_of(jpeg, bytes);
   took.read += since(&at);
   wsprintfW(path, L"%sdata\\road\\%s.bmp", tile_base(), name);
@@ -132,12 +139,12 @@ static int unpack_sheet(const WIN32_FIND_DATAW *file, int *there)
   int ok = jpeg_read(jpeg, bytes, &p);
   took.decode += since(&at);
   ihu_free(jpeg);
-  if (!ok) { ihu_log(L"[road] %s is no JPEG of at most %d points a side, or the memory is not there", name, JPEG_SIDE); return 0; }
+  if (!ok) { ihu_log(L"[road] a sheet of %s is no JPEG of at most %d points a side, or the memory is not there", road_told(&job).text, JPEG_SIDE); return 0; }
   int (*move)(const wchar_t *, const wchar_t *) = (int (*)(const wchar_t *, const wchar_t *))core(L"MoveFileW");
   wsprintfW(part, L"%sdata\\road\\part", tile_base());
   ok = write_bitmap(part, &p, print);
   if (ok) { DeleteFileW(path); ok = move && move(part, path); }
-  if (!ok) ihu_log(L"[road] %s cannot be written: error %u", name, GetLastError());
+  if (!ok) ihu_log(L"[road] a sheet of %s cannot be written: error %u", road_told(&job).text, GetLastError());
   else __atomic_add_fetch(&written, 1, __ATOMIC_RELAXED);
   jpeg_free(&p);
   return ok;
@@ -211,7 +218,7 @@ static void make_room(void)                              /* for the job's road: 
     if (first < 0) return;
     goes = others[first].road;
     each_file(clear);
-    ihu_log(L"[road] %s goes: %s needs its room", goes.text, job.text);
+    ihu_log(L"[road] One of %s goes: one of %s needs its room", road_told(&goes).text, road_told(&job).text);
     others[first] = others[--many];
   }
 }
@@ -236,9 +243,9 @@ static DWORD unpack(void *unused)
     FindClose(h);
   }
   ok = ok && sheets;
-  if (ok) ihu_log(L"[road] %s: %d sheets, %d of them were there, %u ms: %u to read, %u to decode, %u to write, %u to flush", job.text, sheets, there, GetTickCount() - began,
+  if (ok) ihu_log(L"[road] %s: %d sheets, %d of them were there, %u ms: %u to read, %u to decode, %u to write, %u to flush", road_told(&job).text, sheets, there, GetTickCount() - began,
                   took.read, took.decode, took.write, took.flush);
-  else ihu_log(L"[road] %s: %s after %d sheets", job.text, stopped ? L"stopped" : L"it cannot be had,", sheets);
+  else ihu_log(L"[road] %s: %s after %d sheets", road_told(&job).text, stopped ? L"stopped" : L"it cannot be had,", sheets);
   __atomic_store_n(&state, ok ? ROAD_READY : stopped ? ROAD_STOPPED : ROAD_FAILED, __ATOMIC_RELEASE);
   return 0;
 }

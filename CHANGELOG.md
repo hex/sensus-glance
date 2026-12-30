@@ -11,13 +11,13 @@ Each version says what it was tried on: a car with its IHU version, or the simul
 - The car's own speed also counts once the car has gone 1500 m and the way by its numbers fits the way by the position. A short drive through a city, where no speed stays the same for six seconds, gets it that way.
 - While the car's own number is 0, the page shows 0, also before its other numbers count. This holds once the car has given a number other than 0, and not while five positions in a row give 20 km/h or more.
 - The app keeps in `data/told` that the car has given a number other than 0, and that its numbers fit, each as a yes or a no. The next run of the same version has both from the car's first number on.
-- A new line in the log, `[motion] Its way is 101 % of the position's`, says how the two ways compare after 1500 m. One log of such a drive shows whether the car's numbers are km/h. It has no speed, way or heading.
-- **Last km** instead of **Now** for the fuel use. In the first car the number changed about once a kilometre, so it is not the use of the moment. In the Polestar look each bar is a kilometre.
+- A new line in the log, `[motion] Its way is 101 % of the position's`, says how the two ways compare after 1500 m. One log of such a drive shows whether the car's numbers are km/h. It has no speed, way or heading, but the times in the log tell the mean speed until then.
+- **Last km** instead of **Now** for the fuel use. On a short drive the first car gave two numbers, about a kilometre apart, so it is not the use of the moment. In the Polestar look each bar is such a number.
 - The car in the picture has its lamps on when the real car finds it dark, in a garage by day too. The app looked for this in the wrong number before.
 - The road of the next drive is unpacked before the car drives, while the app is hidden or the car is parked, so that it moves as soon as the drive begins. In one XC40 with an IHU 3.2 the road of 2026.12.2 stood still for most of the first minute. Simulator only.
-- The disk keeps the four roads unpacked last, some 210 MB, and one alone when less than 660 MB are free. Before, every change of the light, the weather or the look unpacked a road again.
+- The disk keeps the four roads unpacked last, some 210 MB, and fewer while less than 660 MB are free. Before, every change of the light, the weather or the look unpacked a road again.
 - A car that is switched off while a road is unpacked counts against the moving road only when two runs in a row end so and the second has unpacked no picture.
-- The `[road]` line of the log says how long reading, unpacking, writing and waiting for the disk took.
+- The `[road]` line of the log says how long reading, unpacking, writing and waiting for the disk took. The log has only the look of a road now, not its hour or weather: the time of dusk tells where the car is.
 
 ## 2026.12.4
 

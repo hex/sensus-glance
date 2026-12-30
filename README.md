@@ -18,7 +18,7 @@ This version is there to answer three questions about one car: which values does
 
 ## Install
 
-You need [Homebrew](https://github.com/aaayd/SPAppstore) on the unit, an IHU 3.2, and about 500 MB of free space there. The download is about 170 MB. Later the app writes the pictures of up to four roads beside it, some 210 MB, but only while 660 MB of the disk are free: [the road ahead](#the-road-ahead). Do this while parked:
+You need [Homebrew](https://github.com/aaayd/SPAppstore) on the unit, an IHU 3.2, and about 500 MB of free space there. The download is about 170 MB. Later the app writes the pictures of up to four roads beside it, some 210 MB, and fewer while less than 660 MB of the disk are free: [the road ahead](#the-road-ahead). Do this while parked:
 
 1. In Homebrew, open **Repositories**, tap **Add repository** and type `hex/sensus-glance`. **Discover**, on the same tab, lists it too.
 2. Install **Glance** from the **Apps** tab.
@@ -68,7 +68,7 @@ The round button at the top right of the full screen opens the sheet. **Overview
 
 Choose the colour of the car in the sheet, under **Appearance**: White, Blue, Graphite or Sage. White is the car of the pictures. The others lie over it and are not Volvo's exact paints.
 
-**Last km** is the fuel use of the last kilometre. In one XC40 with an IHU 3.2 the car gave a new number about once a kilometre, and none in the first one. An app has no known way to the use of the moment. **Average** is an average of the car, but not the one that the driver display shows for the trip.
+**Last km** is most likely the fuel use of the last kilometre: on one short drive an XC40 with an IHU 3.2 gave two numbers, about a kilometre apart, and none before them. An app has no known way to the use of the moment. **Average** is an average of the car, but not the one that the driver display shows for the trip.
 
 The app keeps your choice. It does not follow the car's own drive mode, which it does not know. Nothing gives it the turbo pressure or the temperatures of the coolant and the gearbox yet. Two owners of an IHU 3.2 report that the car's gateway closes every connection from the unit, so the app does not ask the engine.
 
@@ -88,11 +88,11 @@ From 85 % on, the app goes back one step and waits at least a minute before it t
 
 The package has the pictures of each moving road packed, and the app unpacks them on the unit's disk before the road can move. In one XC40 with an IHU 3.2 that took most of a minute with 2026.12.2, and it began only when the car drove, so the road stood still at the start of the drive.
 
-Now the app unpacks the road that the next drive needs before the car drives: the one of the look you chose, of the hour and of the weather. It does so while it is hidden behind another app, and on the screen while the car is parked. On the screen it waits until the pictures have stood for ten seconds and the weather has been asked once. It starts only below 70 % of the memory in use, and stops from 85 % on. It needs the position, which gives the hour by the sun. The car's own word for the dark is not enough, because a garage is dark by day too. Without a position nothing is unpacked ahead. Behind another app it does not ask for the weather and takes the sky for clear.
+Now the app unpacks the road that the next drive needs before the car drives: the one of the look you chose, of the hour and of the weather. It does so while it is hidden behind another app, and on the screen while the car is parked. On the screen it waits until the pictures have stood for ten seconds and the weather has been asked once. It starts only below 70 % of the memory in use, and stops from 85 % on. It needs the position, which gives the hour by the sun. The car's own word for the dark is not enough, because a garage is dark by day too. Without a position nothing is unpacked ahead. Behind another app it does not ask for the weather: it goes by the last answer for up to two hours, and without one it takes the sky for clear.
 
 A road that the page wants at this moment goes first. If another one is being unpacked then, that ends after the picture in hand, which can take some seconds.
 
-The disk keeps four unpacked roads at most, some 52 MB each. When a fifth needs room, the one that was unpacked first goes, but never the one on the page. With less than 660 MB free, or when the unit does not say how much is free, the disk keeps one road and the one on the page. That leaves the 564 MB that Homebrew wants for an update of this app from a stick.
+The disk keeps four unpacked roads at most, some 52 MB each. When a fifth needs room, the one that was unpacked first goes, but never the one on the page. With less than 660 MB free more of them go, one after the other, until that much is free or no other is left. All of them go when the unit does not say how much is free. Homebrew wants 564 MB free for an update of this app from a stick, and 660 MB leave that beside one more road. The app always unpacks the road that it needs, so on a disk that is nearly full less can be left.
 
 All of this is simulator only. The `[road]` line of the log says how long the unpacking took in a car and where the time went.
 
@@ -108,9 +108,9 @@ So the app also compares how far the car went. It adds up the car's own numbers 
 
 While the car's own number is 0, the page shows 0, also before its other numbers count: 0 is 0 in every unit. This holds once the car has given a number other than 0, because a unit that never fills the number in would say 0 for ever. It does not hold while five positions in a row give 20 km/h or more. There is no heading beside such a 0.
 
-The app keeps two facts in `data/told`, each as a yes or a no: that the car has given a number other than 0, and that its numbers fit the position. The next run has both from the car's first number on. When the position contradicts the numbers five times in a row, as above, the file says so too. Another version of the app begins without them. The file never has the speed, the way or the heading.
+The app keeps two facts in `data/told`, each as a yes or a no: that the car has given a number other than 0, and that its numbers fit the position. The next run has both from the car's first number on. When the position contradicts the numbers five times in a row, as above, the file says so too. The way alone does not take back that they fit. Another version of the app begins without them. The file never has the speed, the way or the heading.
 
-When the car's own numbers stop coming, the position takes over after three seconds. If the car stood at that moment, it counts as driving again only when the position gives 5 km/h or more, six seconds after the last number at the earliest, because the position comes late and that of a parked car wanders a little. The car's own direction is on the page at any speed, also while the car stands. The position gives a heading only from 5 km/h on. Without any position in a run there is no speed, because nothing could check the car's own. That is so even when an earlier run found that they fit: the app asks for the car's own speed only once a position has come.
+When the car's own numbers stop coming, the position takes over after three seconds. If they fitted and the car stood at that moment, it counts as driving again only when the position gives 5 km/h or more, six seconds after the last number at the earliest, because the position comes late and that of a parked car wanders a little. The car's own direction is on the page at any speed, also while the car stands. The position gives a heading only from 5 km/h on. Without any position in a run there is no speed, because nothing could check the car's own. That is so even when an earlier run found that they fit: the app asks for the car's own speed only once a position has come.
 
 ## The weather
 
@@ -151,16 +151,16 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 | `[touch] full screen, the page: openSheet pressed` | what on the page has the finger, and `tapped` once the finger has left it on the same control: without that line it was moved away or taken back. `nothing at 300,500`: no control is at this place of the screen. For a finger beside the open tile the log does not say where it was. This line can come twice for one finger |
 | `[touch] open tile: no more lines of this kind in this run` | 100 lines are the most in a run, for the open tile and for the full screen by themselves |
 | `[motion] It comes and fits the position` | the page has [the car's own speed](#the-speed) from now on: it has fitted the position, in this run or in one before it. `It comes`: it has not fitted yet, or no longer does. `Nothing of use for 3 s`: it has stopped, or gives numbers that no car has. After both the speed is that of the position |
-| `[motion] Its way is 101 % of the position's` | how far the car went by its own numbers, as a share of how far it went by the position, once that is 1500 m. Near 100 the numbers are km/h, near 62 miles, near 54 knots, near 28 metres a second. `: no fit` and `, but its direction is another` say why they do not count. The line comes once in a run, and once more if they fit only later. It has neither way |
+| `[motion] Its way is 101 % of the position's` | how far the car went by its own numbers, as a share of how far it went by the position, once that is 1500 m. Near 100 the numbers are km/h, near 62 miles, near 54 knots, near 28 metres a second. With `: no fit` or `, but its direction is another` the way does not make them count. If they fitted before, they still count, until the position contradicts them as in [The speed](#the-speed). The line comes once in a run, and once more if they fit only later. It has neither way, but it comes when the position's way reaches 1500 m, so the times in the log tell the mean speed until then |
 | `[weather] the unit's leave: given, 0` | what the unit said when the app asked it to let the weather through, and its own number for it. After `no word in 2 s` the app tries all the same |
 | `[weather] the unit's firewall: open for this app` | the connection was blocked, and the app has added its rule. `refused` or `cannot be asked`: there is none, with the step that failed and the unit's number for it |
 | `[weather] state 7, error 0, status 200, 900 ms` | how a request ended: the state from [the table above](#the-weather), the error, the server's status, and how long it took |
 | `[scenery] Up to step 1: memory in use 52 % of 1024 MB` | the page has its pictures (step 1), or may move the road (step 2). `waits` and `Back to step`: too much memory is in use |
 | `[scenery] The pictures: 10 s on the screen, ...` | they have stood, and their mark is gone. `The moving road` has the same line |
-| `[scenery] For the next drive, comfort-day: ...` | the app begins to unpack [the road ahead](#the-road-ahead). `The page wants comfort-day`: the car drives and the road is needed now |
+| `[scenery] For the next drive, comfort: ...` | the app begins to unpack [the road ahead](#the-road-ahead), one of the Comfort look. The log does not say for which hour or weather, because the time of dusk tells where the car is. `The page wants comfort`: the car drives and the road is needed now |
 | `[scenery] 24 frames a second while the road moves: ...` | how smooth the road is, every ten seconds that it moves |
-| `[road] comfort-day: 6 sheets, 0 of them were there, 900 ms: 40 to read, 500 to decode, 250 to write, 90 to flush` | the app has unpacked the pictures of one road, how long that took, and how much of it went into reading the packed pictures, unpacking them, writing the bitmaps and waiting until the disk has them |
-| `[road] eco-day goes: comfort-day needs its room` | the disk keeps the bitmaps of four roads at most, and of one alone when less than 660 MB are free. The one that was unpacked first goes first |
+| `[road] comfort: 6 sheets, 0 of them were there, 900 ms: 40 to read, 500 to decode, 250 to write, 90 to flush` | the app has unpacked the pictures of one road, how long that took, and how much of it went into reading the packed pictures, unpacking them, writing the bitmaps and waiting until the disk has them |
+| `[road] One of eco goes: one of comfort needs its room` | the disk keeps the bitmaps of four roads at most, and of fewer while less than 660 MB are free. The one that was unpacked first goes first |
 | `[alive] hidden, 610 s after ...` | the app runs. It writes this every ten seconds, also behind CarPlay |
 | `[alive] The app was stopped for 62 s` | the unit held the app and let it go on |
 | `[alive] A call of the car has not come back for 30 s: the app ends` | a function of the unit did not answer, the page stood still, and the app ended itself |
@@ -187,7 +187,7 @@ The app asks for **the car's own speed** once a position has come. This source h
 
 **The pictures** and **the moving road** have a mark each, until they have been on the screen for ten seconds. The time that the page needs to load them does not count. If two runs in a row end before that, the next runs go without them, until you install another version.
 
-The road's mark is also there while a road is unpacked, on the drive or [ahead of it](#the-road-ahead), and goes when that is done. A car that is switched off meanwhile ends the run under the mark. So the app writes the mark anew after each picture that it has unpacked: two such runs in a row count only when the second one has unpacked no picture. What is unpacked is used again, so each run gets further. Two runs that end within the same picture still leave the moving road out.
+**Unpacking a road**, on the drive or [ahead of it](#the-road-ahead), has a mark until that is done. If two runs in a row end before that, the next runs go without the moving road. A car that is switched off meanwhile ends the run under the mark too. So the app writes the mark anew after each picture that it has unpacked: two such runs in a row count only when the second one has unpacked no picture. What is unpacked is used again, so each run gets further. Two runs that end within the same picture still leave the moving road out.
 
 What the marks do not catch:
 
