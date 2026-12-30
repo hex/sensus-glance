@@ -14,7 +14,6 @@ import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -33,7 +32,7 @@ for part in (ihu_app, ihu_logs, ihu_loop, ihu_trouble): part.SIM = HERE / 'car_s
 app = ihu_app.App(sys.argv[1], sys.argv[2], sys.argv[3:])
 
 
-AT_ONCE = threading.Semaphore(16)                                # runs of the simulator in this file: they mostly wait for its clock, but each needs memory
+AT_ONCE = threading.Semaphore(16)                                # runs of the simulator, but for those in the kit's loop, trouble and logs: they mostly wait for its clock, but each needs memory
 one_run = app.unit
 
 
@@ -1073,7 +1072,7 @@ def page_tile(p):
     for name in ('tileAllShut', *('tileMark' + m for m in marks)): press(p, name)
     p.expect('told to the program', p.told, [('allShut',), *(('marked', m) for m in marks)])
     p.told.clear()
-    click(p, 144, 880)                                         # between Door and Window
+    click(p, 144, 830)                                         # between Door and Window
     p.expect('told to the program by a finger beside the buttons', p.told, [])
     controls = [i for i in seen(p.find('tileSheet')) if is_a(i, 'QQuickMouseArea') and i.property('name')]
     p.expect('controls, and those of them that are in the banner', (len(controls), [i.property('name') for i in controls if i.mapToScene(i.boundingRect().topLeft()).y() < TILE[1]]), (8, []))
@@ -1394,11 +1393,13 @@ PAGES = {'page-drives': (page_words, page_drives, page_sheet, page_tabs), 'page-
 
 def page_apart(name):
     """that part of PAGES in a program of its own, for Qt wants the first thread of one, and with a package of its own, for page_torn takes a picture out of it"""
-    with tempfile.TemporaryDirectory(dir=app.out) as own:
-        pkg = shutil.copytree(app.pkg, Path(own) / 'pkg', copy_function=os.link)
-        p = subprocess.run([sys.executable, __file__, str(pkg), str(app.out / name), 'page'], env=os.environ | {'PAGE_PART': name}, capture_output=True, text=True, timeout=600)
+    pkg = app.out / f'{name}-package'                           # the same path in every run: Qt keeps the compiled page of each path
+    shutil.copytree(app.pkg, pkg, copy_function=os.link)
+    try: p = subprocess.run([sys.executable, __file__, str(pkg), str(app.out / name), 'page', f'here:{name}'], capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired: return ['it hangs']
+    finally: shutil.rmtree(pkg)
     said = p.stdout.splitlines()
-    if p.returncode or f'PASS  {name}' not in said: return [p.stdout + p.stderr]
+    if p.returncode or f'PASS  {name}' not in said: return [f'exit code {p.returncode}', p.stdout + p.stderr]
     said.remove(f'PASS  {name}')
     print(*said, p.stderr, sep='\n', end='', flush=True)
     return []
@@ -1406,8 +1407,8 @@ def page_apart(name):
 
 JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
                         'position': position, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile}
-part = os.environ.get('PAGE_PART')                                  # page_apart sets it
-if part: app.report({part: page(*PAGES[part])})
+here = [n for n in PAGES if f'here:{n}' in app.only]                 # page_apart asks for one like this
+if here: app.report({n: page(*PAGES[n]) for n in here})
 JOBS.update({n: lambda n=n: page_apart(n) for n in PAGES})
 JOBS = {n: job for n, job in JOBS.items() if not app.only or n in app.only or n in PAGES and 'page' in app.only}
 with ThreadPoolExecutor(len(JOBS) + 1) as pool:

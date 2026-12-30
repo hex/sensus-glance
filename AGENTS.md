@@ -39,7 +39,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 
 ```sh
 git submodule update --init      # once per clone
-make test                        # every line must say PASS, some 100 s; ONLY="page killed" for some, ONLY=page-tile for one of the four parts of the page; pictures in build/test
+make test                        # every part must say PASS, some 100 s; ONLY="page killed" for some, ONLY=page-tile for one of the four parts of the page; pictures in build/test
 make test KIT=../sensus-kit      # against a kit that is being changed
 make run                         # by hand in the simulator
 ```

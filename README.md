@@ -170,7 +170,7 @@ What the marks do not catch:
 Linux with clang, lld, llvm, make and uv; ImageMagick for the icons.
 
     git submodule update --init     once, for the kit
-    make test          builds, then runs it in the simulator: every line must say PASS
+    make test          builds, then runs it in the simulator: every part must say PASS
     make run           by hand in the simulator, which has no car: it prints PROBLEM where the app looks for one
     tests/car_sim.py build/pkg/glance.exe --id 0x9A      by hand, with a car
     make dist          dist/: the package as a zip
