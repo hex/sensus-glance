@@ -506,7 +506,7 @@ ROLLS = f'{DRIVES} --state 0.3,3'                               # the page may a
 
 def road():
     """the road that the page wants is unpacked into bitmaps that Qt reads, on trial until it has been on the screen for 10 s. What is whole and of the
-    same JPEG is used again, what is not is made anew, and another road takes its place. Two runs that end under its mark leave the road out, not the pictures"""
+    same JPEG is used again, what is not is made anew, and another road stays beside it. Two runs that end under its mark leave the road out, not the pictures"""
     disk = app.data('road') / 'road'
     files = lambda: sorted(f.name for f in disk.iterdir())
     package('road', comfort_day_as0=SHEET, comfort_day_b=OTHER, comfort_dayrain_b=OTHER, eco_day_b=OTHER)
@@ -515,7 +515,7 @@ def road():
     log, bad, _ = app.unit('road', f'{ROLLS} --frames 10 --signal 13,wantsRoad,comfort-day --exit-after 27')
     bad += order(log, 'main.qml gets scenery 2', 'sim: a mark is put: asking-road', '[road] comfort-day: 2 sheets, 0 of them were there', f'main.qml gets roadFiles {ROADS}comfort-day\n', '[scenery] The moving road: 10 s on the screen')
     rate = re.findall(r'\[scenery\] (\d+) frames a second while the road moves', log)
-    bad += unlike('the files', files(), ['comfort-day-as0.bmp', 'comfort-day-b.bmp']) + unlike('the marks', scenery_marks('road'), []) + ([] if len(rate) == 1 and 8 <= int(rate[0]) <= 11 else [f'frames a second: {rate}, not 10'])
+    bad += unlike('the files', files(), ['comfort-day-as0.bmp', 'comfort-day-b.bmp', 'comfort-dusk-b.bmp']) + unlike('the marks', scenery_marks('road'), []) + ([] if len(rate) == 1 and 8 <= int(rate[0]) <= 11 else [f'frames a second: {rate}, not 10'])
     bad += shows(disk / 'comfort-day-as0.bmp', *IN_CORNERS) + shows(disk / 'comfort-day-b.bmp', *IN_ONE)
     package('road', comfort_day_b=SHEET)                       # an update has another picture under the same name
     log, more, _ = app.unit('road', f'{ROLLS} --signal 13,wantsRoad,comfort-day --exit-after 15')
@@ -532,7 +532,7 @@ def road_wishes():
         package('road-wishes', comfort_day_as0=SHEET, comfort_day_b=SHEET, eco_day_b=OTHER)
         log, bad, _ = app.unit('road-wishes', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --signal 13.6,wantsRoad,eco-day --signal 14.2,wantsRoad,comfort-day --signal 18,wantsRoad,eco-day --exit-after 21')
         bad += unlike('the roads', gets(log, 'roadFiles'), [ROADS + 'comfort-day', '', ROADS + 'eco-day']) + order(log, '[road] comfort-day: stopped after 1 sheets', '[road] comfort-day: 2 sheets, 1 of them were there')
-        return bad + unlike('the files', sorted(f.name for f in (app.data('road-wishes') / 'road').iterdir()), ['eco-day-b.bmp'])
+        return bad + unlike('the files', sorted(f.name for f in (app.data('road-wishes') / 'road').iterdir()), ['comfort-day-as0.bmp', 'comfort-day-b.bmp', 'eco-day-b.bmp'])
 
     def parked():
         package('road-parked', comfort_day_b=SHEET)
@@ -555,6 +555,23 @@ def road_wishes():
         at = seconds(log, '[road] comfort-day: 1 sheets')
         return more + [f'with 70 % of the memory in use the road came at {at} s, not after 16'] * (not 16 <= at <= 17.5)
 
+    def kept():
+        """four roads at most, and the one that was written first goes first; with less than 660 MB free on the disk, none beside the one in hand"""
+        bad = []
+        for name, free, left in ('road-kept', 8000, ['dynamic-day', 'eco-dusk', 'eco-night']), ('road-kept-room', 660, ['dynamic-day', 'eco-dusk', 'eco-night']), ('road-kept-tight', 659, []):
+            package(name, comfort_day_b=SHEET)
+            disk = app.data(name) / 'road'
+            disk.mkdir(parents=True)
+            for sheet, written in ('offroad-day-a', 50), ('eco-day-b', 100), ('eco-dusk-b', 200), ('eco-night-b', 300), ('dynamic-day-b', 400), ('offroad-day-b', 500), ('part', 600), ('notes.txt', 700):
+                file = disk / (sheet if sheet in ('part', 'notes.txt') else sheet + '.bmp')      # two that are no sheet of a road
+                file.write_bytes(b'BM' + bytes(100))
+                os.utime(file, (written, written))
+            log, more, _ = app.unit(name, f'{ROLLS} --free {free} --signal 13,wantsRoad,comfort-day --exit-after 15')
+            went = ['offroad-day', 'eco-day'] if left else ['offroad-day', 'eco-day', 'eco-dusk', 'eco-night', 'dynamic-day']
+            bad += more + unlike(f'{name}, the roads that went', re.findall(r'\[road\] (\S+) goes: comfort-day needs its room', log), went)
+            bad += lacks(log, '[road] comfort-day: 1 sheets, 0 of them were there') + unlike(f'{name}, the files', sorted(f.name for f in disk.iterdir()), sorted(f'{r}-b.bmp' for r in (*left, 'comfort-day')))
+        return bad
+
     def times():
         package('road-times', comfort_day_b=SHEET)
         log, more, _ = app.unit('road-times', f'{ROLLS} --slow-sheet 2 --signal 13,wantsRoad,comfort-day --exit-after 17')
@@ -563,7 +580,7 @@ def road_wishes():
         whole, read, decode, write, flush = map(int, m.groups())
         return more + [f'of {whole} ms: {read} to read, {decode} to decode, {write} to write, {flush} to flush, with a write that took 2000'] * (not (2000 <= write <= 2600 and read + decode + flush <= 400 and write <= whole <= write + 600))
 
-    return side_by_side(last, parked, early, memory, times)
+    return side_by_side(last, parked, early, memory, kept, times)
 
 
 def road_broken():
