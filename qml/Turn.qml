@@ -19,9 +19,9 @@ Item {
             x: (side ? 856 : 306) * turn.k; y: 1003 * turn.k + (side ? turn.drop2 : turn.drop1); width: 108 * turn.k; height: 156 * turn.k
             Repeater { model: 2
                 Picture { property int nr: (Math.floor(turn.at) + index) % 16
-                    visible: turn.blur < 1; source: "wheel/" + turn.light + ".png"; opacity: index ? turn.at - Math.floor(turn.at) : 1
+                    visible: turn.blur < 1; name: "wheel/" + turn.light; opacity: index ? turn.at - Math.floor(turn.at) : 1
                     width: 1728 * turn.k; height: 312 * turn.k; x: -nr * tyre.width; y: -tyre.side * tyre.height } }
-            Picture { visible: turn.blur > 0; opacity: turn.blur; source: "wheel/" + turn.light + "-fast.png"
+            Picture { visible: turn.blur > 0; opacity: turn.blur; name: "wheel/" + turn.light + "-fast"
                 width: 432 * turn.k; height: 312 * turn.k; x: -(Math.floor(turn.at / 4) % 4) * tyre.width; y: -tyre.side * tyre.height }
         }
     }

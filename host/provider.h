@@ -3,4 +3,4 @@
 #pragma once
 void provider_begin(void);                               /* once, on Qt's thread, before the page asks for a picture. Under a mark: one run that ended there leaves it out */
 int provider_there(void);                                /* Qt has it */
-int provider_faults(void);                               /* how many pictures could not be had in this run. The page has a clear point in the place of each */
+int provider_faults(void);                               /* how many pictures could not be had in this run. The page has a clear point of 1 by 1 in the place of each */

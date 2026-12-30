@@ -802,8 +802,8 @@ def pictures():
 
 
 def pictures_broken():
-    """a pack that is not there, one with damaged bytes, and a name that no list has. Qt gets a clear point for each, never a null picture, whose address it
-    would write into the log. The page hears of each, the log has no name of a picture, a road or a pack, and the next picture comes"""
+    """a pack that is not there, one with damaged bytes, and a name that no list has. Qt gets a clear point for each, whose own size is 1 by 1 too, for the page goes by that; never a null
+    picture, whose address it would write into the log. The page hears of each, the log has no name of a picture, a road or a pack, and the next picture comes"""
     own, packs, webp, bad = picture_app('pictures-broken')
     if bad: return bad
     def on_the_disk(_):
@@ -811,7 +811,7 @@ def pictures_broken():
         fill(own.data('run') / 'pictures', {f'{still}.pack': b, f'{sky}.pack': broken(damaged)})
     asked = 'run/comfort-dusk-a', 'sky/capybara', 'run/comfort-dusk-a', 'img/quagga', 'img/quokka'
     with AT_ONCE: log, bad, root = own.unit('run', ' '.join(f'--picture {0.5 + 0.5 * i},{name}' for i, name in enumerate(asked)) + ' --exit-after 5', on_the_disk)
-    bad += unlike('the pictures', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 40 x 30, format 6', '1 x 1 of 44 x 30, format 6', '1 x 1 of 40 x 30, format 6', '1 x 1 of 1 x 1, format 6', '129 x 97 of 129 x 97, format 4'])
+    bad += unlike('the pictures', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 1 x 1, format 6'] * 4 + ['129 x 97 of 129 x 97, format 4'])
     bad += unlike('the points', [f.read_bytes() for f in sorted(root.parent.glob('picture-[0-3]'))], [bytes(4)] * 4) + unlike('what the page hears', gets(log, 'pictureFaults')[-1:], ['4'])
     bad += unlike('what the log says', lines_with(log, '[pictures] A picture '), ['cannot be read: error 2', 'cannot be decoded: error 3', 'cannot be read: error 2']) + lacks(log, '--exit-after reached')
     texts = [log, *(f.read_text() for f in root.rglob('*.log'))]
@@ -949,7 +949,7 @@ def packs_damaged():
     bad += unlike('what the log says', lines_with(log, '[packs]')[:2], ['4 of 5 packs are there', 'A pack on the disk is damaged, and goes'])
     with AT_ONCE: log, more, _ = own.unit('damaged', f'{FETCHES} answer --picture 1,img/numbat --picture 14,img/numbat --exit-after 16', lambda _: before('damaged'))
     bad += more + unlike('the packs that are fetched', sorted(fetched(log, packs)), [STILL, SNOW]) + unlike('the packs with a network', packs_there(own, 'damaged', files), sorted(files))
-    return bad + unlike('the picture before and after', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 129 x 97, format 6', '129 x 97 of 129 x 97, format 4'])
+    return bad + unlike('the picture before and after', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 1 x 1, format 6', '129 x 97 of 129 x 97, format 4'])
 
 
 def packs_stick():
@@ -1364,20 +1364,57 @@ def seen(item, whole=1.0):
 def is_a(item, kind): return item.inherits(kind)               # the page's own kinds too, such as Say, which is a QQuickText
 
 
+def gives_pictures(p):
+    """what host/provider.c does: image://glance/NAME is that picture of pictures/list.json, no larger than it is asked for. One of p.refused cannot be had: the page gets a clear point"""
+    from PySide6.QtCore import Qt, QUrl
+    from PySide6.QtGui import QImage
+    from PySide6.QtQml import QQmlComponent
+    from PySide6.QtQuick import QQuickImageProvider
+    p.refused, p.unlisted = set(), set()
+    asked = threading.Event()
+
+    class Pictures(QQuickImageProvider):
+        def __init__(self): super().__init__(QQuickImageProvider.Image, QQuickImageProvider.ForceAsynchronousImageLoading)
+
+        def requestImage(self, name, size, wanted):
+            asked.set()
+            if name not in LISTED: p.unlisted.add(name)
+            if name in p.refused or name not in LISTED:
+                im = QImage(1, 1, QImage.Format_ARGB32_Premultiplied)
+                im.fill(Qt.transparent)
+            else: im = QImage(str(next(f for end in ('png', 'jpg') if (f := PICTURES / f'{name}.{end}').exists())))
+            size.setWidth(im.width())
+            size.setHeight(im.height())
+            ratio = min(1, *(most / own for most, own in ((wanted.width(), im.width()), (wanted.height(), im.height())) if most > 0), 1)
+            return im if ratio == 1 else im.scaled(round(im.width() * ratio), round(im.height() * ratio), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+
+    p.view.engine().addImageProvider('glance', Pictures())
+    # Qt's reader asks for the provider's kind while it holds the lock of its queue. The first time PySide wants Python's lock for the answer, and the page's thread, which has that one, may wait for
+    # the queue: neither would go on. So the first picture comes while this thread sleeps
+    first = QQmlComponent(p.view.engine())
+    first.setData(b'import QtQuick 2.0\nImage { asynchronous: true; source: "image://glance/img/pool" }', QUrl())
+    image = first.create()
+    if not asked.wait(20): p.bad.append('Qt does not ask the provider')
+    image.deleteLater()
+
+
 def held(p):
-    """{picture: bytes} that the page has loaded or is loading: 4 bytes a point, a picture once in each size however many items show it"""
+    """{picture: bytes} that the page has loaded or is loading: 4 bytes a point, a picture once in each size however many items show it. One of the list has its name there, an icon its file"""
     found = {}
     for i in items(p.root):
         source = i.property('source') if is_a(i, 'QQuickImage') else None
         if source is not None and source.toString():
             size = i.property('sourceSize')
-            found.setdefault(source.toString().rsplit('/qml/', 1)[-1].rsplit('/road/', 1)[-1], set()).add((size.width(), size.height()))
+            found.setdefault(source.toString().rsplit('/qml/', 1)[-1].removeprefix('image://glance/'), set()).add((size.width(), size.height()))
     return {name: sum(w * h * 4 for w, h in sizes) for name, sizes in found.items()}
 
 
 def big(pictures): return {n: b for n, b in pictures.items() if not n.startswith('img/i-') and n not in ICONS}
 
 
+PICTURES = HERE.parent / 'qml'
+LIST = json.loads((HERE.parent / 'pictures/list.json').read_text())
+LISTED = {q['name']: LIST['packs'][q['pack']]['road'] for q in LIST['pictures']}      # the road whose sheet it is, '' for a still picture
 ICONS = {f'img/{n}{end}.png' for n in ('mark', 'more', 'close') for end in ('', '-l')}
 MODES, SCENES = ('comfort', 'eco', 'dynamic', 'offroad'), ('day', 'dusk', 'night', 'rainday', 'rainnight', 'snowday', 'snownight')
 SHEETS = ('a', 'b', 'as0', 'as1', 'bs0', 'bs1')                 # of one road
@@ -1644,7 +1681,7 @@ def page_tabs(p):
     p.expect('told to the program', p.told, [('allShut',), *(('marked', m) for m in marks)])
     fits(p, 'Diagnostics'); p.shot('sheet-diagnostics')
     press(p, 'tabAppearance')
-    stills = ['run/comfort-day-still.png', 'run/dynamic-night-still.png', 'run/eco-dusk-still.png', 'run/offroad-day-still.png']
+    stills = ['run/comfort-day-still', 'run/dynamic-night-still', 'run/eco-dusk-still', 'run/offroad-day-still']
     until(p, 'the four roads', lambda: roads() == stills and all(held(p).values()))
     p.expect('Diagnostics behind Appearance', front('allShut'), False)
     p.told.clear()
@@ -1754,8 +1791,8 @@ def fits(p, what):
 
 # ---- the pictures ----
 
-def cars(p): return sorted(n for n in held(p) if n.startswith('car/') and n != 'car/glass.png')
-def sheets(p): return sorted(n for n in held(p) if n.endswith('.bmp'))
+def cars(p): return sorted(n for n in held(p) if n.startswith('car/') and n != 'car/glass')
+def sheets(p): return sorted(n for n in held(p) if LISTED.get(n))
 
 
 def up(p, what, pictures, watch=None):
@@ -1764,16 +1801,6 @@ def up(p, what, pictures, watch=None):
     until(p, f'it is up, {what}', lambda: p.find('stage').property('up') == 1 and main() == sorted(pictures), 30, watch)
     p.expect(f'pictures, {what}', main(), sorted(pictures))
     p.expect(f'not loaded, {what}', [n for n, size in held(p).items() if not size], [])
-
-
-def unpack(p, road):
-    """what host/scenery.c does: the six sheets as bitmaps. The page gets the path as on the unit, without file:"""
-    from PySide6.QtGui import QImage
-    folder = p.out.resolve() / 'road'
-    folder.mkdir(exist_ok=True)
-    for s in SHEETS:
-        if not QImage(str(app.pkg / f'qml/run/{road}-{s}.jpg')).convertToFormat(QImage.Format_RGB888).save(str(folder / f'{road}-{s}.bmp')): p.bad.append(f'{road}-{s} does not unpack')
-    return str(folder / road)
 
 
 def page_pictures(p):
@@ -1786,8 +1813,8 @@ def page_pictures(p):
         if sum(now.values()) > most[0]: most[:] = [sum(now.values()), ', '.join(sorted(big(now)))]
         scenes = {re.sub(r'^img/above/.*', 'above', n) for n in now if re.match(r'car/\w+-|img/(p|low)-|img/above/', n)}
         if len(scenes) > 1: p.bad.append(f'at once: {scenes}')
-        roads = {n.rsplit('-', 1)[0] for n in now if n.endswith('.bmp')}
-        if len(roads) > 1 or roads and scenes and {f'car/{r}.png' for r in roads} != scenes: p.bad.append(f'the road {roads} with {scenes}')
+        roads = {LISTED[n] for n in now if LISTED.get(n)}
+        if len(roads) > 1 or roads and scenes and {f'car/{r}' for r in roads} != scenes: p.bad.append(f'the road {roads} with {scenes}')
     stands, ahead = [], []
     p.root.stands.connect(stands.append)
     p.root.roadAhead.connect(ahead.append)
@@ -1803,12 +1830,12 @@ def page_pictures(p):
     tell(p, scenery=1, paintIndex=1)                            # a colour, so that each scene paints its bodywork
     for hour, weather, scene in ('day', '', 'day'), ('', '', 'dusk'), ('night', 'clear', 'night'), ('day', 'rain', 'rainday'), ('dusk', 'rain', 'rainnight'), ('day', 'snow', 'snowday'), ('night', 'snow', 'snownight'):
         tell(p, hour=hour, weather=weather)
-        up(p, f'parked, {scene}', [f'img/p-{scene}.png'], watch)
-        if scene == 'dusk': until(p, 'birds at dusk', lambda: 'sky/bird.png' in held(p), 8, watch)
+        up(p, f'parked, {scene}', [f'img/p-{scene}'], watch)
+        if scene == 'dusk': until(p, 'birds at dusk', lambda: 'sky/bird' in held(p), 8, watch)
         p.shot(f'parked-{scene}')
     tell(p, hour='day', weather=''); p.place(*TILE)
-    up(p, 'parked by day, in the tile', ['img/p-day.png'], watch)
-    until(p, 'the pale ground of the headline', lambda: held(p).get('img/parked-title.png'), 5, watch)
+    up(p, 'parked by day, in the tile', ['img/p-day'], watch)
+    until(p, 'the pale ground of the headline', lambda: held(p).get('img/parked-title'), 5, watch)
     p.shot('tile-parked-day')
     p.place(*FULL)
     tell(p, hour='', weather='', partsState=2)
@@ -1816,50 +1843,49 @@ def page_pictures(p):
         name = 'Front left', 'Front right', 'Rear left', 'Rear right'
         tell(p, tyre1=2600, tyre2=2600, tyre3=2600, tyre4=2600, tyreRaw1=104, tyreRaw2=104, tyreRaw3=104, tyreRaw4=104)
         tell(p, **{f'tyre{corner + 1}': 2100, f'tyreRaw{corner + 1}': 84})
-        up(p, f'{name[corner]} low', [f'img/low-{corner}.png'], watch)
+        up(p, f'{name[corner]} low', [f'img/low-{corner}'], watch)
         comes(p, f'its pressure, {name[corner]}', lambda: text_of(p, 'lowPressure'), '2.1')
         p.expect(f'the others, {name[corner]}', [n[0] for n in numbers(p, 'fact')], [n for n in name if n != name[corner]])
         p.shot(f'low-{corner}')
     tell(p, tyre1=2200, tyre2=2600, tyre3=2100, tyre4=2150, tyreRaw1=88, tyreRaw2=104, tyreRaw3=84, tyreRaw4=86)
-    up(p, 'three low, the third the lowest', ['img/low-2.png'], watch)
+    up(p, 'three low, the third the lowest', ['img/low-2'], watch)
     comes(p, 'the lowest pressure of three', lambda: text_of(p, 'lowPressure'), '2.1')
     tell(p, tyre1=-1, tyre2=-1, tyre3=-1, tyre4=-1, tyreRaw1=-1, tyreRaw2=-1, tyreRaw3=-1, tyreRaw4=-1)
     p.expect('the pressure of a tyre that is no longer known, while its picture goes', text_of(p, 'lowPressure'), '2.1')
     for hour, weather, parts, ground in ('day', '', 0b1000011111, 'floor'), ('', '', 0b0111100000, 'floor'), ('day', 'snow', 0b0000010000, 'snow'), ('night', 'rain', 0b0000000100, 'floor'):
         tell(p, hour=hour, weather=weather, partsOpen=parts)
-        up(p, f'open, {hour} {weather}', [f'img/above/{ground}.png'], watch)
+        up(p, f'open, {hour} {weather}', [f'img/above/{ground}'], watch)
         p.wait(2000)
         p.shot(f'above-{hour or "dusk"}-{weather or "clear"}')
     tell(p, partsOpen=0, hour='', weather='')
-    up(p, 'shut again', ['img/p-dusk.png'], watch)
+    up(p, 'shut again', ['img/p-dusk'], watch)
 
     tell(p, speed=50, turbo=60, coolant=91, gearbox=84, outside=12, fuelNow=74, fuelAverage=86, heading=42, range=430)
     for mode in MODES:
         for scene in SCENES:
             tell(p, mode=mode, hour={'day': 'day', 'dusk': '', 'night': 'night'}.get(scene, 'day' if scene.endswith('day') else 'night'), weather=re.sub('day|night|dusk', '', scene))
-            up(p, f'{mode} {scene}', [f'car/{mode}-{scene}.png'], watch)
+            up(p, f'{mode} {scene}', [f'car/{mode}-{scene}'], watch)
             p.shot(f'road-{mode}-{scene}')
         tell(p, outside=-1)                                     # from the second look on it is cold
     # quick changes: the last one wins, and it comes up
     for mode in 'comfort', 'eco', 'dynamic', 'eco': tell(p, mode=mode, hour='', weather=''); p.wait(90)
-    up(p, 'after quick changes', ['car/eco-dusk.png'], watch)
+    up(p, 'after quick changes', ['car/eco-dusk'], watch)
     p.told.clear()
     p.expect('the program knows that the pictures are there', stands[-1:], [1])
 
     # ---- the moving road ----
     p.expect('the road, while only still pictures are allowed', p.told, [])
     tell(p, mode='comfort', hour='day')
-    up(p, 'comfort day', ['car/comfort-day.png'], watch)
+    up(p, 'comfort day', ['car/comfort-day'], watch)
     tell(p, scenery=2)
     p.expect('the road that is wanted', p.told, [('wantsRoad', 'comfort-day')])
-    comfort, offroad = unpack(p, 'comfort-day'), unpack(p, 'offroad-night')
-    tell(p, roadFiles=offroad)
+    tell(p, roadThere='offroad-night')
     p.wait(300)
-    p.expect("another road's files", sheets(p), [])
-    tell(p, roadFiles=comfort)
+    p.expect('the sheets of another road', sheets(p), [])
+    tell(p, roadThere='comfort-day')
     rolls = lambda: (scene := p.find('driving')) is not None and scene.property('rolls')
     until(p, 'the road rolls', rolls, 30, watch)
-    p.expect('its sheets', sheets(p), sorted(f'comfort-day-{s}.bmp' for s in SHEETS))
+    p.expect('its sheets', sheets(p), sorted(f'run/comfort-day-{s}' for s in SHEETS))
     at = p.find('driving').property('metres')
     p.wait(2000)
     p.expect('metres in 2 s at 50 km/h, more than 5', p.find('driving').property('metres') - at > 5, True)
@@ -1871,25 +1897,25 @@ def page_pictures(p):
     p.wait(300)
     p.expect('metres after the clock was set back, not less', scene.property('metres') >= at, True)
     tell(p, tyre1=2100, tyreRaw1=84, tyre3=2000, tyreRaw3=80)
-    until(p, 'the car can be looked through', lambda: 'wheel/hot.png' in held(p) and all(held(p).values()), 20, watch)
+    until(p, 'the car can be looked through', lambda: 'wheel/hot' in held(p) and all(held(p).values()), 20, watch)
     comes(p, 'the pressure on the road, the lowest of two', lambda: text_of(p, 'lowPressure'), '2.0')
     watch()
     p.shot('rolls-low')
     p.tap('openSheet'); p.wait(500); press(p, 'tabAppearance')        # the most that can be in memory: the road that rolls, the wheels behind the car, and the four cards
-    until(p, 'the four roads over the one that rolls', lambda: 'run/eco-dusk-still.png' in held(p) and all(held(p).values()), 20, watch)
+    until(p, 'the four roads over the one that rolls', lambda: 'run/eco-dusk-still' in held(p) and all(held(p).values()), 20, watch)
     p.tap('closeSheet')
     until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)), 5, watch)
     tell(p, tyre1=-1, tyreRaw1=-1, tyre3=-1, tyreRaw3=-1)
     p.told.clear()
     tell(p, mode='offroad', hour='night')
     p.expect('another road is wanted', (p.told[-1:], ahead[-1:]), ([('wantsRoad', 'offroad-night')], ['offroad-night']))
-    tell(p, roadFiles='')
-    up(p, 'off road at night', ['car/offroad-night.png'], watch)
-    p.expect('no sheets until they are unpacked', sheets(p), [])
-    tell(p, roadFiles=offroad)
+    tell(p, roadThere='')
+    up(p, 'off road at night', ['car/offroad-night'], watch)
+    p.expect('no sheets until the program has them', sheets(p), [])
+    tell(p, roadThere='offroad-night')
     until(p, 'the other road rolls', rolls, 30, watch)
     tell(p, scenery=1)
-    p.expect('back to still pictures', (sheets(p), cars(p), p.told[-1]), ([], ['car/offroad-night.png'], ('wantsRoad', '')))
+    p.expect('back to still pictures', (sheets(p), cars(p), p.told[-1]), ([], ['car/offroad-night'], ('wantsRoad', '')))
     tell(p, scenery=2)
     until(p, 'the road rolls again', rolls, 30, watch)
     p.place(*HIDDEN)
@@ -1898,11 +1924,11 @@ def page_pictures(p):
     p.expect('the program knows that they are gone', stands[-1:], [0])
     p.expect('the road behind another app, and that of the next drive', (p.told[-1], ahead[-1]), (('wantsRoad', ''), 'offroad-night'))
     p.place(*FULL)
-    up(p, 'on the screen again', ['car/offroad-night.png'], watch)
+    up(p, 'on the screen again', ['car/offroad-night'], watch)
 
     # the sky has a moon as soon as somebody says where it is
     tell(p, moonHeight=40, moonDirection=60, moonPhase=150, moonTilt=0)
-    until(p, 'the moon', lambda: 'sky/moon.png' in held(p), 5, watch)
+    until(p, 'the moon', lambda: 'sky/moon' in held(p), 5, watch)
     print(f'      most in memory: {most[0] / 1e6:.0f} MB, with {most[1]}')
     if most[0] > 135e6: p.bad.append(f'{most[0] / 1e6:.0f} MB in memory at once: {most[1]}')
 
@@ -1910,38 +1936,34 @@ def page_pictures(p):
     comes(p, 'pictures after the step back to none', lambda: big(held(p)), {})
     comes(p, 'the typeface after the step back to none', lambda: p.find('title').property('font').family().startswith('Saira'), False)
 
-    here = {f.relative_to(app.pkg / 'qml').as_posix() for f in (app.pkg / 'qml').rglob('*') if f.is_file() and f.suffix not in ('.qml', '.js', '.jpg', '.ttf')}
+    here = {f'img/{f.name}' for f in (app.pkg / 'qml/img').glob('*.png') if f'img/{f.stem}' not in LISTED} | {n for n, road in LISTED.items() if not road}
     p.expect('pictures that nobody asks for', sorted(here - set(asked)), [])
-    shutil.rmtree(p.out / 'road')
-    p.expect('sheets in the package', sorted(f.name for f in (app.pkg / 'qml').rglob('*.jpg')), sorted(f'{m}-{s}-{x}.jpg' for m in MODES for s in SCENES for x in SHEETS))
+    p.expect('sheets in the list', sorted((n, road) for n, road in LISTED.items() if road), sorted((f'run/{m}-{s}-{x}', f'{m}-{s}') for m in MODES for s in SCENES for x in SHEETS))
 
 
 def page_torn(p):
-    """What can go wrong unnoticed: a picture that cannot be read leaves dark words on the dark ground, or the page dark for ever."""
+    """What can go wrong unnoticed: a picture that cannot be had, for which the page gets a clear point, leaves dark words on the dark ground, or half of a scene there, or the page dark for ever;
+    a road without one of its sheets moves with a hole in it."""
     from PySide6.QtGui import QColor
-    said = len(p.said)
     ink = lambda: QColor(p.find('title').property('color')).name()
+    shown = lambda: sorted({i.property('source').toString().removeprefix('image://glance/') for i in seen(p.root) if is_a(i, 'QQuickImage') and i.property('source').scheme() == 'image'})
     tell(p, **NOTHING); tell(p, scenery=1, speed=0, hour='day'); p.place(*FULL)
     until(p, 'parked again after the part before', lambda: not p.find('car').property('driving'), 25)
-    up(p, 'parked by day', ['img/p-day.png'])
+    up(p, 'parked by day', ['img/p-day'])
     p.expect('words before a pale sky', ink(), '#0c2032')
     tell(p, hour='night')
-    up(p, 'parked at night', ['img/p-night.png'])
-    picture = app.pkg / 'qml/img/p-day.png'
-    away = picture.rename(picture.with_suffix('.away'))
-    try:
-        tell(p, hour='day')
-        until(p, 'it comes up without its picture', lambda: p.find('stage').property('has') == 'parked day' and p.find('stage').property('up') == 1)
-        p.expect('words before the plain ground', ink(), '#ffffff')
-        tell(p, hour='', speed=50, scenery=2)
-        up(p, 'the road', ['car/comfort-dusk.png'])
-        tell(p, roadFiles='/nowhere/comfort-dusk')
-        until(p, 'it gives the sheets up', lambda: p.find('driving').property('torn'))
-        p.expect('the still road stays', (cars(p), sheets(p), p.find('driving').property('rolls')), (['car/comfort-dusk.png'], [], False))
-    finally: away.rename(picture)
-    missing = {re.sub(r'.*Cannot open: file:///.*/', '', t) for t in p.said[said:]}
-    p.expect('what Qt said', sorted(missing), ['comfort-dusk-a.bmp', 'comfort-dusk-as0.bmp', 'comfort-dusk-as1.bmp', 'comfort-dusk-b.bmp', 'comfort-dusk-bs0.bmp', 'comfort-dusk-bs1.bmp', 'p-day.png'])
-    del p.said[said:]
+    up(p, 'parked at night', ['img/p-night'])
+    p.refused.update(('img/p-day', 'run/comfort-dusk-bs0'))
+    tell(p, hour='day')
+    until(p, 'it comes up without its picture', lambda: p.find('stage').property('has') == 'parked day' and p.find('stage').property('up') == 1)
+    p.expect('words before the plain ground', ink(), '#ffffff')
+    p.expect('pictures that are seen of a scene without its main one', shown(), [])
+    tell(p, hour='', speed=50, scenery=2)
+    up(p, 'the road', ['car/comfort-dusk'])
+    tell(p, roadThere='comfort-dusk')
+    until(p, 'it gives the sheets up', lambda: p.find('driving').property('torn'))
+    p.expect('the still road stays', (cars(p), sheets(p), p.find('driving').property('rolls'), 'run/comfort-dusk-still' in shown()), (['car/comfort-dusk'], [], False, True))
+    p.refused.clear()
 
 
 def page_fits(p):
@@ -2001,11 +2023,13 @@ def page(*parts):
     """qml/ in the PC's Qt 6. Each part says what it is for: what could go wrong there without anybody noticing"""
     p = app.page()
     if p.bad: return p.result()
+    gives_pictures(p)
     p.hear('marked', 'allShut', 'wantsLook', 'wantsPaint', 'wantsProfile', 'wantsRoad')
     im = p.shot('tile-unknown')
     p.outside(im, (4, 600), (300, 315), (300, 900))
     p.expect('inside the tile', im.pixelColor(12, 890).name(), '#0b0f14')
     for part in parts: part(p)
+    p.expect('pictures that are not in the list', sorted(p.unlisted), [])
     return p.result()
 
 
@@ -2013,7 +2037,7 @@ PAGES = {'page-drives': (page_words, page_maths, page_drives, page_sheet, page_t
 
 
 def page_apart(name):
-    """that part of PAGES in a program of its own, for Qt wants the first thread of one, and with a package of its own, for page_torn takes a picture out of it"""
+    """that part of PAGES in a program of its own, for Qt wants the first thread of one, and with a package of its own"""
     pkg = app.out / f'{name}-package'                           # the same path in every run: Qt keeps the compiled page of each path
     shutil.copytree(app.pkg, pkg, copy_function=os.link)
     try: p = subprocess.run([sys.executable, __file__, str(pkg), str(app.out / name), 'page', f'here:{name}'], capture_output=True, text=True, timeout=600)

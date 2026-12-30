@@ -34,7 +34,7 @@ Item {
     }
     Picture {
         property real t: Math.PI * (0.99 - 0.98 * ring.value)
-        width: 84; height: 54; source: "img/lamp.png"; visible: opacity > 0; opacity: ring.known ? 0.20 * Math.min(1, ring.value * 9) : 0
+        width: 84; height: 54; name: "img/lamp"; visible: opacity > 0; opacity: ring.known ? 0.20 * Math.min(1, ring.value * 9) : 0
         x: 374 + Maths.cosine(t) * ring.rx - width / 2; y: 14 + Maths.sine(t) * ring.rx * ring.flat - height / 2
     }
 }

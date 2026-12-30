@@ -58,8 +58,8 @@ Item {
                     Behavior on color { ColorAnimation { duration: 180 } } }
                 Item {
                     x: 7; y: 7; width: 320; height: 128; clip: true
-                    Picture { y: -79; width: 320; height: 400; sourceSize.width: 320; sourceSize.height: 400; source: "far/" + (index === 2 ? "dyn-" : "plain-") + choice.hour + ".png" }
-                    Picture { y: -38; width: 320; height: 358; sourceSize.width: 320; sourceSize.height: 358; source: "run/" + modelData + "-" + choice.hour + "-still.png" }
+                    Picture { y: -79; width: 320; height: 400; sourceSize.width: 320; sourceSize.height: 400; name: "far/" + (index === 2 ? "dyn-" : "plain-") + choice.hour }
+                    Picture { y: -38; width: 320; height: 358; sourceSize.width: 320; sourceSize.height: 358; name: "run/" + modelData + "-" + choice.hour + "-still" }
                 }
                 Say { x: 21; y: 142; size: 30; strong: true; color: "white"; text: ["Comfort", "Eco", "Polestar", "Off Road"][index] }
                 Rectangle { x: 274; y: 151; width: 32; height: 32; radius: 16; color: "transparent"; border.width: 2; border.color: choice.accent

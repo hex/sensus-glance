@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The car on the road, from behind. The road, the camera and the light on the ground follow the look. Until the program has unpacked the sheets
-// of the moving road, and on a unit that does not take them, the road stands still.
+// The car on the road, from behind. The road, the camera and the light on the ground follow the look. Until the program has the sheets
+// of the moving road, and on a unit that does not bear them, the road stands still.
 import QtQuick 2.0
 import "Maths.js" as Maths
 
@@ -10,7 +10,7 @@ Item {
     property string mode                       // of this road; both stay as they are, another road is another scene
     property string scene
     property string name: mode + "-" + scene
-    property bool sound: far.status === Image.Ready
+    property bool sound: far.there
     property bool seen: stage.up > 0
     onSeenChanged: if (seen) { settle.start(); outrun.start() }
 
@@ -22,16 +22,13 @@ Item {
     property int low: car.low.length ? car.lowest : -1
 
     // ---- the moving road ----
-    property string files: {                   // where its sheets are, as a URL; "" while there are none, or those of another road
-        var path = root.roadFiles.replace(/\\/g, "/")
-        return root.scenery < 2 || path.split("/").pop() !== name ? "" : path.indexOf("file:") === 0 ? path : "file:///" + path.replace(/^\/+/, "")
-    }
-    property bool torn: false                  // a sheet cannot be read: the still picture stays
+    property bool given: root.scenery > 1 && root.roadThere === name      // the program has its sheets, and lets the page have them
+    property bool torn: false                  // a sheet cannot be had: the still picture stays
     property bool rolls: false                 // all of them are there
-    onFilesChanged: { rolls = false; torn = false }
+    onGivenChanged: { rolls = false; torn = false }
     Timer {
         interval: 100; repeat: true; running: way.item !== null && !drive.rolls
-        onTriggered: if (!stage.any(way.item, Image.Loading)) { if (stage.any(way.item, Image.Error)) drive.torn = true; else drive.rolls = true }
+        onTriggered: if (!stage.any(way.item, "loads")) { if (stage.any(way.item, "lost")) drive.torn = true; else drive.rolls = true }
     }
 
     // ---- the camera ----
@@ -92,31 +89,30 @@ Item {
     Item {
         width: 748; height: 935; y: -drive.up
         transform: Scale { origin.x: 374; origin.y: 643; xScale: drive.cam; yScale: drive.cam }
-        Picture { id: far; width: 748; height: 935; source: "far/" + (drive.mode === "dynamic" ? "dyn-" : "plain-") + drive.scene + ".png" }
+        Picture { id: far; width: 748; height: 935; name: "far/" + (drive.mode === "dynamic" ? "dyn-" : "plain-") + drive.scene }
         // the first picture of the loop: the road goes on from it when it begins to move
-        Picture { y: 94.96; width: 748; height: 837.85; source: "run/" + drive.name + "-still.png" }
+        Picture { y: 94.96; width: 748; height: 837.85; name: "run/" + drive.name + "-still" }
         Loader {
             id: way
-            active: drive.files !== "" && !drive.torn
+            active: drive.given && !drive.torn
             opacity: drive.rolls ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 500 } }
             sourceComponent: Item {
                 width: 748; height: 935
-                function sheet(part) { return drive.files ? drive.files + "-" + part : "" }
-                Strip { y: 371.81; width: 748; height: 561; sheet: parent.sheet("b.bmp"); across: 6; down: 5; wide: 341; high: 258; at: drive.step }
-                Strip { y: 94.96; width: 748; height: 277.58; sheet: parent.sheet("a.bmp"); across: 4; down: 8; wide: 512; high: 192; at: drive.step }
-                Glide { opacity: 1 - drive.soft; visible: opacity > 0; upper: parent.sheet("as"); lower: parent.sheet("bs"); at: drive.step; gap: drive.rough ? 0.4 : 1 }
+                Strip { y: 371.81; width: 748; height: 561; sheet: "run/" + drive.name + "-b"; across: 6; down: 5; wide: 341; high: 258; at: drive.step }
+                Strip { y: 94.96; width: 748; height: 277.58; sheet: "run/" + drive.name + "-a"; across: 4; down: 8; wide: 512; high: 192; at: drive.step }
+                Glide { opacity: 1 - drive.soft; visible: opacity > 0; upper: "run/" + drive.name + "-as"; lower: "run/" + drive.name + "-bs"; at: drive.step; gap: drive.rough ? 0.4 : 1 }
             }
         }
         // What does not move with the ground: the beam, the light of the tail lamps, the shadow of the car.
-        Picture { y: 94.96; width: 748; height: 842.3; opacity: drive.dark ? drive.beam : 1; visible: opacity > 0; source: "run/" + drive.name + "-light.png" }
-        Picture { y: 94.96; width: 748; height: 842.3; opacity: 1 - drive.beam; visible: drive.dark && opacity > 0; source: drive.dark ? "run/" + drive.name + "-dark.png" : "" }
+        Picture { y: 94.96; width: 748; height: 842.3; opacity: drive.dark ? drive.beam : 1; visible: opacity > 0; name: "run/" + drive.name + "-light" }
+        Picture { y: 94.96; width: 748; height: 842.3; opacity: 1 - drive.beam; visible: drive.dark && opacity > 0; name: drive.dark ? "run/" + drive.name + "-dark" : "" }
         Sky { scene: drive.scene; place: drive.mode; visible: dark && root.full }
         Ground { mode: drive.mode; painted: !drive.rough && !drive.snow; bright: !drive.dark; beam: drive.beam; wave: drive.wave }
         Weather { kind: drive.rain ? "rain" : drive.snow ? "snow" : "clear"; metres: drive.metres; seconds: drive.seconds; pace: drive.pace; night: drive.night }
         // On a dry road, the dark spot under each rear tyre.
         Repeater { model: drive.rain || drive.snow ? 0 : 2
-            Picture { x: (index ? 532 : 210) - width / 2; y: 672 - height / 2; width: 148; height: 56; source: "img/contact.png"; opacity: 1 - drive.through; visible: opacity > 0 }
+            Picture { x: (index ? 532 : 210) - width / 2; y: 672 - height / 2; width: 148; height: 56; name: "img/contact"; opacity: 1 - drive.through; visible: opacity > 0 }
         }
         // Too little air: a light on the road at that corner.
         Picture {
@@ -127,14 +123,14 @@ Item {
             SequentialAnimation on pulse { loops: Animation.Infinite; running: drive.low >= 0; NumberAnimation { to: 0.55; duration: 1100; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 1100; easing.type: Easing.InOutSine } }
             visible: drive.low >= 0; opacity: 0.95 * spot.pulse * drive.through
             width: rear ? 300 : 210; height: width * 0.36; x: (rear ? east ? 527 : 217 : east ? 467 : 276) - width / 2; y: (rear ? 674 : 519) - height / 2
-            source: "img/glow.png"
+            name: "img/glow"
         }
-        Picture { x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean; width: 720 * 748 / 1280; height: 700 * 748 / 1280; source: "car/" + drive.name + ".png"; opacity: 1 - 0.66 * drive.through
+        Picture { x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean; width: 720 * 748 / 1280; height: 700 * 748 / 1280; name: "car/" + drive.name; opacity: 1 - 0.66 * drive.through
             // In the picture, which moves with the road: Qt 5.1 paints a canvas again each time its own place changes.
             BodyPaint { panel: "rear"; scene: drive.scene; strength: 1 - drive.through; anchors.fill: parent }
         }
         Shine { mode: drive.mode; scene: drive.scene; y: drive.bodyY; rotation: drive.bodyLean; width: 748; height: 935; at: drive.step; soft: drive.soft; opacity: 1 - drive.through; visible: opacity > 0 }
-        Picture { x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean; width: 720 * 748 / 1280; height: 700 * 748 / 1280; source: drive.through > 0 ? "car/glass.png" : ""; opacity: drive.through }
+        Picture { x: 280 * 748 / 1280; y: 540 * 748 / 1280 + drive.bodyY; rotation: drive.bodyLean; width: 720 * 748 / 1280; height: 700 * 748 / 1280; name: drive.through > 0 ? "car/glass" : ""; opacity: drive.through }
         Wheels { shown: drive.through > 0; opacity: drive.through; low: drive.low; at: drive.turned; blur: drive.blur; drops: [drive.bump * -0.6 * drive.rough3, drive.bump * -0.6 * drive.rough4, drive.bump * -drive.rough1, drive.bump * -drive.rough2] }
         Turn {
             opacity: 1 - drive.through; visible: opacity > 0; drop1: drive.bump * -drive.rough1; drop2: drive.bump * -drive.rough2; at: drive.turned; blur: drive.blur
@@ -147,8 +143,8 @@ Item {
         Weather { front: true; kind: drive.rain ? "rain" : drive.snow ? "snow" : "clear"; metres: drive.metres; seconds: drive.seconds; pace: drive.pace; night: drive.night }
         Item {
             width: 748; height: 935; y: drive.bodyY; rotation: drive.bodyLean
-            Picture { x: 280 * 748 / 1280; y: 620 * 748 / 1280; width: 720 * 748 / 1280; height: 420 * 748 / 1280; source: "img/tail.png"; visible: drive.lit === 1 }
-            Strip { x: 300 * 748 / 1280; y: 680 * 748 / 1280; width: 680 * 748 / 1280; height: 200 * 748 / 1280; visible: drive.lit > 0 && drive.lit < 1; sheet: "img/tail-on.png"; across: 4; down: 6; wide: 340; high: 100; at: drive.lit * 23 }
+            Picture { x: 280 * 748 / 1280; y: 620 * 748 / 1280; width: 720 * 748 / 1280; height: 420 * 748 / 1280; name: "img/tail"; visible: drive.lit === 1 }
+            Strip { x: 300 * 748 / 1280; y: 680 * 748 / 1280; width: 680 * 748 / 1280; height: 200 * 748 / 1280; visible: drive.lit > 0 && drive.lit < 1; sheet: "img/tail-on"; across: 4; down: 6; wide: 340; high: 100; at: drive.lit * 23 }
         }
         Vapour { scene: drive.scene; width: 748; height: 935; visible: much > 0.01 && drive.low < 0 }
     }

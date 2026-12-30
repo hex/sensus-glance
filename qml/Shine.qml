@@ -14,7 +14,7 @@ Item {
     property real much: scene === "rainday" ? 0.45 : scene === "snowday" ? 0.60 : 0.85
     Item {
         x: 280 * 748 / 1280; y: 580 * 748 / 1280; width: 720 * 748 / 1280; height: 380 * 748 / 1280; visible: shine.hour !== ""
-        Picture { anchors.fill: parent; opacity: shine.much * (shine.slides ? 1 - shine.soft : 1); visible: opacity > 0; source: shine.hour ? "run/" + shine.mode + "-" + shine.hour + "-m0.png" : "" }
-        Strip { anchors.fill: parent; opacity: shine.much * shine.soft; visible: shine.slides && opacity > 0; sheet: shine.slides ? "run/" + shine.mode + "-day-m.png" : ""; across: 4; down: 8; wide: 240; high: 127; at: shine.at; clear: true }
+        Picture { anchors.fill: parent; opacity: shine.much * (shine.slides ? 1 - shine.soft : 1); visible: opacity > 0; name: shine.hour ? "run/" + shine.mode + "-" + shine.hour + "-m0" : "" }
+        Strip { anchors.fill: parent; opacity: shine.much * shine.soft; visible: shine.slides && opacity > 0; sheet: shine.slides ? "run/" + shine.mode + "-day-m" : ""; across: 4; down: 8; wide: 240; high: 127; at: shine.at; clear: true }
     }
 }

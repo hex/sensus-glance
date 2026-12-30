@@ -20,7 +20,7 @@ Item {
         Picture {
             property int nr: (Math.floor(strip.at) + index) % strip.count
             property real part: strip.at - Math.floor(strip.at)
-            source: strip.sheet; opacity: index ? part : strip.clear ? 1 - part : 1
+            name: strip.sheet; opacity: index ? part : strip.clear ? 1 - part : 1
             width: strip.across * strip.wide * strip.kx; height: strip.down * strip.high * strip.ky
             x: -(nr % strip.across * strip.wide + 1) * strip.kx; y: -(Math.floor(nr / strip.across) * strip.high + 1) * strip.ky
         }

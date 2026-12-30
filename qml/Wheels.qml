@@ -21,9 +21,9 @@ Item {
             x: spot[0] * wheels.k; y: spot[1] * wheels.k + wheels.drops[index]; width: spot[3] * wheels.k; height: spot[4] * wheels.k; opacity: hot ? 1 : 0.62
             Repeater { model: 2
                 Picture { property int nr: (Math.floor(wheels.at) + index) % 16
-                    source: "wheel/" + (tyre.hot ? "hot" : "xray") + ".png"; opacity: index ? wheels.at - Math.floor(wheels.at) : 1
+                    name: "wheel/" + (tyre.hot ? "hot" : "xray"); opacity: index ? wheels.at - Math.floor(wheels.at) : 1
                     width: 1952 * wheels.k; height: 904 * wheels.k; visible: wheels.blur < 1; x: -nr * tyre.width; y: -tyre.spot[2] * wheels.k } }
-            Picture { visible: wheels.blur > 0; opacity: wheels.blur; source: "wheel/" + (tyre.hot ? "hot" : "xray") + "-fast.png"
+            Picture { visible: wheels.blur > 0; opacity: wheels.blur; name: "wheel/" + (tyre.hot ? "hot" : "xray") + "-fast"
                 width: 488 * wheels.k; height: 904 * wheels.k; x: -(Math.floor(wheels.at / 4) % 4) * tyre.width; y: -tyre.spot[2] * wheels.k }
         }
     }

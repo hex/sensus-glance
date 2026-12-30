@@ -26,16 +26,16 @@ Item {
     property bool dark: dusk || night
     visible: dark
 
-    Picture { y: sky.parked ? 60 : 0; width: 748; height: 240; opacity: sky.night ? 1 : 0.28; source: sky.dark ? "sky/stars-" + (sky.place === "offroad" ? "comfort" : sky.place) + ".png" : "" }
+    Picture { y: sky.parked ? 60 : 0; width: 748; height: 240; opacity: sky.night ? 1 : 0.28; name: sky.dark ? "sky/stars-" + (sky.place === "offroad" ? "comfort" : sky.place) : "" }
     Loader {
         x: sky.moonX; y: sky.moonY
         active: sky.dark && sky.moon !== null
         opacity: sky.seen ? 1 : 0; visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 900 } }
         sourceComponent: Item {
-            Picture { width: 300; height: 300; x: -150; y: -150; source: "sky/moonlight.png"; opacity: (1 - Maths.cosine(sky.moon.phase * Math.PI / 180)) / 2 * (sky.night ? 1 : 0.6) }
+            Picture { width: 300; height: 300; x: -150; y: -150; name: "sky/moonlight"; opacity: (1 - Maths.cosine(sky.moon.phase * Math.PI / 180)) / 2 * (sky.night ? 1 : 0.6) }
             Item { width: 20; height: 20; x: -10; y: -10; clip: true; rotation: sky.moon.tilt
-                Picture { property int nr: Math.round(sky.moon.phase / 6) % 60; width: 200; height: 120; x: -(nr % 10) * 20; y: -Math.floor(nr / 10) * 20; source: "sky/moon.png" } }
+                Picture { property int nr: Math.round(sky.moon.phase / 6) % 60; width: 200; height: 120; x: -(nr % 10) * 20; y: -Math.floor(nr / 10) * 20; name: "sky/moon" } }
         }
     }
     Flock { id: flock; y: sky.strip ? 130 : sky.parked ? 90 : 0; visible: flies }

@@ -7,7 +7,7 @@ import "Maths.js" as Maths
 Item {
     id: above
     property string scene
-    property bool sound: floor.status === Image.Ready
+    property bool sound: floor.there
     property bool live: stage.up > 0.3                   // seen: now the doors swing open
     property real cars: root.full ? 0.82 : 0.66          // the size of the car; its pictures are 540 by 960
     property real midX: live && car.isOpen(4) ? 360 : 374
@@ -39,9 +39,9 @@ Item {
             Scale { origin.x: above.midX; origin.y: above.midY; xScale: 1 + (root.full ? 0.045 : 0.30) * above.approach; yScale: xScale },
             Translate { y: (root.full ? 36 : -8) * above.approach }
         ]
-        Picture { id: floor; x: -120; y: -160; width: 990; height: 1238; source: "img/above/" + (above.white ? "snow" : "floor") + ".png" }
+        Picture { id: floor; x: -120; y: -160; width: 990; height: 1238; name: "img/above/" + (above.white ? "snow" : "floor") }
         // A little of the dry aggregate still shows through the water.
-        Picture { anchors.fill: floor; source: above.wet ? "img/above/wet.png" : ""; opacity: 0.92 }
+        Picture { anchors.fill: floor; name: above.wet ? "img/above/wet" : ""; opacity: 0.92 }
         // Rain lands on the ground, under the car and its shadows.
         Repeater { model: above.wet ? 22 : 0
             Picture {
@@ -49,7 +49,7 @@ Item {
                 property real run: above.seconds / (0.65 + 0.48 * seed) + Maths.rest(index * 0.38197, 1)
                 property int turn: Math.floor(run)
                 property real part: run - turn
-                source: "img/above/ripple.png"
+                name: "img/above/ripple"
                 width: (8 + 24 * part) * (0.7 + 0.5 * seed); height: width
                 x: (index * 131 + turn * 277) % 748 - width / 2
                 y: 120 + Maths.rest(index * 211 + turn * 389, above.height - 230) - height / 2
@@ -62,23 +62,23 @@ Item {
             width: 540; height: 960; x: above.midX - 270; y: above.midY - 482; rotation: -90; scale: above.cars
             // Reflections fall behind the body so the tyres and door shadows cut into them.
             Repeater { model: 2
-                Picture { x: index ? 301 : 39; y: 799; width: 200; height: 180; source: "img/above/red.png"
+                Picture { x: index ? 301 : 39; y: 799; width: 200; height: 180; name: "img/above/red"
                     opacity: above.lamps * (above.wet ? 1 : above.dark ? 0.68 : 0.14); visible: opacity > 0 }
             }
-            Picture { x: -66; y: -54; width: 660; height: 1080; source: "img/above/shade.png" }
+            Picture { x: -66; y: -54; width: 660; height: 1080; name: "img/above/shade" }
             Repeater { model: 4
                 Picture {
                     property real amount: above.swing(index)
                     x: index % 2 ? 326 + 105 * amount : 14 - 105 * amount
                     y: (index > 1 ? 526 : 330) + 19 * amount
-                    width: 200; height: 240; mirror: index % 2 === 1; source: "img/above/puddle.png"
+                    width: 200; height: 240; mirror: index % 2 === 1; name: "img/above/puddle"
                     opacity: amount * (above.dark ? 1 : above.wet ? 0.48 : 0.12); visible: opacity > 0
                 }
             }
             Repeater { model: 4; Leaf { nr: index; part: "leafshade"; swing: above.swing(index) } }
             // One sill runs under both doors, even when only one swings out.
             Repeater { model: 2
-                Picture { x: index ? 414 : 88; y: 310; width: 40; height: 420; mirror: index === 1; source: "img/above/sill.png" }
+                Picture { x: index ? 414 : 88; y: 310; width: 40; height: 420; mirror: index === 1; name: "img/above/sill" }
             }
             // The body in pieces, so that each door strip can give way to the open doorway.
             Repeater { model: [[0, 0, 540, 320], [0, 720, 540, 240], [165, 320, 210, 400]]; Piece { box: modelData; source: "shut" } }
@@ -95,33 +95,33 @@ Item {
                 opened: (above.ajar(0) ? 1 : 0) | (above.ajar(1) ? 2 : 0) | (above.ajar(2) ? 4 : 0) | (above.ajar(3) ? 8 : 0)
             }
             // The open roof picture covers the rain on the sliding pane.
-            Picture { x: 105; y: 110; width: 330; height: 540; source: above.wet ? "img/above/beads.png" : "" }
-            Picture { x: 105; y: 250; width: 330; height: 175; source: above.white ? "img/above/wipers.png" : "" }
+            Picture { x: 105; y: 110; width: 330; height: 540; name: above.wet ? "img/above/beads" : "" }
+            Picture { x: 105; y: 250; width: 330; height: 175; name: above.white ? "img/above/wipers" : "" }
             Repeater { model: [[5, 110, 322, 45, 186], [6, 387, 322, 44, 186], [7, 110, 515, 45, 188], [8, 387, 515, 44, 188], [9, 171, 418, 198, 244]]
-                Picture { x: modelData[1]; y: modelData[2]; width: modelData[3]; height: modelData[4]; source: "img/above/air-" + modelData[0] + ".png"; visible: opacity > 0
+                Picture { x: modelData[1]; y: modelData[2]; width: modelData[3]; height: modelData[4]; name: "img/above/air-" + modelData[0]; visible: opacity > 0
                     opacity: above.windowOpen(modelData[0]) ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 500 } } } }
             Picture {
                 id: lid
                 property real raised: above.live && car.isOpen(4) ? 1 : 0
                 Behavior on raised { NumberAnimation { duration: 900; easing.type: Easing.InOutCubic } }
                 BodyPaint { panel: "lid"; anchors.fill: parent }
-                y: 720; width: 540; height: 220; source: "img/above/lid.png"
+                y: 720; width: 540; height: 220; name: "img/above/lid"
                 opacity: Math.min(1, raised * 4); visible: opacity > 0; transform: Scale { yScale: 0.84 + 0.16 * lid.raised }
             }
             Repeater { id: doors; model: 4; Leaf { nr: index; swing: above.live && car.isOpen(index) ? 1 : 0
                 Behavior on swing { NumberAnimation { duration: 860; easing.type: Easing.InOutCubic } } } }
         }
         Rectangle { x: -120; y: -160; width: 990; height: 1238; color: above.night ? above.white ? "#8C0A1836" : "#99040A18" : above.dark ? "#6E0A1630" : above.wet ? "#4D1C2630" : "#00000000" }
-        Picture { width: 420 * above.cars; height: 300 * above.cars; x: above.midX - (400 + 405) * above.cars; y: above.midY - height / 2; source: "img/above/beam.png"; opacity: above.lamps * (above.dark ? 0.76 : 0.10) }
+        Picture { width: 420 * above.cars; height: 300 * above.cars; x: above.midX - (400 + 405) * above.cars; y: above.midY - height / 2; name: "img/above/beam"; opacity: above.lamps * (above.dark ? 0.76 : 0.10) }
         // What stands open has an amber edge, which the light of the hour leaves alone.
         Item {
             width: 540; height: 960; x: body.x; y: body.y; rotation: -90; scale: above.cars
             // Courtesy lights stay warm under the blue night tint.
-            Picture { x: 175; y: 432; width: 190; height: 224; source: "img/above/cabin.png"
+            Picture { x: 175; y: 432; width: 190; height: 224; name: "img/above/cabin"
                 opacity: above.cabinLight * (above.dark ? 0.66 : 0.14) * (above.windowOpen(9) ? 1 : 0.53); visible: opacity > 0 }
             Repeater { model: 4
                 Picture { x: index % 2 ? 378 : 110; y: index > 1 ? 538 : 346; width: 52; height: 180
-                    mirror: index % 2 === 1; source: "img/above/jamb.png"
+                    mirror: index % 2 === 1; name: "img/above/jamb"
                     opacity: above.swing(index) * (above.dark ? 0.63 : 0.16); visible: opacity > 0 }
             }
             Repeater { model: 4; Leaf { nr: index; part: "leafline"; swing: above.swing(index) } }
@@ -137,7 +137,7 @@ Item {
             property real run: above.seconds / (1.8 + 1.8 * seed) + Maths.rest(index * 0.41421, 1)
             property int turn: Math.floor(run)
             property real part: run - turn
-            source: "img/drop.png"
+            name: "img/drop"
             width: (6 + 6 * seed) * (1 - 0.65 * part); height: width * 1.65
             x: (index * 131 + turn * 277) % 810 - 55 + (30 + 26 * seed) * part
             y: Maths.rest(index * 211 + turn * 389, above.height) + 8 * Maths.sine(run * 5 + index)

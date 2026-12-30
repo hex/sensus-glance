@@ -11,7 +11,7 @@ Picture {
     // The hinge stays put as the shadow lengthens away from the door.
     property real swing: 0
     x: hinge[0] - 120; y: hinge[1] - 60; width: 240; height: 270
-    antialiasing: true; source: "img/above/" + part + "-" + nr + ".png"
+    antialiasing: true; name: "img/above/" + part + "-" + nr
     visible: opacity > 0
     opacity: part === "leafline" ? Math.max(0, (swing - 0.55) / 0.45) : Math.min(1, swing * 6)
     transform: [

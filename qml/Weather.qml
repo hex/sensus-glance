@@ -39,5 +39,5 @@ Item {
             q.rotation = Math.atan2(dy, dx) * 180 / Math.PI - 90; q.opacity = Math.min(rain ? 0.62 : 0.95, a * (front ? rain ? 0.42 : 0.5 : rain ? 1.35 : 1.3))
         }
     }
-    Repeater { id: drops; model: air.kind === "clear" ? 0 : air.many; Picture { source: "img/drop.png"; visible: false } }
+    Repeater { id: drops; model: air.kind === "clear" ? 0 : air.many; Picture { name: "img/drop"; visible: false } }
 }

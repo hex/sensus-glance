@@ -4,6 +4,6 @@ import QtQuick 2.0
 
 Picture {
     property bool pale: false                  // by day, before a pale sky
-    source: pale ? "img/vignette-day.png" : "img/vignette.png"
+    name: pale ? "img/vignette-day" : "img/vignette"
     opacity: (pale ? 0.62 : 1) * (root.full ? 1 : 0.38)
 }

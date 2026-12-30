@@ -14,5 +14,5 @@ Item {
     property real at: 0
     NumberAnimation on at { from: 0; to: 30; duration: 2500; loops: Animation.Infinite; running: vapour.visible }
     Repeater { model: vapour.cold > 0 ? [[253.6, 0], [494.4, 13]] : []
-        Strip { x: modelData[0] - 146; y: 622 - 294; width: 292; height: 365; sheet: "img/vapour-back.png"; across: 6; down: 5; wide: 144; high: 180; at: Maths.rest(vapour.at + modelData[1], 30); clear: true } }
+        Strip { x: modelData[0] - 146; y: 622 - 294; width: 292; height: 365; sheet: "img/vapour-back"; across: 6; down: 5; wide: 144; high: 180; at: Maths.rest(vapour.at + modelData[1], 30); clear: true } }
 }

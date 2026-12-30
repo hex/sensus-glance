@@ -18,7 +18,7 @@ Item {
             x: 374 + Maths.sine(a) * rose.rx; y: 14 - up * rose.rx * rose.flat
             opacity: Math.max(0, Math.min(1, (0.32 - up) * 5))
             Rectangle { visible: !parent.main; width: index % 3 === 0 ? 7 : 4; height: width * 0.6; radius: height / 2; x: -width / 2; y: -height / 2; color: look.accent; opacity: index % 3 === 0 ? 1 : 0.6 }
-            Picture { visible: parent.main; width: 120; height: 64; x: -60; y: -32; source: "img/glow.png"; opacity: 0.5 }
+            Picture { visible: parent.main; width: 120; height: 64; x: -60; y: -32; name: "img/glow"; opacity: 0.5 }
             Say { visible: parent.main; size: 32; strong: true; color: index === 0 ? look.accent : look.low; text: ["N", "E", "S", "W"][index / 6] || ""; x: -width / 2; y: -height / 2 }
         }
     }

@@ -48,10 +48,11 @@ enum { TOLD_MOST = 3 };                                  /* faults that the log 
 static int faults;                                       /* atomic */
 static struct { DWORD points, bytes, decode_ms, read_ms; } took;        /* in this run: only the reader thread has them */
 
-/* Never a null picture: Qt would write its address into the log, and with it the name */
-static void *no_picture(void *to, const wchar_t *line, int error)
+/* A clear point, whose own size is 1 by 1 too: the page goes by that (Picture.qml). Never a null picture: Qt would write its address into the log, and with it the name */
+static void *no_picture(void *to, Size *size, const wchar_t *line, int error)
 {
   static unsigned clear;                                 /* the one point; nobody writes it */
+  *size = (Size){ 1, 1 };
   if (__atomic_add_fetch(&faults, 1, __ATOMIC_RELAXED) <= TOLD_MOST) ihu_log(line, error);
   qt.image(to, &clear, 1, 1, sizeof clear, ARGB32_PREMULTIPLIED, 0, 0);
   return to;
@@ -91,14 +92,13 @@ static void *request_image(Provider *self, void *to, const String *id, Size *siz
   (void)self;
   Decoded d;
   const PictureEntry *p = picture_find(qt.text(id));
-  *size = p ? p->size : (Size){ 1, 1 };
-  if (!p) return no_picture(to, L"[pictures] A picture is not in the list", 0);
+  if (!p) return no_picture(to, size, L"[pictures] A picture is not in the list", 0);
   DWORD began = GetTickCount();
   BYTE *file = picture_bytes(p);
   if (!file) {
     DWORD unread = GetLastError();
     packs_doubt(p->pack);
-    return no_picture(to, L"[pictures] A picture cannot be read: error %d", unread);
+    return no_picture(to, size, L"[pictures] A picture cannot be read: error %d", unread);
   }
   DWORD there = GetTickCount();
   Size s = fitted(p->size, *requested);
@@ -106,8 +106,9 @@ static void *request_image(Provider *self, void *to, const String *id, Size *siz
   ihu_free(file);
   if (error) {
     packs_doubt(p->pack);
-    return no_picture(to, L"[pictures] A picture cannot be decoded: error %d", error);
+    return no_picture(to, size, L"[pictures] A picture cannot be decoded: error %d", error);
   }
+  *size = p->size;
   took.points += p->size.wide * p->size.high;
   took.bytes += p->bytes;
   took.read_ms += there - began;

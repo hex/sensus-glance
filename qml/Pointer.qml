@@ -42,7 +42,7 @@ Item {
     // The number stands on the line, the note hangs below it; both keep to the far end.
     Item { x: Math.min(pointer.bendX, pointer.endX); y: pointer.bendY; width: Math.abs(pointer.endX - pointer.bendX); opacity: pointer.part(0.42, 0.62)
         Item { x: pointer.east ? parent.width - width : 0; width: number.x + number.width + of.width + 7; y: 10 * (1 - pointer.part(0.42, 0.7))
-            Picture { width: 50; height: 50; y: -62; source: "img/i-tyre-a.png"; scale: 1 + 0.22 * Math.abs(Maths.sine(2 * Math.PI * pointer.part(0.6, 1))) }
+            Image { width: 50; height: 50; y: -62; smooth: true; source: "img/i-tyre-a.png"; scale: 1 + 0.22 * Math.abs(Maths.sine(2 * Math.PI * pointer.part(0.6, 1))) }
             Say { id: number; objectName: "lowPressure"; x: 62; y: -10 - baselineOffset; size: 56; strong: true; color: look.low; text: pointer.value.toFixed(1) }
             Say { id: of; anchors.left: number.right; anchors.leftMargin: 7; anchors.baseline: number.baseline; size: 26; strong: true; color: look.low; text: "bar" } }
         Say { x: pointer.east ? parent.width - width : 0; y: 7; size: 24; color: look.low; opacity: 0.92 * pointer.part(0.7, 1); text: pointer.note } }

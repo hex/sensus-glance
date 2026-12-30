@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The picture behind everything: the parked car, the tyre that is low, the car from above, or the road. The unit has little memory, so there is
 // one of them at a time: it goes dark, the pictures of the one are let go, those of the next are loaded, and when all of them are there it comes up.
-// A picture that cannot be loaded leaves the plain ground.
+// A scene whose main picture cannot be had leaves the plain ground.
 import QtQuick 2.0
 
 Item {
@@ -49,20 +49,20 @@ Item {
         else scenery.setSource(w[0] === "above" ? "Above.qml" : "Parked.qml", { scene: w[1] })
         load.start()
     }
-    // whether a picture in there is loading, or could not be loaded
-    function any(item, status) {
+    // whether a picture in there says so of itself: "loads" or "lost", of Picture.qml
+    function any(item, what) {
         if (!item) return false
-        if (item.status === status) return true
-        for (var i = 0; i < item.children.length; i++) if (any(item.children[i], status)) return true
+        if (item[what] === true) return true
+        for (var i = 0; i < item.children.length; i++) if (any(item.children[i], what)) return true
         return false
     }
 
-    Loader { id: scenery; anchors.fill: parent; opacity: stage.up; visible: opacity > 0 }
+    Loader { id: scenery; anchors.fill: parent; opacity: stage.up; visible: opacity > 0 && stage.sound }
     SequentialAnimation { id: fall
         NumberAnimation { target: stage; property: "up"; to: 0; duration: 250 }
         ScriptAction { script: { stage.clear(); gap.restart() } } }
     Timer { id: gap; interval: 60; onTriggered: stage.fill() }             // time for Qt to let the pictures go
-    Timer { id: load; interval: 50; repeat: true; onTriggered: if (!stage.any(scenery.item, Image.Loading)) { stop(); stage.reveal() } }
+    Timer { id: load; interval: 50; repeat: true; onTriggered: if (!stage.any(scenery.item, "loads")) { stop(); stage.reveal() } }
     NumberAnimation { id: rise; target: stage; property: "up"; to: 1
         duration: stage.kind !== "road" || car.wrong ? 500 : stage.mode === "dynamic" ? 280 : stage.mode === "eco" ? 570 : stage.mode === "offroad" ? 420 : 480
         easing.type: Easing.OutCubic

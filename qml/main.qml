@@ -24,7 +24,7 @@ Item {
     signal wantsPaint(int choice)           // the place of a colour in finishes
     signal wantsProfile(int model, int trim)        // their places in the lists of Profile.qml
     signal wantsRoad(string name)           // its sheets, such as "comfort-day"; "" when no road is needed
-    signal roadAhead(string name)           // the road that the next drive needs, so that its sheets can be there before; "" while the hour is not known
+    signal roadAhead(string name)           // the road that the next drive needs, so that its sheets are fetched before others; "" while the hour is not known
     signal stands(int much)                 // of the scenery, on the screen: 0 nothing, 1 the pictures, 2 the moving road too
     signal felt(string what)                // what has the finger, for the log: every area that takes one says so, or the touch seems lost
 
@@ -74,7 +74,7 @@ Item {
     property int pictureFaults: 0           // how many pictures of image://glance/ the program could not give in this run: a clear point is in the place of each
     property int picturesHave: 0            // kilobytes of the pictures that the program has fetched so far
     property int picturesAll: 0             // and of all of them
-    property string roadFiles               // where the sheets of wantsRoad's road are unpacked, ending in its name; "" until they are
+    property string roadThere               // the road whose sheets the page may have, wantsRoad's; "" for none
     property int partsState: 0              // 0: the car does not give them; 1: it is not known yet how they look when shut; 2: partsOpen is right
     property int partsOpen: 0               // a bit for each of partNames, the first is 1
     property string liveSays                // the state of each source, in words

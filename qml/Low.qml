@@ -5,12 +5,12 @@ import QtQuick 2.0
 Item {
     id: dim
     property int corner: 0
-    property bool sound: picture.status === Image.Ready
+    property bool sound: picture.there
     property int shift: root.full ? 44 : 236                                // how far the picture is moved up
     property var spot: [[374, 605], [467, 597], [665, 584], [143, 584]][corner]
     property bool toEast: spot[0] < 450
     clip: true
-    Picture { id: picture; y: -dim.shift; width: 748; height: 935; source: "img/low-" + dim.corner + ".png" }
+    Picture { id: picture; y: -dim.shift; width: 748; height: 935; name: "img/low-" + dim.corner }
     Vignette { anchors.fill: parent }
     Foot {}
     Pointer {

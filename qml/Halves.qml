@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// One picture of a loop whose sheet is in two halves, NAME0.bmp and NAME1.bmp. Both stay loaded: a loop goes through them again and again.
+// One picture of a loop whose sheet is in two halves, NAME0 and NAME1. Both stay loaded: a loop goes through them again and again.
 // One pixel at each edge of the picture lies outside, for whatever clips this.
 import QtQuick 2.0
 
@@ -16,7 +16,7 @@ Item {
     Repeater { model: 2
         Picture {
             visible: Math.floor(halves.nr / (halves.across * halves.down)) === index
-            source: halves.sheet ? halves.sheet + index + ".bmp" : ""
+            name: halves.sheet + index
             width: halves.across * halves.wide * halves.kx; height: halves.down * halves.high * halves.ky
             x: -(halves.nr % halves.across * halves.wide + 1) * halves.kx; y: -(Math.floor(halves.nr % (halves.across * halves.down) / halves.across) * halves.high + 1) * halves.ky
         }

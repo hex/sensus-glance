@@ -17,7 +17,7 @@ Item {
             transform: Scale { origin.x: 120; xScale: index ? 1 : -1 }
             Repeater { model: 2
                 Picture { property int nr: (Math.floor(side.at) + index) % 24; property real part: side.at - Math.floor(side.at)
-                    source: "img/wake-" + spray.kind + ".png"; width: 1440; height: 800; x: -(nr % 6) * 240; y: -Math.floor(nr / 6) * 200; opacity: spray.strength * (index ? part : 1 - part) } }
+                    name: "img/wake-" + spray.kind; width: 1440; height: 800; x: -(nr % 6) * 240; y: -Math.floor(nr / 6) * 200; opacity: spray.strength * (index ? part : 1 - part) } }
         }
     }
 }
