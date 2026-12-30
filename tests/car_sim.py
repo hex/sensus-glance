@@ -29,7 +29,7 @@ T = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(T)
 
 SIGNALS, STAT, USER_SETTING = 0x7011, 0x7012, 'APS_UserDataSetting'
-LIVE = struct.pack('<ib4B3x7i', 2, 0, 1, 1, 1, 1, 0, 0, 0, 97, 33, 506, 750)
+LIVE = struct.pack('<ib4B3x7i', 1, 15, 1, 1, 1, 1, 0, 0, 0, 97, 33, 506, 750)
 MORE = bytes([2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0])
 SETTINGS = struct.pack('<4B2i', 104, 105, 103, 106, 90, 97)
 RAW = ('live', 'more', 'settings')

@@ -51,9 +51,9 @@ def side_by_side(*runs):
 def unlike(what, got, want): return [] if got == want else [f'{what}: {got!r}, not {want!r}']
 
 
-def live(units=(0, 0, 0), distance=750, hour=0):
+def live(units=(0, 0, 0), distance=750, hour=1):
     """the 40 bytes of GetInfo"""
-    return struct.pack('<ib4B3x7i', 2, hour, 1, 1, 1, 1, *units, 97, 33, 506, distance)
+    return struct.pack('<ib4B3x7i', hour, 15, 1, 1, 1, 1, *units, 97, 33, 506, distance)
 
 
 def built_here(name, *others):
@@ -96,7 +96,7 @@ def decode():
             + unlike('fuel 1, 999', fuel(1, 999), ((1, 1), (1, 999)))
             + unlike('fuel 0, 1000', fuel(0, 1000), ((0, 0), (0, 0)))
             + unlike('fuel -1, 97', fuel(-1, 97), ((0, 0), (1, 97)))
-            + unlike('hour of 1, 0, -1, 2', [hour(b) for b in (1, 0, -1, 2)], [HOUR_NIGHT, HOUR_UNKNOWN, HOUR_UNKNOWN, HOUR_UNKNOWN])
+            + unlike('hour of 1, 2, 0, 3, -1', [hour(b) for b in (1, 2, 0, 3, -1)], [HOUR_DAY, HOUR_NIGHT, HOUR_UNKNOWN, HOUR_UNKNOWN, HOUR_UNKNOWN])
             + unlike('nothing is given', ([tuple(t) for t in nothing.tyre], tuple(nothing.fuel_now), tuple(nothing.fuel_average), tuple(nothing.range), nothing.hour, list(nothing.part)),
                      ([(0, 0)] * 4, (0, 0), (0, 0), (0, 0), HOUR_UNKNOWN, [unknown] * 10)))
 
@@ -256,7 +256,7 @@ def odd():
     log, more, _ = app.unit('odd', f'--raw-live {live().hex()}{"5a" * 24} --raw-more 0201010101010101010100000000{"a5" * 50} --exit-after 4', baseline)
     bad += more + [f'{t!r} is in the log' for t in decoded if t in log]
     return bad + lacks(log, 'main.qml gets liveSays 64 bytes, not 40: raw only', 'main.qml gets moreSays 64 bytes, not 14: raw only',
-                       '[live] 64 bytes: 02 00 00 00 00 01 01 01 01', '[settings] Works', '--exit-after reached')
+                       '[live] 64 bytes: 01 00 00 00 0f 01 01 01 01', '[settings] Works', '--exit-after reached')
 
 
 def other_unit():
@@ -270,17 +270,17 @@ def other_unit():
 
 def mark():
     """a mark's line has the raw values of that moment, not those of the last question, and is on the stick at once; all that was shut is the baseline"""
-    now = {'live': '0100000001010201010000000000000000000000000000006200000022000000fa000000e4020000', 'more': '0101010101010101010100000000', 'settings': '676967ff5b00000061000000'}
+    now = {'live': '0200000001010201010000000000000000000000000000006200000022000000fa000000e4020000', 'more': '0101010101010101010100000000', 'settings': '676967ff5b00000061000000'}
     then = ' '.join(f'--then 3.5,{what},{raw}' for what, raw in now.items())
     log, bad, root = app.unit('mark', f'--signal 2,allShut {then} --signal 3.5,marked,Door --signal 4,marked,Other --exit-after 6')
     stick = next(iter((root / 'UH1').glob('Glance.log')), None)
     lines = [ln for ln in (stick.read_text() if stick else '').splitlines() if '[mark]' in ln]
-    want = r'\[\d+\] \[mark\] 1 Door at \d\d:\d\d:\d\d UTC: live 0:1 4:1 5:1 2 1 1 9:0 0 0 12:0 0 0 24:98 34 250 740; more 0:1 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0; settings tyres 103 105 103 255 fuel 91 97'
+    want = r'\[\d+\] \[mark\] 1 Door at \d\d:\d\d:\d\d UTC: live 0:2 4:1 5:1 2 1 1 9:0 0 0 12:0 0 0 24:98 34 250 740; more 0:1 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0; settings tyres 103 105 103 255 fuel 91 97'
     if len(lines) != 2 or not re.fullmatch(want, lines[0]) or '[mark] 2 Other at ' not in lines[1]: bad.append(f'the marks on the stick are {lines}')
     if not re.search(r'main\.qml gets markSays Mark 1: Door, \d\d:\d\d:\d\d UTC', log): bad.append('the page is not told of the mark')
     shut = app.data('mark') / 'shut'
     bad += unlike('data/shut', shut.exists() and shut.read_bytes(), bytes([2, 1, 1, 1, 1, 1, 1, 1, 1, 1]))
-    bad += unlike('fuel now and on average', [gets(log, 'fuelNow'), gets(log, 'fuelAverage')], [['-1', '90', '91'], ['-1', '97']]) + unlike('the hour', gets(log, 'hour'), ['', 'night'])
+    bad += unlike('fuel now and on average', [gets(log, 'fuelNow'), gets(log, 'fuelAverage')], [['-1', '90', '91'], ['-1', '97']]) + unlike('the hour, and the lamps in the dark', [gets(log, 'hour'), gets(log, 'lamps')], [['', 'day', 'night'], ['-1', '1']])
     order = [t for t in re.findall(r'main\.qml gets (parts\w+ \d+)', log)]
     told = [t for i, t in enumerate(order) if t not in order[:i]]
     return bad + unlike('the parts on the page', told, ['partsState 0', 'partsOpen 0', 'partsState 1', 'partsState 2', 'partsOpen 1'])
@@ -743,7 +743,7 @@ def weather():
     log, bad, _ = app.unit('weather', f'{DRIVES} --weather answer --exit-after 18')
     bad += order(log, '[scenery] The pictures: 10 s on the screen', 'sim: a mark is put: asking-weather', 'sim: permit started (given)', "[weather] the unit's leave: given, 0", 'sim: weather lookup 1',
                  '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays Data by Open-Meteo.com, CC BY 4.0')
-    return bad + unlike('the weather', [gets(log, n) for n in WEATHER], [['', 'snow'], ['-100', '-3'], ['', 'night', 'dusk']]) + unlike('the marks', marks('weather'), []) \
+    return bad + unlike('the weather', [gets(log, n) for n in WEATHER], [['', 'snow'], ['-100', '-3'], ['', 'day', 'night', 'dusk']]) + unlike('the marks', marks('weather'), []) \
         + unlike('the moon at the start of 2027', [gets(log, f'moon{n}') for n in ('Height', 'Direction', 'Phase', 'Tilt')], [['-1000', '-6'], ['-1000', '106'], ['-1000', '284'], ['-1000', '-39']])      # by the same method in another program
 
 
@@ -752,7 +752,7 @@ def weather_none():
     def kept_away(scene, permit, leave, says):
         name = f'weather-{scene.split()[0]}'
         log, more, _ = app.unit(name, f'{DRIVES} --weather {scene} --permit {permit} --exit-after 19')
-        return more + order(log, f"[weather] the unit's leave: {leave}\n", f'main.qml gets weatherSays {says}\n') + unlike(f'{scene}: the weather', [gets(log, n) for n in WEATHER], [[''], ['-100'], ['', 'night']]) + unlike(f'{scene}: the marks', marks(name), [])
+        return more + order(log, f"[weather] the unit's leave: {leave}\n", f'main.qml gets weatherSays {says}\n') + unlike(f'{scene}: the weather', [gets(log, n) for n in WEATHER], [[''], ['-100'], ['', 'day', 'night']]) + unlike(f'{scene}: the marks', marks(name), [])
 
     scenes = (('blocked --firewall missing', 'refused', 'refused, 5', 'Blocked by the unit, error 10013'), ('wrong-name', 'silent', 'no word in 2 s, 1', 'No safe connection, error 56'),
               ('expired', 'busy', 'another app is asking, 0', 'No safe connection, error 54'), ('untrusted', 'missing', 'cannot be asked for, 127', 'No safe connection, error 62'),

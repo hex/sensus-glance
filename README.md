@@ -101,7 +101,9 @@ The app asks [Open-Meteo](https://open-meteo.com/) for the weather where the car
 **When:** only while the app is on the screen, for the first time some ten seconds after its pictures, then every 30 minutes, or 5 minutes after a failure. Without a position it does not ask.
 **How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. If the unit's firewall blocks the lookup of the name or the connection all the same (error 10013), the app adds a rule there, once in a run, and asks again. The rule is for this app only, for HTTPS (TCP 443) and the lookup of names (UDP 53), and it goes when the app ends. If that does not help either, the weather stays unknown. Whether any of this works in a car is not known yet.
 
-The page shows no weather that is more than two hours old. Day, dusk and night on the page go by the sun, and dusk is the half hour before and after sunrise and sunset. Their times come with the weather. While there is none, the app works out the hour by itself, from the position and the time of the satellites. Without a position the page shows dusk, or night when the car says that it is night.
+The page shows no weather that is more than two hours old. Day, dusk and night on the page go by the sun, and dusk is the half hour before and after sunrise and sunset. Their times come with the weather. While there is none, the app works out the hour by itself, from the position and the time of the satellites. Without a position the page shows day or night as the car says, and dusk when it says neither.
+
+When the car says that it is dark, the car in the picture has its lamps on, by day too, as in a garage or a tunnel. That fits the real lamps only while their switch is on AUTO: nothing tells an app what the lamps do, nor the brake lights or the turn signals.
 The app also works out where the moon stands and its phase, in the same way.
 
 | The Weather line | Means | State |
@@ -125,7 +127,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 
 | Line | Means |
 |---|---|
-| `[live] 0:2 4:0 5:1 1 1 1 ...` | the raw numbers have changed. A number before a colon is the place of the first byte after it |
+| `[live] 0:1 4:15 5:1 1 1 1 ...` | the raw numbers have changed. A number before a colon is the place of the first byte after it |
 | `[mark] 3 Door at 14:02:31 UTC: ...` | a tap on **Door**, with all raw numbers of that moment |
 | `[touch] full screen: touch begins` | the window has got a finger. Then `touch ends`, or `touch taken back` when the touch was ended from outside the page, as for a swipe that the unit keeps for itself. `mouse down` and `mouse up` mean the same for a unit that sends a mouse |
 | `[touch] full screen, the page: openSheet pressed` | what on the page has the finger, and `tapped` once the finger has left it on the same control: without that line it was moved away or taken back. `nothing at 300,500`: no control is at this place of the screen. For a finger beside the open tile the log does not say where it was. This line can come twice for one finger |
@@ -148,7 +150,7 @@ What the numbers are, as read in one IHU 3.0:
 
 | Source | Bytes |
 |---|---|
-| `live` | 0 light, 4 night, 5 to 8 tyre states, 12, 16 and 20 units of fuel use, speed and distance (4, 2 and 2: unknown), 24 average fuel use, 28 average speed, 32 fuel use now, 36 range |
+| `live` | 0 day (1) or dark (2), as in one IHU 3.2, 4 brightness of the screen, 15 at most, 5 to 8 tyre states, 12, 16 and 20 units of fuel use, speed and distance (4, 2 and 2: unknown), 24 average fuel use, 28 average speed, 32 fuel use now, 36 range |
 | `more` | 0 to 4 doors and tailgate, 5 to 8 windows, 9 roof, 10 and 11 climate, 12 air, 13 not known |
 | `settings` | the four tyres, 0.025 bar each, and the fuel use now and on average |
 

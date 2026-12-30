@@ -98,6 +98,7 @@ static void show(void)
   tile_set("fuelNow", car.fuel_now.known ? car.fuel_now.tenths : NONE);
   tile_set("fuelAverage", car.fuel_average.known ? car.fuel_average.tenths : NONE);
   show_sky(car.hour);
+  tile_set("lamps", car.hour == HOUR_NIGHT ? 1 : NONE);  /* with the light switch on AUTO the dark lights them, in a garage by day too. Else the page goes by the sun */
   for (int i = 0; i < PARTS; i++) open |= (car.part[i] == PART_OPEN) << i;
   tile_set("partsState", !parts_given(from.more) ? PARTS_NONE : !from.shut ? PARTS_NEED_SHUT : PARTS_KNOWN);
   tile_set("partsOpen", open);
