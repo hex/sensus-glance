@@ -137,8 +137,9 @@ def told():
     if why: return why
     lib.motion_add.argtypes = [ctypes.POINTER(Motion), Place, ctypes.c_uint]
     lib.told_speed.restype = lib.told_heading.restype = Known
-    def shown(*parts, ask=lib.told_speed, late=0):
+    def shown(*parts, ask=lib.told_speed, late=0, off=((0, 0),)):
         """parts: (seconds, km/h by the places, the car's number, its tenths of a degree), all of it to the north, and each place comes late by so many seconds
+        and lies off the car by so many metres to the north and to the east, one pair after the other
         -> what the page gets after each second, the same again left out, and all of it"""
         m, t, north, now, got = Motion(), Told(), [100000000.0], 100000, []
         for seconds, places, number, *tenths in parts:
@@ -147,7 +148,8 @@ def told():
                 north.append(north[-1] + places / 3.6 / 0.0308874796)           # metres of a thousandth of an arcsecond
                 if number is not None: lib.told_add(ctypes.byref(t), ctypes.c_uint(number << 16 | (tenths or [0])[0]), ctypes.c_uint(now))
                 if len(north) > late + 1:
-                    lib.motion_add(ctypes.byref(m), Place(90000000, round(north[-1 - late]), now // 1000 - late), now)
+                    up, side = off[len(north) % len(off)]
+                    lib.motion_add(ctypes.byref(m), Place(90000000 + round(side / 0.0273), round(north[-1 - late] + up / 0.0308874796), now // 1000 - late), now)
                     lib.told_weigh(ctypes.byref(t), ctypes.byref(m), ctypes.c_uint(now))
                 k = ask(ctypes.byref(t), ctypes.byref(m), ctypes.c_uint(now))
                 got.append(k.value if k.known else None)
@@ -157,7 +159,11 @@ def told():
     away = [25] * 3 + [35, 45, 56, 68, 79] + [90] * 30
     stop = (14, 100, 100), (1, 90, 80), (1, 70, 60), (1, 50, 40), (1, 30, 20), (1, 10, 0), (12, 0, None)
     twice = Motion()
+    # 2.25 km through a city in 400 s: every 112 m it stands for seven seconds, and never keeps a speed for six. The car's number is 2 more than it drives
+    block = [9, 18, 27, 36, 45, 45, 45, 45, 45, 36, 27, 18, 9, *[0] * 7]
+    city, astray = [(1, v, v and v + 2) for v in block * 20], ((2, -3), (-3, 1), (1, 3), (-2, -2), (3, 2), (0, -3), (-1, 0))
     return (unlike('the car says 52, the places 50', shown(drives)[1], [None, *[50] * 9, 52, 52, 52, 52])
+            + unlike('the last 450 m of a city drive, with places up to 3 s late and 3 m off', [shown(*city, late=n, off=astray)[1][-80:] for n in range(4)], [[v and v + 2 for v in block * 4]] * 4)
             + unlike('miles, metres a second, a hundredth of a km/h', [shown((30, 50, n))[0] for n in (31, 14, 5000)], [[None, 50]] * 3)
             + unlike('a tenth of a km/h, at 25', shown((30, 25, 250))[0], [None, 25])
             + unlike('the way 90 degrees beside, and one of no compass', [shown((30, 50, 52, w))[0] for w in (900, 3601)], [[None, 50]] * 2)
