@@ -842,7 +842,7 @@ def packs_damaged():
 
 def packs_stick():
     """a stick has one good pack and one that is damaged: the good one comes without a request, the damaged one from the network. A stick with all packs fills an empty folder, and the
-    unit is not even asked for its leave. Without room for a pack and 600 MB beside it nothing is copied, and nothing asked for. A disk that does not say how much of it is free counts as one with room,
+    unit is not even asked for its leave. Without room for a pack and 100 MB beside it nothing is copied, and nothing asked for. A disk that does not say how much of it is free counts as one with room,
     or no pack would ever come: the log says that once"""
     own, packs, _, bad = pack_app()
     if bad: return bad
@@ -858,14 +858,14 @@ def packs_stick():
         return bad + unlike('the packs', packs_there(own, 'stick', files), sorted(files)) + unlike('what the log says first', lines_with(log, '[packs]')[:2], ['3 of 5 packs are there', 'A file on the stick is damaged: left out in this run'])
 
     def whole():
-        with AT_ONCE: log, bad, _ = own.unit('stick-whole', f'{FETCHES} answer --exit-after 6', lambda root: fill(root / 'UH2/Glance-pictures', files))
+        with AT_ONCE: log, bad, _ = own.unit('stick-whole', f'{FETCHES} answer --free 101 --exit-after 6', lambda root: fill(root / 'UH2/Glance-pictures', files))
         said = [re.sub(r'\d+ s$', '# s', t) for t in lines_with(log, '[packs]')]
         bad += ['the unit is asked for its leave'] * ('sim: packs permit' in log) + unlike('what the page says of a whole stick', gets(log, 'packsSays')[-1:], ['All pictures are there'])
         return bad + unlike('the packs of a whole stick', packs_there(own, 'stick-whole', files), sorted(files)) + unlike('what the log says of a whole stick', said, [
             '0 of 5 packs are there', 'All still pictures are there. In this run from a stick: 2 packs, 0 MB in # s', 'All pictures are there. In this run from a stick: 5 packs, 0 MB in # s'])
 
     def full():
-        with AT_ONCE: log, bad, _ = own.unit('stick-full', f'{FETCHES} answer --free 600 --exit-after 6', lambda root: fill(root / 'UH1/Glance-pictures', files))
+        with AT_ONCE: log, bad, _ = own.unit('stick-full', f'{FETCHES} answer --free 100 --exit-after 6', lambda root: fill(root / 'UH1/Glance-pictures', files))
         bad += ['the unit is asked for its leave on a full disk'] * ('sim: packs permit' in log) + unlike('what the page says of a full disk', gets(log, 'packsSays')[-1:], ['Not asked: too little room on the disk'])
         return bad + unlike('the packs that are written on a full disk', lines_with(log, 'sim: a pack is written:'), []) + unlike('the packs on a full disk', packs_there(own, 'stick-full', files), [])
 
