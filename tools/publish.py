@@ -148,8 +148,8 @@ def in_git(document, target, files):
 
 
 def targets(name):
-    """where the links of a document lead, each once. What stands in code is no link, and code may go on in the next line. &name; is a sign, &name without a semicolon a part of an address"""
-    text = re.sub(r'(?<!\x60)(\x60+)(?!\x60)(?:(?!\n\s*\n).)+?(?<!\x60)\1(?!\x60)', '', prose(name), flags=re.S)
+    """where the links of a document lead, each once. What stands in code is no link, and code may go on in the next line, but not in the next item or row. &name; is a sign, &name without a semicolon a part of an address"""
+    text = re.sub(r'(?<!\x60)(\x60+)(?!\x60)(?:(?!\n\s*(?:\n|[-*+|#>]|\d+[.)])).)+?(?<!\x60)\1(?!\x60)', '', prose(name), flags=re.S)
     return list(dict.fromkeys(re.sub(r'&#?\w+;', lambda m: html.unescape(m[0]), ''.join(m)) for m in LINK.findall(text)))
 
 
