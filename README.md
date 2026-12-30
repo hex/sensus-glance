@@ -4,7 +4,7 @@
 
 Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 with Qt 5.1).
 
-**2026.12.4, simulator only.** 2026.12.2 ran in one car, an XC40 with an IHU 3.2. Its tile took taps, its full screen took none. This version logs the touches, to find out why.
+**2026.12.5, simulator only.** 2026.12.2 ran in one car, an XC40 with an IHU 3.2: it had the readings, the weather and the moving road, but its full screen took no taps, the road stood still at first and the speed was late. This version is about the road and the speed. It also logs the touches, to find out why the full screen took none.
 
 ![Three screens: a front left tyre that is low, the car parked at dusk with all closed, and the drive in the Comfort look](images/hero.webp)
 
@@ -196,11 +196,11 @@ What the marks do not catch:
 
 ## Not known yet
 
-- Whether an IHU 3.2 gives any of this. The facts come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so. It takes a 3.1 for a 3.2.
+- What each raw number means on an IHU 3.2. One XC40 with a 3.2 gives the live values, the doors and windows, the settings and the position, but most of the meanings come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so. It takes a 3.1 for a 3.2.
 - Whether the car gives its own speed and direction, also while it stands, and whether they are in km/h and in tenths of a degree. [sensus-apps](https://github.com/Enzo-Amorim/sensus-apps/tree/main/dash) read that in the code of an IHU 3.2, and nobody has seen it in a car. Numbers in miles or in metres a second do not fit the position, at a steady speed or over a way of 1500 m, so the page would keep the position's. One log of a drive that long has the line `[motion] Its way is ... % of the position's`, which settles the unit. Only the simulator has shown the comparison of the ways, the 0 and the kept facts.
-- Whether the unit lets the app reach the internet after it was asked to, and if not, whether the app's own rule in the firewall helps.
-- Which tyre, door and window is which, and in which unit the range is.
-- Whether the unit has the memory and the speed for the pictures and the moving road, and whether it loads a typeface from a file.
+- Whether every unit lets the app reach the internet. In that XC40 the weather came without the app's own rule in the firewall, although the unit had not answered the question for its leave within two seconds. Nobody has seen whether the rule helps where the connection is blocked.
+- Which tyre, door and window is which. The range is in kilometres: in that XC40 it was the number on the driver display.
+- Whether other units have the memory and the speed for the pictures and the moving road. That XC40 drew 39 to 58 frames a second with less than 40 % of its 2076 MB in use. Nobody has looked whether the unit loads a typeface from a file.
 - Whether 0.025 bar is right for this car. The raw number is beside each pressure. 0 and everything over 160 count as unknown, and a tyre with less than 1 bar as low.
 - Whether a car can give 0 for every door, window and the roof when all are shut. The app takes ten zeros for values that are not there yet, and shows a dash.
 

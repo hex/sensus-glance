@@ -2,22 +2,21 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
-## Next version
+## 2026.12.5
 
-- Simulator only.
-- Rain, snow, birds, the moving road, the compass, the ring and the moon no longer depend on arithmetic that the unit's JavaScript engine gets wrong once it runs often. That engine did so in an ARM emulator. Nobody has seen it in a car.
-- The speed and the heading come from the car itself when it gives them and they fit the position, about twice a second. Otherwise they come from the position, as before. The car's own heading stays on the page while the car stands. A new line **Speed** in **Diagnostics** and on the tile says which. Nobody has seen these numbers in a car.
-- The owner of one XC40 with an IHU 3.2 reports that the speed of 2026.12.2, which comes from the position, is late and is not 0 while the car stands. The next four points are for that. Simulator only.
-- The car's own speed also counts once the car has gone 1500 m and the way by its numbers fits the way by the position. A short drive through a city, where no speed stays the same for six seconds, gets it that way.
-- While the car's own number is 0, the page shows 0, also before its other numbers count. This holds once the car has given a number other than 0, and not while five positions in a row give 20 km/h or more.
-- The app keeps in `data/told` that the car has given a number other than 0, and that its numbers fit, each as a yes or a no. The next run of the same version has both from the car's first number on.
-- A new line in the log, `[motion] Its way is 101 % of the position's`, says how the two ways compare after 1500 m. One log of such a drive shows whether the car's numbers are km/h. It has no speed, way or heading, but the times in the log tell the mean speed until then.
+- Simulator only. The last version that ran in a car is 2026.12.2, in an XC40 with an IHU 3.2. Most of this version is about what its owner saw there.
+- The moving road moves from the start of the drive. With 2026.12.2 it stood still for most of the first minute, because the app unpacked its pictures only then. Now the app does that before the drive, while it is hidden or the car is parked.
+- The disk keeps the four roads unpacked last, some 210 MB, and fewer while less than 660 MB are free. Before, every change of the light, the weather or the look unpacked a road again.
+- The speed and the heading come from the car itself, about twice a second, once its numbers fit the position. The position alone is late, and the owner reports a speed while the car stood. Nobody has seen the car's own numbers yet.
+- The car's numbers count after five positions in a row that fit at a steady speed, or after 1500 m when both ways are about as long. A short drive through a city is enough for that.
+- While the car's own number is 0, the page shows 0, also before its other numbers count. The car has to give a number other than 0 first, and five positions in a row at 20 km/h or more overrule the 0. The car's own heading stays on the page while the car stands.
+- The app keeps in `data/told` that the car has given a number other than 0, and that its numbers fit, each as a yes or a no. The next run of the same version starts with both.
+- A new line **Speed** in **Diagnostics** and on the tile says where the speed comes from. A new line in the log, `[motion] Its way is 101 % of the position's`, says after 1500 m how the two ways compare, so one log of such a drive shows whether the car's numbers are km/h. It has no speed, way or heading, but the times in the log tell the mean speed until then.
 - **Last km** instead of **Now** for the fuel use. On a short drive the first car gave two numbers, about a kilometre apart, so it is not the use of the moment. In the Polestar look each bar is such a number.
 - The car in the picture has its lamps on when the real car finds it dark, in a garage by day too. The app looked for this in the wrong number before.
-- The road of the next drive is unpacked before the car drives, while the app is hidden or the car is parked, so that it moves as soon as the drive begins. In one XC40 with an IHU 3.2 the road of 2026.12.2 stood still for most of the first minute. Simulator only.
-- The disk keeps the four roads unpacked last, some 210 MB, and fewer while less than 660 MB are free. Before, every change of the light, the weather or the look unpacked a road again.
-- A car that is switched off while a road is unpacked counts against the moving road only when two runs in a row end so and the second has unpacked no picture.
-- The `[road]` line of the log says how long reading, unpacking, writing and waiting for the disk took. The log has only the look of a road now, not its hour or weather: the time of dusk tells where the car is.
+- Rain, snow, birds, the moving road, the compass, the ring and the moon no longer depend on arithmetic that the unit's JavaScript engine gets wrong once it runs often. That was seen in an ARM emulator, not in a car.
+- Unpacking a road has its own mark. When two runs in a row end while the app unpacks one, the next runs go without the moving road. A car that is switched off meanwhile does not count when the second run has unpacked at least one picture.
+- The `[road]` line of the log says how long reading, unpacking, writing and waiting for the disk took. The log has only the look of a road now, not its hour or weather, because the time of dusk tells where the car is.
 
 ## 2026.12.4
 
