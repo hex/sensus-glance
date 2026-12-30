@@ -3,6 +3,7 @@
 Open-Meteo is played by Python's ssl in memory, without a socket. The program is the one that goes into the package, with its two roots: load() puts
 the name and the key of tests/certs/trusted.pem in the place of the second one, in the simulated memory only.
 For 'end', stop the app after the 'weather waiting' line.
+For 'stops' it also puts QUIET_MS among the weather's limits, which have none for the time without a byte.
 """
 from pathlib import Path
 import re
@@ -10,7 +11,8 @@ import ssl
 import struct
 
 SCENES = ('answer', 'names', 'blocked', 'reset', 'wrong-name', 'expired', 'untrusted',
-          '429', '500', 'chunked', 'short', 'large', 'silent', 'end')
+          '429', '500', 'chunked', 'short', 'large', 'silent', 'stops', 'end')
+LIMITS, QUIET_MS = (10000, 15000), 3000                      # connect_ms and whole_ms in host/weather.c, and what quiet_ms gets
 SOCKET = 0x7201
 HOST = 'api.open-meteo.com'
 HERE = Path(__file__).resolve().parent
@@ -42,7 +44,7 @@ def response(scene, now):
                 b''.join(b'1\r\n%c\r\n' % c for c in body) + b'0\r\n\r\n')
     if scene == 'large': body = body.ljust(9216)
     head = b'HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n' % len(body)
-    return head + (body[:-1] if scene == 'short' else body)
+    return head + (body[:-1] if scene in ('short', 'stops') else body)
 
 
 class Server:
@@ -105,6 +107,11 @@ class WeatherSim:
             if d.count(real) != 1 or len(real) != len(test):
                 raise ValueError(f'the second root is {d.count(real)} times in the program')
             d = d.replace(real, test)
+        if self.own.weather == 'stops':
+            limits = struct.pack('<3I', *LIMITS, 0)
+            if d.count(limits) != 1:
+                raise ValueError(f"the weather's limits are {d.count(limits)} times in the program")
+            d = d.replace(limits, struct.pack('<3I', *LIMITS, QUIET_MS))
         super().load(d)
 
     def find(self, dll, name):
@@ -197,7 +204,8 @@ class WeatherSim:
                 self.problem('unexpected weather socket set')
         if error:
             self.w32(error, 0)
-        if write or self.weather_server.outgoing.pending or self.weather_server.sent or self.scene_weather == 'reset':
+        closed = self.weather_server.sent and self.scene_weather != 'stops'
+        if write or self.weather_server.outgoing.pending or closed or self.scene_weather == 'reset':
             return 1
         if not self.weather_waits:
             print('sim: weather waiting', flush=True)

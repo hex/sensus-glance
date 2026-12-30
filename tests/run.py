@@ -993,6 +993,13 @@ def weather_firewall():
     return side_by_side(opened, lambda: scene_says('blocked', 'open for this app', 2), lambda: scene_says('second', 'refused, UDP 53, 5', 1), lambda: scene_says('exists', 'refused, sublayer, 2150760457', 1), once)
 
 
+def weather_quiet():
+    """an answer that stops in the middle ends the request when no byte has come for as long as https.c is told, not when the whole time is over: 3 s and 15 s here"""
+    log, bad, _ = app.unit('weather-quiet', f'{DRIVES} --weather stops --exit-after 33')
+    ends = [int(ms) for ms in re.findall(r'\[weather\] state 6, error 10060, status 200, (\d+) ms', log)]
+    return bad + [f'requests that ended so, in ms: {ends}, not one after 3000 to 14999'] * (len(ends) != 1 or not 3000 <= ends[0] < 15000)
+
+
 def weather_ended():
     """the app ended twice while it asked for the weather: the next run leaves that out and has its pictures"""
     bad = []
@@ -1746,7 +1753,7 @@ def page_apart(name):
     return []
 
 
-JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather': weather, 'decode': decode, 'heading': heading, 'told': told, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
+JOBS = {'gap': gap, 'hung': hung, 'scenery-memory': scenery_memory, 'scenery': scenery, 'road': road, 'road-wishes': road_wishes, 'road-broken': road_broken, 'skipped': skipped, 'private': private, 'weather-none': weather_none, 'weather-again': weather_again, 'weather-ended': weather_ended, 'weather-firewall': weather_firewall, 'weather-quiet': weather_quiet, 'weather': weather, 'decode': decode, 'heading': heading, 'told': told, 'sky': sky, 'qml': qml, 'weather-parse': lambda: own_test('weather_answer'), 'moon': lambda: own_test('moon'), 'absent': absent, 'odd': odd, 'other-unit': other_unit, 'killed': killed, 'mark': mark, 'touches': touches,
                         'position': position, 'motion': motion, 'disk': disk, 'shut': shut, 'look': look, 'paint': paint, 'profile': profile}
 here = [n for n in PAGES if app.only == ['page', f'here:{n}']]       # page_apart asks for one like this
 if here: app.report({n: page(*PAGES[n]) for n in here})

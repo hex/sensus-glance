@@ -103,12 +103,14 @@ static int resolve(Https *h)
 
 enum Direction { CONNECTING, READING, WRITING };
 
-/* A fragment never buys another timeout. */
+/* A fragment buys more of quiet_ms, never of the other two limits. */
 static int ready(Https *h, enum Direction way)
 {
+  DWORD quiet_ms = way == CONNECTING ? 0 : h->terms->quiet_ms, from = GetTickCount();
   for (;;) {
     int left = remaining(h);
     if (!left) return 0;
+    if (quiet_ms && GetTickCount() - from >= quiet_ms) return failed(h, TIMED_OUT);
     Interval wait = { 0, left * 1000 };
     OneSocket io = { 1, h->fd }, except = io;
     int n = h->net.select(0, way == READING ? &io : 0, way != READING ? &io : 0, way == CONNECTING ? &except : 0, &wait);

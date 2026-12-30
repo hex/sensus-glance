@@ -23,6 +23,7 @@ typedef struct {
   const char *host;
   unsigned connect_ms;
   unsigned whole_ms; /* from the start, so more than connect_ms. 0: no limit */
+  unsigned quiet_ms; /* without a byte, once connected. 0: no limit */
   HttpsWord (*take)(const BYTE *bytes, unsigned length); /* on the request's thread */
 } HttpsTerms;
 
