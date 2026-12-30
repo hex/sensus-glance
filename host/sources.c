@@ -425,7 +425,7 @@ const Weather *source_weather(unsigned *now)
 
 /* ---- PACKS: fetch.c's requests for the packs of pictures that are not on the disk yet, one after the other ---- */
 
-enum { PACKS_LOOK_MS = 200, REFUSED_ROW = 3 };
+enum { PACKS_LOOK_MS = 200, REFUSED_ROW = 3, ROOM_S = 10 /* from one look at a full disk to the next */ };
 static const wchar_t ALL_THERE[] = L"All pictures are there", NO_ROOM[] = L"Not asked: too little room on the disk", ALL_REFUSED[] = L"What is missing was refused, and waits for the next run";
 static struct {
   RoadName wanted, ahead;                                /* by the page: these come after the still pictures */
@@ -714,8 +714,12 @@ int source_ask_packs(const RoadName *wanted, const RoadName *ahead, int trial)
   if (s->state != UNTRIED && s->state != WORKS) return 0;
   int next = packs_next(wanted, ahead, packs.refused);
   if (next < 0) return packs_note(s, ALL_REFUSED);
-  if (!packs_room(next)) return packs_note(s, NO_ROOM);
   if (!sources_tried() || weather_goes_first() || !rested(&packs_net)) return 0;
+  if (!packs_room(next)) {                               /* last, for it asks the disk, and that holds the page */
+    packs_net.rests_from = clock_seconds();
+    packs_net.rests_for = ROOM_S;
+    return packs_note(s, NO_ROOM);
+  }
   if (s->state == WORKS) packs_net.step = DUE;
   else if (!trial) return turn(s);
   return 0;
