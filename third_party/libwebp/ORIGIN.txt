@@ -1,0 +1,2 @@
+libwebp v1.6.0, commit 4fa2191 of https://chromium.googlesource.com/webm/libwebp: the files of its decoder in portable C, unmodified, with its licence and patent grant. Only src/dec/idec_dec.c is left out, for pictures that come in pieces.
+unit/ is Glance's own: the headers of the C library that the unit's compiler lacks.
