@@ -3,8 +3,14 @@
 #include "log.h"
 
 typedef struct { const char *text; unsigned length; } String;
-static const char url[] = "https://api.open-meteo.com:443/";
-static const String address = { url, sizeof url - 1 }, empty = { "", 0 };
+#define TEXT(s) { s, sizeof s - 1 }
+/* The only addresses that the app can name to the unit. */
+static const String addresses[] = {
+  [PERMIT_WEATHER] = TEXT("https://api.open-meteo.com:443/"),
+  [PERMIT_PICTURES] = TEXT("https://raw.githubusercontent.com:443/"),
+};
+#undef TEXT
+static const String empty = { "", 0 };
 
 static struct {
   void *(*instance)(void);
@@ -77,7 +83,7 @@ static void release(void)
   }
 }
 
-void permit_ask(void)
+void permit_ask(PermitAddress which)
 {
   if (dll) return;
   answer = (PermitAnswer){ PERMIT_UNAVAILABLE, 0 };
@@ -102,7 +108,7 @@ void permit_ask(void)
     return;
   }
   listener = next;
-  answer.raw = stream.connect(unit, &address, 1, 0, &empty);
+  answer.raw = stream.connect(unit, &addresses[which], 1, 0, &empty);
   if (answer.raw == 1) answer.raw = stream.control(unit, 0);
   if (answer.raw != 1) {
     answer.state = PERMIT_REFUSED;
