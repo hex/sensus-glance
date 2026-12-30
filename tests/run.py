@@ -30,6 +30,7 @@ import ihu_trouble  # noqa: E402
 
 for part in (ihu_app, ihu_logs, ihu_loop, ihu_trouble): part.SIM = HERE / 'car_sim.py'      # the kit's checks run with a car too
 app = ihu_app.App(sys.argv[1], sys.argv[2], sys.argv[3:])
+VERSION = re.search(r'^VersionName\s*=\s*([^\s;]+)', (HERE.parent / 'app.conf').read_text(), re.M)[1].encode()      # what the program puts into its marks
 
 
 AT_ONCE = threading.Semaphore(16)                                # runs of the simulator, but for those in the kit's loop, trouble and logs: they mostly wait for its clock, but each needs memory
@@ -250,7 +251,7 @@ def skipped():
     bad += more + ['LIVE is asked again'] * ('sim: live ends the app' in log)
     bad += lacks(log, '[live] Left out: the app ended while asking it', 'main.qml gets liveSays Left out: the app ended while asking it', '[more] Works', '[settings] tyres 104 105 103 106 fuel 90 97')
     mark = app.data('skipped') / 'asking-live'
-    bad += unlike('the mark', mark.exists() and mark.read_bytes(), b'2026.12.5')
+    bad += unlike('the mark', mark.exists() and mark.read_bytes(), VERSION)
     mark.write_bytes(b'0.0.9')
     log, more, _ = app.unit('skipped', '--drive=50.1,20.1,50,90 --exit-after 4')
     bad += more + lacks(log, '[live] Works') + ['the mark is left'] * mark.exists()
@@ -855,7 +856,7 @@ def motion():
 
     fits, quick = 'It comes and fits the position', '--motion 0,52,93 --exit-after 6'         # too short for a number to fit in
     facts = lambda name: (f := app.data(name) / 'told').exists() and f.read_bytes()
-    kept = lambda moved, fitted, version=b'2026.12.5': version.ljust(32, b'\0') + bytes([moved, fitted])
+    kept = lambda moved, fitted, version=VERSION: version.ljust(32, b'\0') + bytes([moved, fitted])
     def with_facts(*what): return lambda root: (app.data(root.parent.name) / 'told').write_bytes(kept(*what))
 
     def is_kept():
