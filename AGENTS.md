@@ -22,6 +22,7 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 - `images/0x0000009A.png`: the icon, as Homebrew's list shows it. `kit/tools/ihu-icons.py images/0x0000009A.png icons` makes the four in `icons/` from it.
 - `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`. `tests/car_sim.py` is that simulator with a car's DLLs in it, `tests/weather_sim.py` Open-Meteo, `tests/permit_sim.py` the unit's leave and `tests/firewall_sim.py` its firewall, without a socket on the PC (all GPL-3.0-only); `kit/sim/ihu-tile-sim.py` alone has no car signals.
 - `tools/pictures.py`: copies the pictures and typefaces that `qml/` names out of the mock of the look, which is not in this repository.
+- `tools/publish.py`: the links in the documents, and the steps of a release that follow the build: see Release. `tests/run.py` has no part for it, because it needs the network.
 - `kit/`: never edit it here. Change the kit in its own repository, then move the pin: `git -C kit fetch && git -C kit checkout <commit> && git add kit`.
 
 ## Rules of this app
@@ -52,6 +53,14 @@ A pass says nothing about a car: say "simulator only" of a version until somebod
 ## Release
 
 `kit/skills/sensus-kit/scripts/release.py` has the steps and checks them: version in `app.conf`, `CHANGELOG.md`, tests, a tag `v<VersionName>`, the package. Ask the maintainer before a tag is pushed or a package goes to the store.
+
+`tools/publish.py` has the steps around it. It checks, writes `spappstore.json` and prints the next command, and never pushes, tags, commits or makes a release itself. In this order, on `main`:
+
+1. `tools/publish.py links`, before the tag: every link in `README.md`, `CHANGELOG.md`, `THIRD-PARTY.md` and this file leads somewhere. A site that refuses robots counts as not checked.
+2. `release.py --tag`, then `git push origin main v<VersionName>`. The two lines that it prints after that are for the apps in `sensus-apps`: go on here instead.
+3. `tools/publish.py notes`: the text of the release out of `CHANGELOG.md`, and the command that makes the release, as a pre-release.
+4. `tools/publish.py index dist/glance-<VersionName>.zip`: writes `spappstore.json`, but only when the release is public and its package is byte for byte this zip, the zip says what `app.conf` says, and `Version` is higher than in the public index. Then come the commit and the push, which reaches cars.
+5. `tools/publish.py public`, after that push: the public index is the one from here, and the package at its address has that size and SHA-256. GitHub can be five minutes behind, so it asks again for six.
 
 `VersionName` is `YYYY.M.PATCH`: the year, the month without a zero in front, and a number that begins at 1 in each month. It has no `-beta`, unlike the kit's own rule: `CHANGELOG.md`, the README and the summary in `app.conf` say whether a car has run a version. `Version` goes up by one with every release.
 
