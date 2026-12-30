@@ -48,6 +48,8 @@ make test KIT=../sensus-kit      # against a kit that is being changed
 make run                         # by hand in the simulator
 ```
 
+`ONLY=` takes the names in `JOBS` and `PAGES` of `tests/run.py` and those of the kit's checks (`usual` in `kit/sim/ihu_app.py`). They are not the names of the functions: `road_wishes` is `road-wishes`, and `ONLY=road` runs another part, which can pass with and without your change. See the part fail once before you believe its PASS.
+
 A pass says nothing about a car: say "simulator only" of a version until somebody reports a run in a car, with the IHU version.
 
 ## Release
