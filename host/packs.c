@@ -24,7 +24,7 @@ enum { SOME, STILLS, ALL };                              /* of the packs are the
 static int have_kb, all_kb, stills_have_kb, stills_all_kb, many, reached;        /* many: how many packs are there; reached: one of the three */
 static BYTE seen[PACK_MOST];                             /* `there`, as it was then */
 
-static struct { int packs; DWORD bytes, ms; } came[PACK_WAYS];        /* in this run. As `there` */
+static int came[PACK_WAYS];                              /* how many packs, in this run. As `there` */
 
 static int same(const wchar_t *a, const wchar_t *b)
 {
@@ -53,24 +53,22 @@ static void tally(void)
 }
 
 /* Never the size or the time of one pack: the size tells its road, the road of the first download the hour, and that the position by the sun. So the log has
- * no line for a pack, and none for the only one that has come since the line before. A stick and the network have one number, one size and one time together, and are told only as
- * words: with numbers of its own, one of them could differ from the line before by a single pack */
+ * no line for a pack, and none for the only one that has come since the line before. Nor the size or the time of several: the sizes of the packs are public, so the sum of
+ * some of them tells which they were, and the time says about the same once the speed of the connection is known. A stick and the network have one number together, and are
+ * told only as words: with a number of its own, one of them could differ from the line before by a single pack */
 static void tell(int before)                             /* before: what was reached at the last look */
 {
   static const wchar_t *const FROM[PACK_WAYS] = { [FROM_STICK] = L"a stick", [FROM_NETWORK] = L"the network" };
   static int told;                                       /* how many had come */
   wchar_t from[40];
   int n = 0, all = 0;
-  DWORD bytes = 0, ms = 0;
   if (reached <= before) return;
   for (int i = 0; i < PACK_WAYS; i++) {
-    if (!came[i].packs) continue;
+    if (!came[i]) continue;
     n += wsprintfW(from + n, L"%s%s", n ? L" and " : L"", FROM[i]);
-    all += came[i].packs;
-    bytes += came[i].bytes;
-    ms += came[i].ms;
+    all += came[i];
   }
-  if (all - told > 1) ihu_log(L"[packs] All %spictures are there. In this run from %s: %d packs, %d MB in %d s", reached == ALL ? L"" : L"still ", from, all, (bytes + 500000) / 1000000, (ms + 500) / 1000);
+  if (all - told > 1) ihu_log(L"[packs] All %spictures are there. In this run from %s: %d packs", reached == ALL ? L"" : L"still ", from, all);
   told = all;
 }
 
@@ -205,7 +203,7 @@ int packs_room(int pack)
 
 /* ---- one pack on its way to the disk ---- */
 
-static struct { HANDLE file; int pack; PackWay way; DWORD bytes, began; br_sha256_context hash; } hand;       /* file 0: none is on its way */
+static struct { HANDLE file; int pack; PackWay way; DWORD bytes; br_sha256_context hash; } hand;       /* file 0: none is on its way */
 
 void pack_drop(void)
 {
@@ -229,7 +227,6 @@ int pack_open(int pack, PackWay way)
   hand.pack = pack;
   hand.way = way;
   hand.bytes = 0;
-  hand.began = GetTickCount();
   br_sha256_init(&hand.hash);
   return 1;
 }
@@ -249,9 +246,7 @@ static PackWord pack_close(void)                           /* all its bytes are 
   DeleteFileW(path);                                     /* a damaged one that could not go while Qt read from it */
   if (move && move(part, path)) {
     there[hand.pack] = 1;
-    came[hand.way].packs++;
-    came[hand.way].bytes += hand.bytes;
-    came[hand.way].ms += GetTickCount() - hand.began;
+    came[hand.way]++;
     return PACK_THERE;
   }
   DWORD error = GetLastError();

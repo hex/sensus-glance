@@ -715,8 +715,8 @@ def packs():
         bad += order(log, 'sim: weather lookup 1', '[weather] state 7, ', 'sim: a mark is put: asking-packs', 'sim: packs lookup 1') + unlike('shown: the requests', fetched(log, packs), [STILL, LARGE, NIGHT, SNOW, DUSK])
         bad += unlike('shown: the packs', packs_there(own, 'shown', files), sorted(files)) + ['the mark is left'] * (own.data('shown') / 'asking-packs').exists()
         said = [re.sub(r'\d+ s$', '# s', t) for t in lines_with(log, '[packs]')]
-        bad += unlike('what the log says', said, ['0 of 5 packs are there', 'Asked, nothing yet', "the unit's leave: given, 0", 'The server answers', 'All still pictures are there. In this run from the network: 2 packs, 0 MB in # s',
-                                                  'All pictures are there. In this run from the network: 5 packs, 0 MB in # s'])
+        bad += unlike('what the log says', said, ['0 of 5 packs are there', 'Asked, nothing yet', "the unit's leave: given, 0", 'The server answers', 'All still pictures are there. In this run from the network: 2 packs',
+                                                  'All pictures are there. In this run from the network: 5 packs'])
         bad += unlike('what the page gets', [gets(log, n)[-1:] for n in ('picturesHave', 'picturesAll', 'packsSays')], [[str(sum(map(len, files.values())) // 1000)]] * 2 + [['All pictures are there']])
         bad += unlike('what the page gets of the still ones', [gets(log, n)[-1:] for n in ('stillsHave', 'stillsAll', 'picturesTaken')], [[str((len(packs[STILL][1]) + len(packs[LARGE][1])) // 1000)]] * 2 + [['1']])
         log, more, root = own.unit('shown', f'{FETCHES} answer --exit-after 5')
@@ -867,7 +867,7 @@ def packs_stick():
         said = [re.sub(r'\d+ s$', '# s', t) for t in lines_with(log, '[packs]')]
         bad += ['the unit is asked for its leave'] * ('sim: packs permit' in log) + unlike('what the page says of a whole stick', gets(log, 'packsSays')[-1:], ['All pictures are there'])
         return bad + unlike('the packs of a whole stick', packs_there(own, 'stick-whole', files), sorted(files)) + unlike('what the log says of a whole stick', said, [
-            '0 of 5 packs are there', 'All still pictures are there. In this run from a stick: 2 packs, 0 MB in # s', 'All pictures are there. In this run from a stick: 5 packs, 0 MB in # s'])
+            '0 of 5 packs are there', 'All still pictures are there. In this run from a stick: 2 packs', 'All pictures are there. In this run from a stick: 5 packs'])
 
     def full():
         with AT_ONCE: log, bad, _ = own.unit('stick-full', f'{FETCHES} answer --free 100 --exit-after 6', lambda root: fill(root / 'UH1/Glance-pictures', files))
@@ -886,7 +886,7 @@ def packs_stick():
         with AT_ONCE: log, bad, _ = own.unit('stick-both', f'{FETCHES} answer,404,slower,answer --stick-at 5 --exit-after 28', lambda root: fill(root / 'UH1/Glance-pictures', on_the_stick))
         said = [re.sub(r'\d+ s$', '# s', t) for t in lines_with(log, '[packs]') if t.startswith('All ')]
         bad += unlike('the requests beside a stick', fetched(log, packs), [STILL, LARGE, DUSK, SNOW]) + unlike('the packs of a stick and the network', packs_there(own, 'stick-both', files), sorted(files))
-        return bad + unlike('what the log says of a stick and the network', said, ['All still pictures are there. In this run from a stick and the network: 3 packs, 0 MB in # s', 'All pictures are there. In this run from a stick and the network: 5 packs, 0 MB in # s'])
+        return bad + unlike('what the log says of a stick and the network', said, ['All still pictures are there. In this run from a stick and the network: 3 packs', 'All pictures are there. In this run from a stick and the network: 5 packs'])
 
     def no_folder():
         # the disk was full when the app began and made no folder for the packs: the folder is made when a pack is due, before the disk is asked how much of it is free, which it cannot say of a folder that is not there
