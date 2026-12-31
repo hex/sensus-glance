@@ -314,9 +314,11 @@ static DWORD fetch(void *request)
   return 0;
 }
 
+int https_idle(Https *h) { return !h->worker && !h->pending && !__atomic_load_n(&h->resolving, __ATOMIC_ACQUIRE); }
+
 int https_ask(Https *h, const HttpsTerms *terms, const HttpsRequest *request)
 {
-  if (h->worker || h->pending || __atomic_load_n(&h->resolving, __ATOMIC_ACQUIRE)) return 0;
+  if (!https_idle(h)) return 0;
   h->terms = terms;
   h->request = *request;
   h->answer = (HttpsAnswer){ .state = HTTPS_NO_NETWORK };

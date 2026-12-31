@@ -683,12 +683,16 @@ int sources_tried(void)
   return 1;
 }
 
+/* Not while the lookup of a request that is over still runs, as after one that was withdrawn: weather.c would take no request, and the unit would be asked for its leave for nothing.
+ * When that lookup returns it is due at once; if it never does, never, and the packs do not wait for it */
+static int weather_due(void) { return source[WEATHER].state == WORKS && weather_net.step == RESTS && rested(&weather_net) && weather_idle(); }
+
 int source_ask_weather(void)
 {
   Source *s = source + WEATHER;
   if (!motion.count || !sources_tried() || packs_net.step != RESTS) return 0;
   if (s->state == UNTRIED) return turn(s);
-  if (s->state == WORKS && weather_net.step == RESTS && rested(&weather_net)) weather_net.step = DUE;
+  if (weather_due()) weather_net.step = DUE;
   return 0;
 }
 
@@ -697,7 +701,7 @@ static int weather_goes_first(void)
 {
   if (weather_net.step != RESTS) return 1;
   int first = source[WEATHER].state == UNTRIED && motion.count;          /* the car has said where it is, and nobody has asked yet */
-  return tile_shown() && (first || (source[WEATHER].state == WORKS && rested(&weather_net)));
+  return tile_shown() && (first || weather_due());
 }
 
 static int packs_note(Source *s, const wchar_t *note)    /* 1: another than before */

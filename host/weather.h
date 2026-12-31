@@ -23,6 +23,7 @@ typedef struct {
 } WeatherAnswer;
 
 /* Qt thread only. */
+int weather_idle(void); /* 1: weather_ask would take a request. 0 also while the lookup of a request that is over has not returned */
 int weather_ask(int latitude_tenths, int longitude_tenths);
 int weather_answer(WeatherAnswer *to); /* once per completed request */
 int weather_withdraw(void); /* 1: the request that is under way has not gone out, never will, and weather_answer has its end soon. 0: it has gone out, or ended by itself */
