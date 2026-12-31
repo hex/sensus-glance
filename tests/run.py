@@ -874,7 +874,16 @@ def packs_stick():
         bad += unlike('the packs on a disk that does not say what is free', packs_there(own, 'stick-silent', files), sorted(files)) + unlike('the requests of that run', fetched(log, packs), [LARGE])
         return bad + unlike('how often the log says it', log.count('[packs] The disk does not say how much of it is free'), 1)
 
-    return side_by_side(copied, whole, full, silent)
+    def both():
+        # The network has brought one still pack and one road when the stick is put in. The stick has the other still pack and a road, and the network brings the last road after it:
+        # each of the two lines has packs of both since the one before, and one size and one time for all of them, or their difference would be a single pack of one source
+        on_the_stick = {f'{packs[i][0]}.pack': packs[i][1] for i in (LARGE, NIGHT)}
+        with AT_ONCE: log, bad, _ = own.unit('stick-both', f'{FETCHES} answer,404,slower,answer --stick-at 5 --exit-after 28', lambda root: fill(root / 'UH1/Glance-pictures', on_the_stick))
+        said = [re.sub(r'\d+ s$', '# s', t) for t in lines_with(log, '[packs]') if t.startswith('All ')]
+        bad += unlike('the requests beside a stick', fetched(log, packs), [STILL, LARGE, DUSK, SNOW]) + unlike('the packs of a stick and the network', packs_there(own, 'stick-both', files), sorted(files))
+        return bad + unlike('what the log says of a stick and the network', said, ['All still pictures are there. In this run from a stick and the network: 3 packs, 0 MB in # s', 'All pictures are there. In this run from a stick and the network: 5 packs, 0 MB in # s'])
+
+    return side_by_side(copied, whole, full, silent, both)
 
 
 def provider():

@@ -53,21 +53,24 @@ static void tally(void)
 }
 
 /* Never the size or the time of one pack: the size tells its road, the road of the first download the hour, and that the position by the sun. So the log has
- * no line for a pack, and none for the only one that has come since the line before */
+ * no line for a pack, and none for the only one that has come since the line before. A stick and the network have one number, one size and one time together, and are told only as
+ * words: with numbers of its own, one of them could differ from the line before by a single pack */
 static void tell(int before)                             /* before: what was reached at the last look */
 {
   static const wchar_t *const FROM[PACK_WAYS] = { [FROM_STICK] = L"a stick", [FROM_NETWORK] = L"the network" };
   static int told;                                       /* how many had come */
-  wchar_t text[200];
-  int n = 0, all = 0, ways = 0;
+  wchar_t from[40];
+  int n = 0, all = 0;
+  DWORD bytes = 0, ms = 0;
   if (reached <= before) return;
   for (int i = 0; i < PACK_WAYS; i++) {
     if (!came[i].packs) continue;
+    n += wsprintfW(from + n, L"%s%s", n ? L" and " : L"", FROM[i]);
     all += came[i].packs;
-    n += wsprintfW(text + n, L"%s from %s: %d packs", ways++ ? L";" : L"", FROM[i], came[i].packs);
-    if (came[i].packs > 1) n += wsprintfW(text + n, L", %d MB in %d s", (came[i].bytes + 500000) / 1000000, (came[i].ms + 500) / 1000);
+    bytes += came[i].bytes;
+    ms += came[i].ms;
   }
-  if (all - told > 1) ihu_log(L"[packs] All %spictures are there. In this run%s", reached == ALL ? L"" : L"still ", text);
+  if (all - told > 1) ihu_log(L"[packs] All %spictures are there. In this run from %s: %d packs, %d MB in %d s", reached == ALL ? L"" : L"still ", from, all, (bytes + 500000) / 1000000, (ms + 500) / 1000);
   told = all;
 }
 

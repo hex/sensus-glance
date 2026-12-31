@@ -94,6 +94,10 @@ class CarSim(provider_sim.ProviderSim, firewall_sim.FirewallSim, permit_sim.Perm
 
     def GetDiskFreeSpaceExW(self, *a): return self.no(120) if self.own.free_unknown else super().GetDiskFreeSpaceExW(*a)      # ERROR_CALL_NOT_IMPLEMENTED
 
+    def FindFirstFileW(self, pattern, *a):
+        if self.wstr(pattern) == '\\UH*' and self.now() < self.own.stick_at: self.last_error = 18; return T.S.INVALID      # ERROR_NO_MORE_FILES
+        return super().FindFirstFileW(pattern, *a)
+
     slowed = False
     def WriteFile(self, h, buf, n, put, *a):
         """--slow-write: the disk takes long over data\\alive once. Both threads go on meanwhile.
@@ -295,6 +299,7 @@ def options():
     ap.add_argument('--slow-end', type=float, default=0, metavar='SECONDS', help='the car takes as long until nobody waits for the position any more')
     ap.add_argument('--loads', type=float, default=0.3, metavar='SECONDS', help='the page needs as long to load the pictures it was given')
     ap.add_argument('--free-unknown', action='store_true', help='no volume says how much of it is free')
+    ap.add_argument('--stick-at', type=float, default=0, metavar='T', help='until then the unit shows no USB stick')
     ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')
     ap.add_argument('--slow-write', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the first write of data\\alive after T takes as long')
     ap.add_argument('--frames', type=float, metavar='N', help='something on the page moves: Qt draws N frames a second')
