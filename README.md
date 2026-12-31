@@ -30,7 +30,7 @@ Without internet in the car, Homebrew also installs from a stick (**Repositories
 
 ## The parked session, about 10 minutes
 
-All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car.
+All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car. Once the pictures are there, **What to do** in **Diagnostics** shows these steps on the screen, one at a time, and the marks that a step needs in green.
 
 1. Open Glance and tap the lower part of the tile for the full screen, then the round button at its top right for the sheet. Once the pictures are there the sheet has four parts, and what follows is in **Diagnostics**. Leave that open until the **Position** and **Speed** lines no longer say "Asked, nothing yet", which takes a little over a minute at most, see [Left out](#left-out). The app asks for the speed only once a position has come: until then that line says "Not asked yet". Then take a photo: the lines from **Live values** to **Speed** say what the unit gives. If the full screen takes no taps, use the upper round button of the tile instead: it opens the same lines, **All is shut now** and the marks for steps 2 to 5. The speed itself, the four pressures and the line about the run before are only on the full screen.
 2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut. If it answers "Not kept: the car does not give the doors", the unit gave none, or ten zeros, which the app takes for not filled in: the `[more]` line of the log has them.

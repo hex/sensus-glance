@@ -1695,6 +1695,46 @@ def page_tabs(p):
     until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)))
 
 
+def page_guide(p):
+    """What can go wrong unnoticed in the guide of the parked session: a step covers the button or the line that it speaks of; its words are cut;
+    it is gone, or behind Overview, when the sheet comes back; reading it tells the program something."""
+    front = lambda name: p.find(name) is not None and p.find(name) in list(seen(p.root))
+    tell(p, **NOTHING); tell(p, scenery=1, speed=0, hour='day', partsState=2, partsOpen=1, tyre1=2600, tyreRaw1=104, range=750, positionSays='It comes', motionSays='Not asked yet', liveRaw='0:2 4:0 5:1 1 1 1 9:0 0 0 12:0 0 0 24:97 33 506 750', moreRaw='0:2 1 1 1 1 5:1 1 1 1 9:1 10:0 0 0 0',
+         markSays='Mark 6: Other, 14:12:05 UTC', shutSays='Not kept: the car does not give the doors', beforeSays='The run before ended without a word: full screen, 161000 s after the unit started, 2026-12-28 14:02:31 UTC')
+    p.place(*FULL)
+    until(p, 'parked again after the part before', lambda: not p.find('car').property('driving') and p.find('stage').property('up') == 1, 25)
+    p.tap('openSheet')
+    until(p, 'the sheet is up', lambda: p.find('sheet').property('y') == 0)
+    press(p, 'tabDiagnostics')
+    p.wait(300)
+    fits(p, 'Diagnostics with the way to the guide')
+    p.told.clear()
+    press(p, 'whatToDo')
+    asks = {1: ('fullLive', 'fullPosition', 'fullMotion'), 2: ('allShut', 'fullShut'), 3: ('markDoor', 'markWindow', 'markTailgate', 'markOther', 'fullOpen'), 4: ('markGear', 'fullMark'), 5: ('markLights', 'fullMark'), 6: ('closeSheet',), 7: ('before',), 8: ()}
+    for n, names in asks.items():
+        p.wait(200)
+        p.expect(f'the step after {n - 1} times Next', p.find('guide').property('step'), n)
+        p.expect(f'in front in step {n}', [name for name in names if not front(name)], [])
+        fits(p, f'step {n} of the guide'); p.shot(f'guide-{n}')
+        if n == 6:
+            p.tap('closeSheet')
+            until(p, 'the sheet is gone', lambda: not front('sheet'))
+            p.tap('openSheet')
+            until(p, 'the sheet is up again', lambda: p.find('sheet').property('y') == 0)
+            p.expect('the guide after the sheet was shut', (front('guide'), p.find('guide').property('step')), (True, 6))
+            press(p, 'guideBack')
+            p.expect('the step after Back', p.find('guide').property('step'), 5)
+            press(p, 'guideNext')
+        press(p, 'guideNext')
+    p.wait(200)
+    p.expect('after the last step', (front('guide'), front('whatToDo'), front('fullLive'), front('allShut')), (False, True, True, True))
+    press(p, 'whatToDo'); p.wait(200); press(p, 'guideHide')
+    p.expect('after Hide', (front('guide'), front('whatToDo')), (False, True))
+    p.expect('told to the program by the guide', p.told, [])
+    p.tap('closeSheet')
+    until(p, 'the sheet is gone', lambda: not front('sheet'))
+
+
 def page_tile(p):
     """What can go wrong unnoticed in the diagnostics on the tile: a button that tells the program nothing, or another thing; a button where the unit takes the touches;
     a finger beside a button opens the full screen; a line has the state of another source; it stays in front, or can be opened, while the car drives."""
@@ -2128,7 +2168,7 @@ def page(*parts):
     return p.result()
 
 
-PAGES = {'page-drives': (page_words, page_maths, page_drives, page_sheet, page_tabs), 'page-fits': (page_fits,), 'page-pale': (page_pale,), 'page-pictures': (page_pictures,), 'page-tile': (page_torn, page_profile, page_tile, page_touch)}
+PAGES = {'page-drives': (page_words, page_maths, page_drives, page_sheet, page_tabs, page_guide), 'page-fits': (page_fits,), 'page-pale': (page_pale,), 'page-pictures': (page_pictures,), 'page-tile': (page_torn, page_profile, page_tile, page_touch)}
 
 
 def page_apart(name):

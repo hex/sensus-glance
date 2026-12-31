@@ -10,8 +10,8 @@ Rectangle {
     property int tab: 0
     property real away: shown ? 0 : 1
     Behavior on away { NumberAnimation { duration: sheet.shown ? 310 : 235; easing.type: Easing.OutCubic } }
-    // Diagnostics is all there is until the pictures come: it stays in front when they do.
-    onShownChanged: if (shown) tab = !rich || root.partsState === 1 ? 2 : 0
+    // Diagnostics is all there is until the pictures come: it stays in front when they do, and as long as the parked session is on.
+    onShownChanged: if (shown) tab = !rich || root.partsState === 1 || guide.step > 0 ? 2 : 0
     onTabChanged: if (shown) arrive.restart()
     width: 748; height: 856
     y: height * away; visible: away < 1
@@ -46,6 +46,7 @@ Rectangle {
         Item {
             visible: !sheet.rich || sheet.tab === 2
             Column {
+                visible: guide.step < 2
                 x: 20; y: 100
                 Item { width: 708; height: 27; Text { text: "Live values"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullLive"; x: 200; width: 508; maximumLineCount: 1; value: root.liveSays } }
                 Item { width: 708; height: 27; Text { text: "Doors, windows"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullMore"; x: 200; width: 508; maximumLineCount: 1; value: root.moreSays } }
@@ -56,6 +57,7 @@ Rectangle {
                 Item { width: 708; height: 54; Text { text: "Pictures"; color: "#b8b8b8"; font.pixelSize: 24 } Line { objectName: "fullPictures"; x: 200; width: 508; value: root.megabytes(root.picturesHave, root.picturesAll) + (root.packsSays ? ". " + root.packsSays : "") } }
             }
             Row {
+                visible: guide.step < 2
                 x: 20; y: 318
                 Value { objectName: "fullTyre1"; width: 125; name: "Tyre 1, bar"; pixels: 38; value: root.bar(root.tyre1) }
                 Value { objectName: "fullRaw1"; width: 52; name: "raw"; pixels: 24; value: root.number(root.tyreRaw1) }
@@ -81,33 +83,38 @@ Rectangle {
             }
             SheetButton {
                 objectName: "allShut"
+                visible: guide.step !== 1
                 x: 20; y: 556
                 width: 230; height: 90
                 label: "All is shut now"
                 base: "#1f7f48"
                 onTapped: root.allShut()
             }
-            Line { objectName: "fullShut"; x: 266; y: 556; width: 462; maximumLineCount: 1; value: root.shutSays }
-            Line { objectName: "fullMark"; x: 266; y: 606; width: 462; maximumLineCount: 1; font.pixelSize: 28; value: root.markSays }
+            Line { objectName: "fullShut"; visible: guide.step !== 1; x: 266; y: 556; width: 462; maximumLineCount: 1; value: root.shutSays }
+            Line { objectName: "fullMark"; visible: guide.step !== 1; x: 266; y: 606; width: 462; maximumLineCount: 1; font.pixelSize: 28; value: root.markSays }
             Row {
+                visible: guide.step !== 1
                 x: 20; y: 654
                 spacing: 6
-                SheetButton { objectName: "markDoor"; width: 113; height: 90; pixels: 24; label: "Door"; onTapped: root.marked(label) }
-                SheetButton { objectName: "markWindow"; width: 113; height: 90; pixels: 24; label: "Window"; onTapped: root.marked(label) }
-                SheetButton { objectName: "markTailgate"; width: 113; height: 90; pixels: 24; label: "Tailgate"; onTapped: root.marked(label) }
-                SheetButton { objectName: "markGear"; width: 113; height: 90; pixels: 24; label: "Gear"; onTapped: root.marked(label) }
-                SheetButton { objectName: "markLights"; width: 113; height: 90; pixels: 24; label: "Lights"; onTapped: root.marked(label) }
-                SheetButton { objectName: "markOther"; width: 113; height: 90; pixels: 24; label: "Other"; onTapped: root.marked(label) }
+                SheetButton { objectName: "markDoor"; width: 113; height: 90; pixels: 24; label: "Door"; base: guide.base(label); onTapped: root.marked(label) }
+                SheetButton { objectName: "markWindow"; width: 113; height: 90; pixels: 24; label: "Window"; base: guide.base(label); onTapped: root.marked(label) }
+                SheetButton { objectName: "markTailgate"; width: 113; height: 90; pixels: 24; label: "Tailgate"; base: guide.base(label); onTapped: root.marked(label) }
+                SheetButton { objectName: "markGear"; width: 113; height: 90; pixels: 24; label: "Gear"; base: guide.base(label); onTapped: root.marked(label) }
+                SheetButton { objectName: "markLights"; width: 113; height: 90; pixels: 24; label: "Lights"; base: guide.base(label); onTapped: root.marked(label) }
+                SheetButton { objectName: "markOther"; width: 113; height: 90; pixels: 24; label: "Other"; base: guide.base(label); onTapped: root.marked(label) }
             }
             Row {
+                visible: guide.step !== 1
                 x: 20; y: 752
                 spacing: 6
-                Line { visible: sheet.rich; width: 708; maximumLineCount: 3; value: root.beforeSays }
+                Line { objectName: "before"; visible: sheet.rich; width: guide.step ? 708 : 520; maximumLineCount: guide.step ? 3 : 4; value: root.beforeSays }
+                SheetButton { visible: sheet.rich && !guide.step; objectName: "whatToDo"; width: 182; height: 90; label: "What to do"; base: "#1f7f48"; onTapped: guide.step = 1 }
                 SheetButton { visible: !sheet.rich; objectName: "lookComfort"; width: 172; height: 90; pixels: 24; label: "Comfort"; base: root.mode === "comfort" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("comfort") }
                 SheetButton { visible: !sheet.rich; objectName: "lookEco"; width: 172; height: 90; pixels: 24; label: "Eco"; base: root.mode === "eco" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("eco") }
                 SheetButton { visible: !sheet.rich; objectName: "lookDynamic"; width: 172; height: 90; pixels: 24; label: "Polestar"; base: root.mode === "dynamic" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("dynamic") }
                 SheetButton { visible: !sheet.rich; objectName: "lookOffroad"; width: 172; height: 90; pixels: 24; label: "Off Road"; base: root.mode === "offroad" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("offroad") }
             }
+            Guide { id: guide; x: 20; y: step === 1 ? 560 : 100 }
         }
     }
 }
