@@ -116,7 +116,9 @@ class Release(unittest.TestCase):
         (home / 'pictures').mkdir()
         (home / 'pictures/list.json').write_text(json.dumps(dict(format=1, packs=packs)), encoding='utf-8')
         with zipfile.ZipFile(self.package, 'w') as package:
-            package.writestr('glance.exe', b'MZ code' + b' and '.join(self.built_with([bytes.fromhex(p['sha256']) for p in packs])))
+            sums = self.built_with([bytes.fromhex(p['sha256']) for p in packs])
+            names = [(sha.hex()[:16] + '\0').encode('utf-16le') for sha in sums]
+            package.writestr('glance.exe', b'MZ code' + b' and '.join(sums + names))
             package.writestr('store.json', json.dumps({k: app[k] for k in ('version', 'summary', 'author', 'ihu')}))
             manifest = (f'[Common]\nPackageID={app["id"]}\nApplicationName={app["name"]}\n'
                         f'ApplicationVersion={app["versionCode"]}\nBuildVersion=v{app["version"]}\n')
@@ -163,6 +165,20 @@ class ReleaseOfAnotherList(Release):
         self.assertEqual(str(error.exception), f'{self.package}: glance.exe has not the SHA-256 of {self.road.split("/")[-1]}, which pictures/list.json has: it was built with another list')
         self.assertNotIn(self.road, self.asked)
         self.assertEqual(self.index.read_bytes(), self.before)
+
+
+class ReleaseWithExtraPack(Release):
+    test_public_packs = test_missing_pack = test_changed_byte = None
+    extra = hashlib.sha256(b'another road').digest()
+
+    def built_with(self, sums): return [*sums, self.extra]
+
+    def test_extra_pack(self):
+        with self.assertRaises(SystemExit) as error: publish.index(self.package)
+        self.assertEqual(str(error.exception), f'{self.package}: glance.exe has {self.extra.hex()[:16]}.pack, which pictures/list.json does not have: it was built with another list')
+        self.assertFalse(any(url.endswith('.pack') for url in self.asked))
+        self.assertEqual(self.index.read_bytes(), self.before)
+
 
 if __name__ == '__main__':
     (ROOT / 'build').mkdir(exist_ok=True)
