@@ -1809,8 +1809,8 @@ def words(item, whole=1.0):
 
 def pale(p, what):
     """Words that the picture behind them swallows. The ground is what the window shows without the words. Each piece of a word as wide as a letter is high counts by
-    the middle one of its points: a word half over a bright cloud is found, a star behind it is not. As WCAG: 4.5 to 1, large letters 3 to 1. A piece outside the window stands
-    out from nothing, and a page without words is no page that can be read"""
+    the middle one of its points: a word half over a bright cloud is found, a star behind it is not. As WCAG: 4.5 to 1, large letters 3 to 1. A page without words
+    and a word that is not wholly in the window are refused: there is nothing to measure"""
     covers = [i for i in seen(p.root) if i.objectName() in ('sheet', 'tileSheet')]
     found = list(words(covers[0] if covers else p.root))
     if not found: p.bad.append(f'{what}: no words to look at')
@@ -1820,12 +1820,13 @@ def pale(p, what):
     for i, o in kept: i.setOpacity(o)
     im.save(str(p.out / f'ground-{re.sub("[^a-z0-9]+", "-", what.lower())}.png'))
     for i, much in found:
-        size, ink, box = i.property('font').pixelSize(), i.property('color'), lies(i).toAlignedRect().intersected(im.rect())
+        size, ink, box = i.property('font').pixelSize(), i.property('color'), lies(i).toAlignedRect()
+        if not im.rect().contains(box): p.bad.append(f'{what}: {i.property("text")!r} is not in the window: {box}'); continue
         pieces = max(1, round(box.width() / size))
         worst = 21
         for n in range(pieces):
             points = [im.pixelColor(x, y).getRgbF()[:3] for x in range(box.left() + n * box.width() // pieces, box.left() + (n + 1) * box.width() // pieces, 3) for y in range(box.top(), box.bottom() + 1, 3)]
-            worst = min(worst, sorted(contrast(ink.getRgbF()[:3], ink.alphaF() * much, g) for g in points)[len(points) // 2] if points else 0)
+            worst = min(worst, sorted(contrast(ink.getRgbF()[:3], ink.alphaF() * much, g) for g in points)[len(points) // 2])
         if worst < (3 if size >= 32 else 4.5): p.bad.append(f'{what}: {i.property("text")!r}, {size} px, stands out {worst:.1f} to 1')
 
 
