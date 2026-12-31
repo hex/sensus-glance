@@ -123,7 +123,7 @@ void packs_begin(void)
 
 void packs_doubt(int pack) { __atomic_store_n(&doubted[pack], 1, __ATOMIC_RELAXED); }
 
-typedef enum { FITS, DIFFERS, UNREAD } Count;            /* UNREAD: not all of its bytes could be had, and GetLastError says why. Its SHA-256 is not known then, so it is no other */
+typedef enum { FITS, DIFFERS, GONE, UNREAD } Count;      /* GONE: no such file, or no such folder. UNREAD: not all of its bytes could be had, and GetLastError says why. Its SHA-256 is not known then, so it is no other */
 
 static Count fits(int pack)                              /* whether its bytes on the disk are those of the list */
 {
@@ -134,7 +134,7 @@ static Count fits(int pack)                              /* whether its bytes on
   int read;
   pack_path(pack, L"pack", path);
   HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-  if (f == INVALID_HANDLE_VALUE) return UNREAD;
+  if (f == INVALID_HANDLE_VALUE) return GetLastError() == 2 || GetLastError() == 3 ? GONE : UNREAD;
   br_sha256_init(&hash);
   while ((read = ReadFile(f, block, sizeof block, &got, 0)) && got) br_sha256_update(&hash, block, got);
   DWORD error = GetLastError();
@@ -163,6 +163,7 @@ static void settle_doubts(void)
     counted[i] = 1;
     Count count = fits(i);
     if (count == UNREAD) ihu_log(L"[packs] A pack on the disk cannot be read: error %u", GetLastError());
+    if (count == GONE) there[i] = 0;                       /* nothing to delete, and it is fetched again */
     if (count != DIFFERS) continue;
     pack_path(i, L"pack", path);
     DeleteFileW(path);

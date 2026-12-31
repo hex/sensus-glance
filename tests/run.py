@@ -842,7 +842,11 @@ def packs_damaged():
     bad += unlike('the picture before and after', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 1 x 1, format 6', '129 x 97 of 129 x 97, format 4'])
     with AT_ONCE: log, more, _ = own.unit('damaged-unread', f'--picture 1,img/numbat --picture 3,img/numbat --unread {damaged} --exit-after 5', lambda _: fill(own.data('damaged-unread') / 'pictures', files))
     bad += more + unlike('the pictures of a pack that the disk cannot read', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 1 x 1, format 6'] * 2)
-    return bad + unlike('the packs after a read error', packs_there(own, 'damaged-unread', files), sorted(files)) + unlike('what the log says of a read error', lines_with(log, '[packs]'), ['5 of 5 packs are there', 'A pack on the disk cannot be read: error 23'])
+    bad += unlike('the packs after a read error', packs_there(own, 'damaged-unread', files), sorted(files)) + unlike('what the log says of a read error', lines_with(log, '[packs]'), ['5 of 5 packs are there', 'A pack on the disk cannot be read: error 23'])
+    with AT_ONCE: log, more, _ = own.unit('damaged-gone', f'{FETCHES} answer --picture 1,img/numbat --picture 14,img/numbat --gone {damaged} --exit-after 16', lambda _: fill(own.data('damaged-gone') / 'pictures', files))
+    bad += more + unlike('the packs that are fetched for one whose file is gone', fetched(log, packs), [STILL]) + unlike('the packs after that', packs_there(own, 'damaged-gone', files), sorted(files))
+    bad += unlike('the picture before and after its file was gone', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 1 x 1, format 6', '129 x 97 of 129 x 97, format 4'])
+    return bad + unlike('what the log says of a pack whose file is gone', [t for t in lines_with(log, '[packs]') if t.startswith('A pack on the disk')], [])
 
 
 def packs_stick():

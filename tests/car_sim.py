@@ -83,7 +83,9 @@ class CarSim(provider_sim.ProviderSim, firewall_sim.FirewallSim, permit_sim.Perm
         self.signals = sorted([s for s in self.signals if s[1] != 'stands'] + [(at, 'stands', str(much))], key=lambda s: s[0])
 
     def CreateFileW(self, name, access, *a):
-        mark = self.wstr(name).rsplit('\\', 1)[-1]
+        """--gone: that file in data\\pictures is there at the start, and is no more when it is first opened"""
+        mark, p = self.wstr(name).rsplit('\\', 1)[-1], self.path(name)
+        if mark == self.own.gone and 'HDD3' in str(p) and p.is_file(): p.unlink(); self.own.gone = None
         if mark.startswith('asking-') and access & 0x40000000: print(f'sim: a mark is put: {mark}', flush=True)
         if mark.endswith('.part') and access & 0x40000000: print(f'sim: a pack is written: {mark[:-5]}', flush=True)
         return super().CreateFileW(name, access, *a)
@@ -319,6 +321,7 @@ def options():
     ap.add_argument('--loads', type=float, default=0.3, metavar='SECONDS', help='the page needs as long to load the pictures it was given')
     ap.add_argument('--free-unknown', action='store_true', help='no volume says how much of it is free')
     ap.add_argument('--folder-fails', metavar='NAME', help='the first time that a folder of this name is made, the disk is full')
+    ap.add_argument('--gone', metavar='NAME', help='the file of this name in data\\pictures is gone when it is first opened')
     ap.add_argument('--unread', metavar='NAME', help='the disk cannot read the middle of this file in data\\pictures')
     ap.add_argument('--stick-at', type=float, default=0, metavar='T', help='until then the unit shows no USB stick')
     ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')
