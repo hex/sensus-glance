@@ -22,7 +22,7 @@ int packs_local(const RoadName *wanted, const RoadName *ahead);
 /* For the thread that has the folder. The still pictures, the road that is wanted, that of the next drive, the rest; each in the order of the list.
  * -1: all are there, but for those that `without` has by their numbers */
 int packs_next(const RoadName *wanted, const RoadName *ahead, const BYTE without[PACK_MOST]);
-int packs_room(int pack);                                /* it fits on the disk, with 100 MB beside it: keep.h. A disk that does not say how much of it is free has room */
+int packs_room(int pack);                                /* it fits on the disk, with 100 MB beside it: keep.h. A disk that does not say how much of it is free has room. The folder of the packs is made first if it is not there: without it there is no room */
 
 /* One pack on its way to the disk. pack_open and pack_drop on Qt's thread or that of packs_local, pack_add on that of the request too */
 typedef enum { FROM_STICK, FROM_NETWORK, PACK_WAYS } PackWay;

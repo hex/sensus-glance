@@ -888,7 +888,13 @@ def packs_stick():
         bad += unlike('the requests beside a stick', fetched(log, packs), [STILL, LARGE, DUSK, SNOW]) + unlike('the packs of a stick and the network', packs_there(own, 'stick-both', files), sorted(files))
         return bad + unlike('what the log says of a stick and the network', said, ['All still pictures are there. In this run from a stick and the network: 3 packs, 0 MB in # s', 'All pictures are there. In this run from a stick and the network: 5 packs, 0 MB in # s'])
 
-    return side_by_side(copied, whole, full, silent, both)
+    def no_folder():
+        # the disk was full when the app began and made no folder for the packs: the folder is made when a pack is due, before the disk is asked how much of it is free, which it cannot say of a folder that is not there
+        with AT_ONCE: log, bad, _ = own.unit('stick-no-folder', f'{FETCHES} answer --folder-fails pictures --exit-after 14', lambda root: fill(root / 'UH1/Glance-pictures', {good: files[good]}))
+        bad += unlike('the packs that are written without a folder at first', sorted(lines_with(log, 'sim: a pack is written:')), sorted(name for name, _ in packs)) + unlike('the requests of that run', len(fetched(log, packs)), len(packs) - 1)
+        return bad + unlike('the packs without a folder at first', packs_there(own, 'stick-no-folder', files), sorted(files)) + unlike('how often the log says that the disk does not tell', log.count('[packs] The disk does not say how much of it is free'), 0)
+
+    return side_by_side(copied, whole, full, silent, both, no_folder)
 
 
 def provider():
