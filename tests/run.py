@@ -1747,8 +1747,52 @@ def fits(p, what):
         if size < 24: p.bad.append(f'{what}: {i.property("text")!r} is {size} px')
         box = i.mapRectToScene(QRectF(0, base - 0.72 * size, wide, 0.74 * size + (lines - 1) * high / lines))       # the capitals and digits, not the line's empty edges
         if not frame.contains(box): p.bad.append(f'{what}: {i.property("text")!r} is not inside: {box}')
+        if i.property('truncated') or wide > i.width() + 1: p.bad.append(f'{what}: {i.property("text")!r} does not fit: {wide:.0f} in {i.width():.0f} px')
         p.bad += [f'{what}: {i.property("text")!r} over {t!r}' for t, other in boxes if box.intersects(other)]
         boxes.append((i.property('text'), box))
+
+
+def light(c):
+    """how bright a colour is, 0 to 1, as WCAG counts it"""
+    part = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+    return 0.2126 * part[0] + 0.7152 * part[1] + 0.0722 * part[2]
+
+
+def contrast(ink, much, ground):
+    """of an ink, of which that much covers the ground: 1 is none, 21 is black on white"""
+    a, b = light([i * much + g * (1 - much) for i, g in zip(ink, ground)]), light(ground)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+
+def words(item, whole=1.0):
+    """(text item, how much of it covers what is behind) of all words that can be seen"""
+    whole *= item.opacity()
+    if not item.isVisible() or whole < 0.01: return
+    if is_a(item, 'QQuickText') and item.property('text').strip(): yield item, whole
+    for c in item.childItems(): yield from words(c, whole)
+
+
+def pale(p, what):
+    """Words that the picture behind them swallows. The ground is what the window shows without the words. Each piece of a word as wide as a letter is high counts by
+    the middle one of its points: a word half over a bright cloud is found, a star behind it is not. As WCAG: 4.5 to 1, large letters 3 to 1"""
+    from PySide6.QtCore import QRectF
+    covers = [i for i in seen(p.root) if i.objectName() in ('sheet', 'tileSheet')]
+    found = list(words(covers[0] if covers else p.root))
+    kept = [(i, i.opacity()) for i, _ in found]
+    for i, _ in kept: i.setOpacity(0)                           # the setter, not the property: what the page has bound to it stays
+    im = p.view.grabWindow()
+    for i, o in kept: i.setOpacity(o)
+    im.save(str(p.out / f'ground-{re.sub("[^a-z0-9]+", "-", what.lower())}.png'))
+    for i, much in found:
+        size, base, ink = i.property('font').pixelSize(), i.property('baselineOffset'), i.property('color')
+        high = 0.72 * size + (i.property('lineCount') - 1) * i.property('contentHeight') / i.property('lineCount')
+        box = i.mapRectToScene(QRectF(0, base - 0.72 * size, i.property('contentWidth'), high)).toAlignedRect().intersected(im.rect())
+        pieces = max(1, round(box.width() / size))
+        worst = 21
+        for n in range(pieces):
+            points = [im.pixelColor(x, y).getRgbF()[:3] for x in range(box.left() + n * box.width() // pieces, box.left() + (n + 1) * box.width() // pieces, 3) for y in range(box.top(), box.bottom() + 1, 3)]
+            if points: worst = min(worst, sorted(contrast(ink.getRgbF()[:3], ink.alphaF() * much, g) for g in points)[len(points) // 2])
+        if worst < (3 if size >= 32 else 4.5): p.bad.append(f'{what}: {i.property("text")!r}, {size} px, stands out {worst:.1f} to 1')
 
 
 # ---- the pictures ----
@@ -1955,6 +1999,49 @@ def page_fits(p):
                 p.find('car').setProperty('driving', False)
 
 
+def page_pale(p):
+    """What can go wrong unnoticed: words that cannot be read on one of the pictures. Each scene, on the full screen and in the tile, and each page of the sheet."""
+    known = dict(tyre1=2600, tyre2=2575, tyre3=2700, tyre4=2650, tyreRaw1=104, tyreRaw2=103, tyreRaw3=108, tyreRaw4=106, range=430, fuelNow=74, fuelAverage=86, heading=42, outside=12, coolant=91, gearbox=84, partsState=2)
+    when = lambda scene: dict(hour={'day': 'day', 'dusk': '', 'night': 'night'}.get(scene, 'day' if scene.endswith('day') else 'night'), weather=re.sub('day|night|dusk', '', scene))
+    def look(what, pictures):
+        for place in FULL, TILE:
+            p.place(*place)
+            if place is FULL: up(p, what, pictures)
+            else: until(p, f'its pictures in the tile, {what}', lambda: all(held(p).values()))
+            p.wait(1100)                                        # the headline and the numbers come in
+            shown = p.shot(f'pale-{what.replace(" ", "-").replace(",", "")}-{"tile" if place is TILE else "full"}')
+            if len({shown.pixelColor(x, 700).name() for x in range(30, 740, 10)}) < 8: p.bad.append(f'{what}: the picture is not in what is measured')
+            pale(p, f'{what}, {"tile" if place is TILE else "full"}')
+    tell(p, **NOTHING); tell(p, **known, scenery=1, speed=0)
+    until(p, 'parked again after the part before', lambda: not p.find('car').property('driving'), 25)
+    for scene in SCENES:
+        tell(p, **when(scene), partsOpen=0)
+        look(f'parked {scene}', [f'img/p-{scene}'])
+        tell(p, partsOpen=0b1000010010)
+        look(f'open {scene}', [f'img/above/{"snow" if scene.startswith("snow") else "floor"}'])
+    tell(p, partsOpen=0)
+    for corner in range(4):
+        tell(p, **{f'tyre{n}': 2600 for n in range(1, 5)}, **{f'tyreRaw{n}': 104 for n in range(1, 5)})
+        tell(p, **{f'tyre{corner + 1}': 2100, f'tyreRaw{corner + 1}': 84})
+        look(f'low {corner}', [f'img/low-{corner}'])
+    tell(p, **known)
+    for turbo in 60, -1000:                                     # the ring has the turbo, or the fuel use
+        tell(p, speed=50, turbo=turbo)
+        for mode in MODES:
+            for scene in SCENES if turbo == 60 else ('day', 'snowday'):
+                tell(p, mode=mode, **when(scene))
+                look(f'{mode} {scene}{"" if turbo == 60 else ", no turbo"}', [f'car/{mode}-{scene}'])
+    p.place(*FULL)
+    p.tap('openSheet')
+    until(p, 'the sheet is up', lambda: p.find('sheet').property('y') == 0)
+    for tab in 'Overview', 'Appearance', 'Diagnostics', 'Profile':
+        press(p, f'tab{tab}')
+        p.wait(1500)
+        p.shot(f'pale-{tab.lower()}')
+        pale(p, tab)
+    p.tap('closeSheet')
+
+
 def page_profile(p):
     """What can go wrong unnoticed: an arrow changes another choice than its own, or keeps a trim of the model before; a number stands beside the name of another one; a long name lies over its neighbour."""
     p.place(*FULL)
@@ -1998,7 +2085,7 @@ def page(*parts):
     return p.result()
 
 
-PAGES = {'page-drives': (page_words, page_maths, page_drives, page_sheet, page_tabs), 'page-fits': (page_fits,), 'page-pictures': (page_pictures,), 'page-tile': (page_torn, page_profile, page_tile, page_touch)}
+PAGES = {'page-drives': (page_words, page_maths, page_drives, page_sheet, page_tabs), 'page-fits': (page_fits,), 'page-pale': (page_pale,), 'page-pictures': (page_pictures,), 'page-tile': (page_torn, page_profile, page_tile, page_touch)}
 
 
 def page_apart(name):
