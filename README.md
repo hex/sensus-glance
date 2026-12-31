@@ -68,7 +68,7 @@ The round button at the top right of the full screen opens the sheet. **Overview
 
 Choose the colour of the car in the sheet, under **Appearance**: White, Blue, Graphite or Sage. White is the car of the pictures. The others lie over it and are not Volvo's exact paints.
 
-**Last km** is most likely the fuel use of the last kilometre: on one short drive an XC40 with an IHU 3.2 gave two numbers, about a kilometre apart, and none before them. An app has no known way to the use of the moment. **Average** is an average of the car, but not the one that the driver display shows for the trip.
+**Last km** is most likely the fuel use of the last kilometre: on one short drive an XC40 with an IHU 3.2 gave two numbers, about a kilometre apart, and none before them. An app has no known way to the use of the moment. From the second such number on, Comfort and Eco have a bar for each of the last thirty at the right end of the lower row, the newest at the right. The line is the average, and a bar above it has the colour of the look. The label counts the numbers as kilometres, and two alike in a row count as one, so `Last 30 km` can be a little more. **Average** is an average of the car, but not the one that the driver display shows for the trip.
 
 The app keeps your choice. It does not follow the car's own drive mode, which it does not know. Nothing gives it the turbo pressure or the temperatures of the coolant and the gearbox yet. Two owners of an IHU 3.2 report that the car's gateway closes every connection from the unit, so the app does not ask the engine.
 

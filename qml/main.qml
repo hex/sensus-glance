@@ -264,7 +264,7 @@ Item {
                 Say { visible: page.ringed; x: 66 - width; y: 622; size: 24; color: look.low; text: "0" }
                 Say { visible: page.ringed; x: 682; y: 622; size: 24; color: look.low; text: car.figure.most }
                 Figure { y: 650 }
-                Row { x: 38; y: 760; spacing: 11; Repeater { model: root.driveKeys ? root.driveKeys.split(",") : []; Fact { key: modelData } } }
+                Row { x: 38; y: 760; spacing: 11; Repeater { model: root.driveKeys ? root.driveKeys.split(",") : []; Fact { key: modelData } } Kilometres { visible: car.traced } }
             }
             Rectangle {
                 anchors.fill: parent; color: "#000000"; opacity: (1 - sheet.away) * 0.48; visible: sheet.visible

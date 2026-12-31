@@ -92,9 +92,10 @@ QtObject {
         eco: ["average", "outside", "fuel", "tyres", "heading"],
         dynamic: ["coolant", "gearbox", "fuel", "average", "tyres", "outside"],
         offroad: ["gearbox", "coolant", "tyres", "outside", "heading", "average"] })
-    function given(names) { var a = [], i; for (i = 0; i < names.length && a.length < 4; i++) if (table[names[i]].known && names[i] !== figure.key) a.push(names[i]); return a }
-    property var facts: given(wishes[mode])
-    property var parkedFacts: given(["range", "tyres", "use"])
+    function given(names, most) { var a = [], i; for (i = 0; i < names.length && a.length < most; i++) if (table[names[i]].known && names[i] !== figure.key) a.push(names[i]); return a }
+    property bool traced: (mode === "comfort" || mode === "eco") && uses.length > 1      // the bars of the last kilometres have the fourth place
+    property var facts: given(wishes[mode], traced ? 3 : 4)
+    property var parkedFacts: given(["range", "tyres", "use"], 4)
 
     // The one number of the look: part is how much of the ring or the band it fills.
     property var turbo: ({ key: "turbo", label: "Turbo", shown: signed((root.turbo / 100).toFixed(1)), unit: "bar", most: "1.5", part: Math.max(0, Math.min(1, root.turbo / 150)), known: root.turbo !== -1000 })
@@ -102,8 +103,9 @@ QtObject {
     property var figure: mode === "offroad" ? { key: "heading", label: "Heading", shown: root.heading < 0 ? dash : point(root.heading), unit: root.heading < 0 ? "" : root.heading + "°", most: "", part: 0, known: root.heading >= 0 }
         : mode !== "eco" && turbo.known ? turbo : mode === "dynamic" ? fuelRing("average", "Average", root.fuelAverage) : fuelRing("fuel", "Last km", root.fuelNow)
 
-    // The fuel use of the last thirty kilometres. The car gives a new number about once a kilometre and none for the moment. Two alike in a row are one here.
+    // The fuel use of the last thirty kilometres. The car gives a new number about once a kilometre and none for the moment. Two alike in a row are one here,
+    // also when the number was not known in between.
     property var uses: []
     property int lastUse: root.fuelNow
-    onLastUseChanged: if (lastUse >= 0) { var a = uses.slice(-29); a.push(lastUse / 10); uses = a }
+    onLastUseChanged: if (lastUse >= 0 && lastUse / 10 !== uses[uses.length - 1]) { var a = uses.slice(-29); a.push(lastUse / 10); uses = a }
 }

@@ -1513,6 +1513,30 @@ def page_words(p):
     p.find('car').setProperty('driving', False)
     p.expect('a bar for each kilometre, also after a stop', uses()[before:], [40, 15.2])
     tell(p, **NOTHING); tell(p, speed=0); tell(p, speed=84)
+
+    # from the second kilometre on Comfort and Eco have a bar for each of the last thirty in the fourth place of the row. One that is not known is none, and no new one when it comes back
+    def bars(): return [(i.property('label'), [(round(b.height(), 1), b.property('color').name()) for b in sorted(seen(i), key=lambda b: b.x()) if b.objectName() == 'kilometre'])
+                        for i in seen(p.root) if i.objectName() == 'kilometres']
+    p.find('car').setProperty('uses', [])
+    p.place(*FULL)
+    tell(p, **known, **engine, mode='eco')
+    comes(p, 'the row after one kilometre', lambda: (numbers(p, 'fact'), bars()), ([average, outside, tyres, heading], []))
+    for n in 40, 400, -1, 400, 0: tell(p, fuelNow=n)
+    for mode, high, facts in ('comfort', '#bfe8ff', [coolant, gearbox, outside]), ('eco', '#a6f0be', [average, outside, tyres]):
+        for what, values, row in (mode, {**known, **engine}, facts), (mode + ' today', known, [average, tyres, heading]):
+            tell(p, **NOTHING); tell(p, **{**values, 'fuelNow': 0}, mode=mode, speed=84)
+            p.place(*FULL)
+            comes(p, f'the row after four kilometres, {what}', lambda: (numbers(p, 'fact'), bars()), (row, [('Last 4 km', [(21.3, '#ffffff'), (11.5, '#ffffff'), (46.0, high), (3.0, '#ffffff')])]))
+            p.place(*TILE)
+            comes(p, f'the bars in the tile, {what}', bars, [])
+    p.place(*FULL)
+    for n in range(100, 131): tell(p, fuelNow=n)
+    comes(p, 'the bars after 35 kilometres', lambda: [(label, len(found)) for label, found in bars()], [('Last 30 km', 30)])
+    for mode in 'dynamic', 'offroad':
+        tell(p, **engine, mode=mode)
+        comes(p, f'the row with its own four numbers, {mode}', lambda: (len(numbers(p, 'fact')), bars()), (4, []))
+    p.place(*TILE)
+    tell(p, **NOTHING); tell(p, speed=84)
     for what, values, want in (('turbo below the air outside', dict(turbo=-40), ('Turbo', '\u22120.4', 'bar')), ('north', dict(mode='offroad', heading=0), ('Heading', 'N', '0°')),
                                ('nearly north', dict(mode='offroad', heading=350), ('Heading', 'N', '350°')), ('no heading', dict(mode='offroad', heading=-1), ('Heading', '\u2013', ''))):
         tell(p, mode='comfort', turbo=-1000); tell(p, **values)
@@ -1980,12 +2004,14 @@ def page_fits(p):
               'low and open': dict(wide, speed=0, tyre2=2100, tyreRaw2=84, partsState=2, partsOpen=0b1111111111), 'one open': dict(wide, speed=0, partsState=2, partsOpen=0b0000000010),
               'drives with that': dict(wide, speed=188, tyre2=2100, tyreRaw2=84, partsState=2, partsOpen=0b1111111111),
               'pictures missing': dict(wide, **missing, speed=0, partsState=2), 'pictures missing, drives': dict(wide, **missing, speed=188), 'no pictures taken': dict(wide, speed=0, partsState=2, picturesTaken=0),
-              **{f'drives, {m}': dict(wide, speed=188, mode=m) for m in MODES}, 'race, turbo not known': dict(wide, speed=188, mode='dynamic', turbo=-1000), 'race, nothing known': dict(speed=188, mode='dynamic')}
+              **{f'drives, {m}': dict(wide, speed=188, mode=m) for m in MODES}, **{f'drives after 30 km, {m}': dict(wide, speed=188, mode=m) for m in ('comfort', 'eco')}, 'race, turbo not known': dict(wide, speed=188, mode='dynamic', turbo=-1000), 'race, nothing known': dict(speed=188, mode='dynamic')}
     for scenery in 0, 1:
         tell(p, scenery=scenery, speed=0, partsState=2)
         comes(p, f'the typeface, scenery {scenery}', lambda: p.find('title').property('font').family().startswith('Saira'), scenery == 1)
         for what, values in states.items():
-            tell(p, **NOTHING); tell(p, **values)
+            tell(p, **NOTHING); p.find('car').setProperty('uses', [])
+            for n in range(30 if 'after 30 km' in what else 0): tell(p, fuelNow=60 + n)
+            tell(p, **values)
             stage = p.find('stage')
             for place in FULL, TILE:
                 p.place(*place)
@@ -2025,6 +2051,7 @@ def page_pale(p):
         tell(p, **{f'tyre{corner + 1}': 2100, f'tyreRaw{corner + 1}': 84})
         look(f'low {corner}', [f'img/low-{corner}'])
     tell(p, **known)
+    tell(p, fuelNow=91); tell(p, fuelNow=74)                    # two kilometres: the row has the bars
     for turbo in 60, -1000:                                     # the ring has the turbo, or the fuel use
         tell(p, speed=50, turbo=turbo)
         for mode in MODES:
