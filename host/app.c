@@ -274,8 +274,10 @@ void on_beat(void)
   if (provider_there() && source_ask_packs(&road_now, &road_next, scenery_tries())) show();       /* else nobody could show them */
 }
 
-void on_shown(int shown) { scenery_shown(shown); if (!shown) sources_hidden(); }
+/* Where the page leaves the screen or the app ends, sources_hidden comes before all else: what follows it writes to the disk, which can take seconds, and a request for the
+ * weather that is under way would go out meanwhile. The unit says the place first and hides the window after it, so on_placed is the earliest word of a page that goes */
+void on_shown(int shown) { if (!shown) sources_hidden(); scenery_shown(shown); }
 void on_frame(void) { scenery_frame(); }
 void on_event(int type) { touch_event(type); }
-void on_placed(const TilePlace *place) { life_state(place->state); }
-void on_end(void) { life_end(); scenery_end(); sources_end(); }
+void on_placed(const TilePlace *place) { if (place->state != TILE_HALF && place->state != TILE_FULL) sources_hidden(); life_state(place->state); }
+void on_end(void) { sources_hidden(); life_end(); scenery_end(); sources_end(); }

@@ -1161,11 +1161,17 @@ def weather_none():
         more += unlike(f'{name}: the requests that reached the server', log.count('sim: the weather is asked for'), 1) + unlike(f'{name}: what the log says of the requests', [t.rsplit(',', 1)[0] for t in lines_with(log, '[weather] state ')], ['7, error 0, status 200'])
         return more + unlike(f'{name}: what the page hears of a lookup that has not ended', log.count('Not asked: the lookup before it has not ended'), 0) + unlike(f'{name}: the marks', marks(name), [])
 
+    def withdrawn_first(name, how):
+        # hidden or closed while the lookup is under way, and the disk takes longer over data\alive at that moment than the lookup does: the request is withdrawn before anything is written
+        log, more, _ = app.unit(name, f'{DRIVES} --state 0.3,3 --weather slow-name --slow-write 12,8 {how}')
+        return more + order(log, 'sim: weather lookup 1', 'sim: permit returned') + unlike(f'{name}: the requests that reached the server', log.count('sim: the weather is asked for'), 0) + unlike(f'{name}: the marks', marks(name), [])
+
     def nowhere():
         log, more, _ = app.unit('weather-nowhere', '--weather answer --exit-after 15')
         return more + unlike('lookups without a position', log.count('sim: weather lookup'), 0) + lacks(log, 'main.qml gets weatherSays Not asked yet')
 
-    return side_by_side(*(lambda s=s: kept_away(*s) for s in scenes), closed, hidden, lambda: withdrawn('weather-withdrawn', 22), lambda: withdrawn('weather-withdrawn-soon', 16.5), nowhere)
+    return side_by_side(*(lambda s=s: kept_away(*s) for s in scenes), closed, hidden, lambda: withdrawn('weather-withdrawn', 22), lambda: withdrawn('weather-withdrawn-soon', 16.5),
+                        lambda: withdrawn_first('weather-withdrawn-hidden', '--state 15,2 --exit-after 27'), lambda: withdrawn_first('weather-withdrawn-closed', '--close-at 15'), nowhere)
 
 
 def weather_firewall():
