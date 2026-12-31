@@ -82,7 +82,7 @@ The pictures come step by step, so that a unit with little memory keeps a page t
 2. The pictures come when all still ones are on the unit's disk, every source has been asked and less than 70 % of the unit's memory is in use.
 3. The road moves with the car's speed once the pictures have been on the screen for ten seconds and those of that road are on the disk, again below 70 %.
 
-From 85 % on, the app goes back one step and waits at least a minute before it tries again.
+From 85 % on, the app goes back one step and waits at least a minute before it tries again. When you come back from another app, the pictures are there at once if they had been on the screen for ten seconds, and so is the road if it is still the same one. The app does not check the 70 % again for that.
 
 Which tyre, door and window is at which corner is the order of another Volvo, and nobody has checked it in this car. It is in one place, `order` in `qml/Car.qml`.
 
@@ -96,15 +96,15 @@ The package has no pictures but the icons of the page. The rest is 34 files, 42 
 
 1. On the page of [sensus-glance-pictures](https://github.com/hex/sensus-glance-pictures), choose **Code**, **Download ZIP**, and unzip it.
 2. Rename the folder to `Glance-pictures` and copy it to the stick, not into another folder.
-3. Put the stick in while Glance runs. The app looks for the folder every ten seconds while files are missing, and copies them.
+3. Put the stick in while Glance runs. The app looks for the folder every ten seconds while files are missing, and copies them. It looks between two downloads: a file that is on its way from the internet comes to its end first.
 
 **What goes out:** the name of the file that is asked for, and nothing about you, the car or the app. As with any connection, the request shows the internet address it comes from. But the first road that is asked for is the one of your look, of the hour and of the weather, so GitHub could work these out from the file. When all files are there, the app asks for nothing more.
 
-The app has the SHA-256 of each file built in. A file that is cut short or has other bytes is not kept, from the internet or from a stick. One that turns out damaged on the disk later is deleted and fetched again, and its pictures are back with the next start of the app at the latest. A file is only fetched while 100 MB beside it stay free. If the unit does not say how much is free, the app takes it for enough.
+The app has the SHA-256 of each file built in. A file that is cut short or has other bytes is not kept, from the internet or from a stick. Once a file is on the disk, the app checks its SHA-256 again only when one of its pictures fails, at most once in a run. If the bytes have changed, it deletes the file and fetches it again, and the pictures are back with the next start of the app at the latest. If the disk cannot read the file to its end, the file stays and the log has the error. The app does not notice damage that still gives a picture. A file is only fetched while 100 MB beside it stay free. If the unit does not say how much is free, the app takes it for enough.
 
 After a connection that failed, the app waits five minutes, and so it does after three files in a row that the server refused. A refused file is not asked for again until the app starts anew. If the unit's firewall blocks the connection, the app adds the same rule as for [the weather](#the-weather). The **Pictures** line of **Diagnostics** says how many MB are there and what became of the last request, mostly in the words of the table under [The weather](#the-weather).
 
-The road that the next drive needs is the one of the look you chose, of the hour and of the weather. For the hour the app needs the position, because it goes by the sun. The car's own word for the dark is not enough: a garage is dark by day too. Without a position no road comes before the others.
+The road that the next drive needs is the one of the look you chose, of the hour and of the weather. The hour goes by the sun, so the app needs the position for it. Without one it takes day or night as the car says, and that can be the wrong road: a garage is dark by day too. If the car says neither, no road comes first while you are parked, and the one for dusk does once you drive.
 
 All of this is simulator only.
 
@@ -126,7 +126,7 @@ When the car's own numbers stop coming, the position takes over after three seco
 
 The app asks [Open-Meteo](https://open-meteo.com/) for the weather where the car is, so that the page can show the sky and the light that are really outside, and the temperature.
 **What goes out:** the position in tenths of a degree, which is about ten kilometres, and nothing else about you or the car. No key and no name. As with any connection, the request shows the internet address it comes from.
-**When:** only while the app is on the screen, for the first time some ten seconds after its pictures, then every 30 minutes, or 5 minutes after a failure. Without a position it does not ask.
+**When:** only while the app is on the screen, for the first time some ten seconds after its pictures, or as soon as the car has given its position while there are no pictures yet, then every 30 minutes, or 5 minutes after a failure. If you open another app before the request has gone out, it is not sent, and the app asks again when you come back. Without a position it does not ask.
 **How:** the app first asks the unit to let it reach `api.open-meteo.com`, and gives that back after each request. The connection is encrypted, and the app checks that the server is the right one. If the unit's firewall blocks the lookup of the name or the connection all the same (error 10013), the app adds a rule there, once in a run, and asks again. The rule is for this app only, for HTTPS (TCP 443) and the lookup of names (UDP 53), is called `Glance`, serves the pictures too, and goes when the app ends. If that does not help either, the weather stays unknown. Whether any of this works in a car is not known yet.
 
 The page shows no weather that is more than two hours old. Day, dusk and night on the page go by the sun, and dusk is the half hour before and after sunrise and sunset. Their times come with the weather. While there is none, the app works out the hour by itself, from the position and the time of the satellites. Without a position the page shows day or night as the car says, and dusk when it says neither.
@@ -168,8 +168,8 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 | `[scenery] Up to step 1: memory in use 52 % of 1024 MB` | the page has its pictures (step 1), or may move the road (step 2). `waits` and `Back to step`: too much memory is in use |
 | `[scenery] The pictures: 10 s on the screen, ...` | they have stood, and their mark is gone. `The moving road` has the same line |
 | `[packs] 6 of 34 packs are there` | how many files with [pictures](#where-the-pictures-come-from) the unit's disk had at the start |
-| `[packs] All still pictures are there. In this run from the network: 6 packs, 11 MB in 40 s` | the page can have its pictures. `All pictures are there`: the roads too. The log never says which file came or how long a single one took: the size tells its road, the road the hour, and that where the car is |
-| `[packs] state 3, error 10060, status 0` | a file did not come: the state, the error and the server's status, as for the weather. `A pack on the disk is damaged, and goes` and `A file on the stick is damaged` say what they mean |
+| `[packs] All still pictures are there. In this run from the network: 6 packs, 11 MB in 40 s` | the page can have its pictures. `All pictures are there`: the roads too. When files came from both, the line says `from a stick and the network`, with one size and one time for all of them. The log never says which file came or how long a single one took: the size tells its road, the road the hour, and that where the car is |
+| `[packs] state 3, error 10060, status 0` | a file did not come: the state, the error and the server's status, as for the weather. `A pack on the disk is damaged, and goes` and `A file on the stick is damaged` say what they mean. `A pack on the disk cannot be read: error 23` has the unit's number for the error, and the file stays |
 | `[pictures] Decoding takes 750 ms for a million points, reading 40 ms for a megabyte` | how fast the unit makes a picture out of its file |
 | `[pictures] No image provider: ...` | the unit's Qt does not take pictures from the app, so there are none |
 | `[scenery] The page has comfort: ...` | the page has got a road of the Comfort look. The log does not say for which hour or weather, and has no line when only these change: the time of dusk tells where the car is. In a run in which the page had to wait for a road, the log has no line about the moving road at all |
