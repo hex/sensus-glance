@@ -5,6 +5,12 @@ Each version says what it was tried on: a car with its IHU version, or the simul
 ## Next version
 
 - The buttons take taps in the car. In 2026.12.5 and before it the buttons of the full screen took none, and a tap on a round button of the tile counted as a tap on the tile. The first log with touches, from an XC40 with an IHU 3.2, has `openSheet pressed` and then `nothing at` for each tap. The light that shows a press was an item inside the touch area, and the unit's Qt loses such a touch. Now the light lies beside the area. On a PC, Qt 5.1.1 with a setting that treats touches as the unit seems to lost the taps in the same way, and takes them now. No car has run this yet.
+- The package is less than 1 MB instead of 168 MB. An install from a stick took six minutes in the first car, nearly all of it for the pictures.
+- The pictures come once, after the install: from the new repository [sensus-glance-pictures](https://github.com/hex/sensus-glance-pictures) over the internet, or from the folder `Glance-pictures` on a USB stick. They are 42 MB, and an update of the app fetches only those that have changed. Until the still ones are there the page is plain and says how far they are.
+- A second address on the internet for that, `raw.githubusercontent.com`, on an IHU 3.2 only. The request says nothing about the car, but the first road that is asked for tells GitHub the hour and the weather.
+- The app reads the pictures itself, as WebP, and hands them to Qt. It no longer unpacks a road on the disk, and at the first start it deletes the roads that an earlier version had unpacked, up to 210 MB.
+- A new line **Pictures** in **Diagnostics**, and `[packs]` and `[pictures]` lines in the log.
+- All of this is simulator only.
 
 ## 2026.12.5
 
