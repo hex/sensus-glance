@@ -1710,12 +1710,28 @@ def page_guide(p):
     fits(p, 'Diagnostics with the way to the guide')
     p.told.clear()
     press(p, 'whatToDo')
+    says = {1: 'USB stick', 2: 'tap All is shut now', 3: 'Open one door', 4: 'engine running', 5: 'light switch', 6: 'Tyres', 7: 'Open CarPlay', 8: 'take the USB stick out'}
+    marks = ('Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other')
+    needs = {3: ('Door', 'Window', 'Tailgate', 'Other'), 4: ('Gear',), 5: ('Lights',)}
     asks = {1: ('fullLive', 'fullPosition', 'fullMotion'), 2: ('allShut', 'fullShut'), 3: ('markDoor', 'markWindow', 'markTailgate', 'markOther', 'fullOpen'), 4: ('markGear', 'fullMark'), 5: ('markLights', 'fullMark'), 6: ('closeSheet',), 7: ('before',), 8: ()}
     for n, names in asks.items():
         p.wait(200)
         p.expect(f'the step after {n - 1} times Next', p.find('guide').property('step'), n)
         p.expect(f'in front in step {n}', [name for name in names if not front(name)], [])
         fits(p, f'step {n} of the guide'); p.shot(f'guide-{n}')
+        words = ' '.join(i.property('text') for i in seen(p.find('guide')) if is_a(i, 'QQuickText'))
+        if says[n] not in words: p.bad.append(f'step {n} does not say {says[n]!r}: {words}')
+        p.expect(f'green in step {n}', tuple(m for m in marks if front('mark' + m) and p.find('mark' + m).property('base').name() == '#1f7f48'), needs.get(n, ()))
+        p.expect(f'All is shut now in step {n}', front('allShut'), n == 2)         # a tap while a door is open would keep that as shut
+        if n == 2: press(p, 'allShut')
+        for m in needs.get(n, ()): press(p, 'mark' + m)
+        if n == 7:                                                                  # the pictures are gone when another app has had the screen
+            tell(p, scenery=0)
+            p.wait(200)
+            p.expect('the line about the run before, without pictures', (front('guide'), front('before'), front('lookComfort')), (True, True, False))
+            fits(p, 'step 7 of the guide without pictures'); p.shot('guide-7-plain')
+            tell(p, scenery=1)
+            p.wait(200)
         if n == 6:
             p.tap('closeSheet')
             until(p, 'the sheet is gone', lambda: not front('sheet'))
@@ -1730,7 +1746,7 @@ def page_guide(p):
     p.expect('after the last step', (front('guide'), front('whatToDo'), front('fullLive'), front('allShut')), (False, True, True, True))
     press(p, 'whatToDo'); p.wait(200); press(p, 'guideHide')
     p.expect('after Hide', (front('guide'), front('whatToDo')), (False, True))
-    p.expect('told to the program by the guide', p.told, [])
+    p.expect('told to the program during the guide', p.told, [('allShut',), *(('marked', m) for n in needs for m in needs[n])])
     p.tap('closeSheet')
     until(p, 'the sheet is gone', lambda: not front('sheet'))
 

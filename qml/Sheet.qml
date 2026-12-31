@@ -34,7 +34,7 @@ Rectangle {
         Rectangle { x: 18 + sheet.tab * 156; y: 94; width: 136; height: 3; color: look.accent
             Behavior on x { NumberAnimation { duration: 210; easing.type: Easing.OutCubic } } }
     }
-    Line { objectName: "fullBefore"; visible: !sheet.rich; x: 20; y: 4; width: 600; value: root.beforeSays }
+    Line { objectName: "fullBefore"; visible: !sheet.rich && !guide.step; x: 20; y: 4; width: 600; value: root.beforeSays }
     Knob { objectName: "closeSheet"; x: 636; y: 4; icon: "close"; pale: false; onTapped: sheet.shown = false }
     Item {
         id: body
@@ -83,7 +83,7 @@ Rectangle {
             }
             SheetButton {
                 objectName: "allShut"
-                visible: guide.step !== 1
+                visible: guide.step === 0 || guide.step === 2       // a tap while a door is open would keep that as shut
                 x: 20; y: 556
                 width: 230; height: 90
                 label: "All is shut now"
@@ -107,12 +107,12 @@ Rectangle {
                 visible: guide.step !== 1
                 x: 20; y: 752
                 spacing: 6
-                Line { objectName: "before"; visible: sheet.rich; width: guide.step ? 708 : 520; maximumLineCount: guide.step ? 3 : 4; value: root.beforeSays }
+                Line { objectName: "before"; visible: sheet.rich || guide.step > 0; width: guide.step ? 708 : 520; maximumLineCount: guide.step ? 3 : 4; value: root.beforeSays }
                 SheetButton { visible: sheet.rich && !guide.step; objectName: "whatToDo"; width: 182; height: 90; label: "What to do"; base: "#1f7f48"; onTapped: guide.step = 1 }
-                SheetButton { visible: !sheet.rich; objectName: "lookComfort"; width: 172; height: 90; pixels: 24; label: "Comfort"; base: root.mode === "comfort" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("comfort") }
-                SheetButton { visible: !sheet.rich; objectName: "lookEco"; width: 172; height: 90; pixels: 24; label: "Eco"; base: root.mode === "eco" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("eco") }
-                SheetButton { visible: !sheet.rich; objectName: "lookDynamic"; width: 172; height: 90; pixels: 24; label: "Polestar"; base: root.mode === "dynamic" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("dynamic") }
-                SheetButton { visible: !sheet.rich; objectName: "lookOffroad"; width: 172; height: 90; pixels: 24; label: "Off Road"; base: root.mode === "offroad" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("offroad") }
+                SheetButton { visible: !sheet.rich && !guide.step; objectName: "lookComfort"; width: 172; height: 90; pixels: 24; label: "Comfort"; base: root.mode === "comfort" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("comfort") }
+                SheetButton { visible: !sheet.rich && !guide.step; objectName: "lookEco"; width: 172; height: 90; pixels: 24; label: "Eco"; base: root.mode === "eco" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("eco") }
+                SheetButton { visible: !sheet.rich && !guide.step; objectName: "lookDynamic"; width: 172; height: 90; pixels: 24; label: "Polestar"; base: root.mode === "dynamic" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("dynamic") }
+                SheetButton { visible: !sheet.rich && !guide.step; objectName: "lookOffroad"; width: 172; height: 90; pixels: 24; label: "Off Road"; base: root.mode === "offroad" ? "#7a6a3a" : "#404040"; onTapped: root.wantsLook("offroad") }
             }
             Guide { id: guide; x: 20; y: step === 1 ? 560 : 100 }
         }
