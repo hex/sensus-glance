@@ -182,14 +182,14 @@ def notes():
 
 
 def check_pictures(package, program):
-    """A car that sees the index must already be able to get every picture. It asks for the packs of the list that its program was built with: each SHA-256 is in there as 32 bytes, tools/picture_table.py"""
+    """A car that sees the index must already be able to get every picture. tools/picture_table.py puts each pack's name and 32 bytes of SHA-256 in the program."""
     where = 'pictures/list.json'
     try: listing = json.loads(read(where))
     except ValueError as e: sys.exit(f'{where}: {e}, wanted JSON')
     if not isinstance(listing, dict) or listing.get('format') != 1: sys.exit(f'{where}: wanted format 1')
     packs = listing.get('packs')
     if not isinstance(packs, list) or not packs: sys.exit(f'{where}: wanted a list of packs')
-    print(f'checking {len(packs)} public picture packs ...', flush=True)
+    listed = set()
     for i, pack in enumerate(packs):
         if not isinstance(pack, dict): sys.exit(f'{where}: wanted a pack at {i}')
         name, size, sha = pack.get('name'), pack.get('bytes'), pack.get('sha256')
@@ -198,8 +198,17 @@ def check_pictures(package, program):
         if type(size) is not int or not 0 < size <= 4_000_000:
             sys.exit(f'{where}: {name}.pack has size {size!r}, wanted 1 to 4000000 bytes')
         if bytes.fromhex(sha) not in program: sys.exit(f'{package}: glance.exe has not the SHA-256 of {name}.pack, which {where} has: it was built with another list')
-        address = f'{PICTURES}/{name}.pack'
-        agree(address, public(address, weigh), {'size': size, 'sha256': sha})
+        listed.add(name)
+
+    # A pack left out of the list still has its name in the program as a wide string.
+    names = {name.decode('utf-16le') for name in re.findall(rb'((?:[0-9a-f]\0){16})\0\0', program)}
+    if missing := listed - names: sys.exit(f'{package}: glance.exe has no name for {min(missing)}.pack, which {where} has: it was built with another list')
+    if extra := names - listed: sys.exit(f'{package}: glance.exe has {min(extra)}.pack, which {where} does not have: it was built with another list')
+
+    print(f'checking {len(packs)} public picture packs ...', flush=True)
+    for pack in packs:
+        address = f'{PICTURES}/{pack["name"]}.pack'
+        agree(address, public(address, weigh), {'size': pack['bytes'], 'sha256': pack['sha256']})
 
 
 def index(package):
