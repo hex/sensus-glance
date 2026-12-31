@@ -195,7 +195,8 @@ int packs_room(int pack)
   static int said;                                       /* atomic: Qt's thread asks, and that of the sticks */
   wchar_t path[320];
   wsprintfW(path, L"%sdata\\pictures", tile_base());       /* a disk that was full when the app began has no such folder, and says nothing of one that is not there */
-  if (GetFileAttributesW(path) == 0xffffffff && !CreateDirectoryW(path, 0)) return 0;
+  DWORD is = GetFileAttributesW(path);
+  if (is == 0xffffffff ? !CreateDirectoryW(path, 0) : !(is & 0x10)) return 0;      /* 0x10: a directory. A file of that name is no folder */
   int free_mb = keep_free_mb(L"pictures");
   if (free_mb >= 0) return free_mb > (int)(pack_entry(pack)->bytes >> 20) + SPARE_MB;
   if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED)) ihu_log(L"[packs] The disk does not say how much of it is free");
