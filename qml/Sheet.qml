@@ -74,7 +74,7 @@ Rectangle {
                 objectName: "fullOpen"
                 x: 300; y: 392; width: 428
                 name: "Open"; pixels: 24; lines: 2
-                value: root.openParts(root.partsState, root.partsOpen, "First tap All is shut now, when all is shut")
+                value: root.openParts(root.partsState, root.partsOpen, guide.step === 0 || guide.step === 2 ? "First tap All is shut now, when all is shut" : "Nothing is kept as shut yet")
             }
             Column {
                 x: 20; y: 474

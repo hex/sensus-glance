@@ -13,7 +13,7 @@ Rectangle {
         ["Gears", "Outdoors, engine running, foot on the brake. Stay 10 seconds each in P, R, N and D, and tap Gear after each change. If the camera covers this page in R, leave that tap out. End in P.", "Gear"],
         ["Lights", "Turn the light switch one step at a time, and tap Lights after each step.", "Lights"],
         ["Tyres", "Close this sheet with the X. Tap Tyres if it is there. Write down the pressures on the page, or that there are none, and what the car\u2019s own display says. Then open the sheet again."],
-        ["CarPlay", "Take a photo of the line about the run before, at the bottom. Open CarPlay for two minutes, then this full screen and Diagnostics again. Has that line changed? Then the car has ended the app: write that down."],
+        ["CarPlay", "Take a photo of the last line below. Open CarPlay for two minutes, then Diagnostics here again. Another line there? The car has ended the app, and this guide is gone: write that down, wait 30 seconds and take the stick out."],
         ["The end", "Wait 30 seconds, then take the USB stick out. Glance.log on it is the log of this run, Glance-before.log that of the run before."]
     ]
     property var now: steps[Math.max(step, 1) - 1]

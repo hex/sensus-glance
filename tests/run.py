@@ -1710,7 +1710,7 @@ def page_guide(p):
     fits(p, 'Diagnostics with the way to the guide')
     p.told.clear()
     press(p, 'whatToDo')
-    says = {1: 'USB stick', 2: 'tap All is shut now', 3: 'Open one door', 4: 'engine running', 5: 'light switch', 6: 'Tyres', 7: 'Open CarPlay', 8: 'take the USB stick out'}
+    says = {1: 'USB stick', 2: 'tap All is shut now', 3: 'Open one door', 4: 'engine running', 5: 'light switch', 6: 'Tap Tyres if it is there', 7: 'wait 30 seconds', 8: 'take the USB stick out'}
     marks = ('Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other')
     needs = {3: ('Door', 'Window', 'Tailgate', 'Other'), 4: ('Gear',), 5: ('Lights',)}
     asks = {1: ('fullLive', 'fullPosition', 'fullMotion'), 2: ('allShut', 'fullShut'), 3: ('markDoor', 'markWindow', 'markTailgate', 'markOther', 'fullOpen'), 4: ('markGear', 'fullMark'), 5: ('markLights', 'fullMark'), 6: ('closeSheet',), 7: ('before',), 8: ()}
@@ -1725,6 +1725,10 @@ def page_guide(p):
         p.expect(f'All is shut now in step {n}', front('allShut'), n == 2)         # a tap while a door is open would keep that as shut
         if n == 2: press(p, 'allShut')
         for m in needs.get(n, ()): press(p, 'mark' + m)
+        if n == 3:                                                                  # nothing is kept as shut: the button for it is not here
+            tell(p, partsState=1)
+            p.expect('Open without the button', p.find('fullOpen').property('value'), 'Nothing is kept as shut yet')
+            fits(p, 'step 3 of the guide, nothing kept'); tell(p, partsState=2)
         if n == 7:                                                                  # the pictures are gone when another app has had the screen
             tell(p, scenery=0)
             p.wait(200)
