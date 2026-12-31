@@ -92,7 +92,9 @@ class CarSim(provider_sim.ProviderSim, firewall_sim.FirewallSim, permit_sim.Perm
         if '\\asking-' in self.wstr(name) and self.now() < self.own.marks_stay: return self.no(5)
         return super().DeleteFileW(name, *a)
 
-    def GetDiskFreeSpaceExW(self, *a): return self.no(120) if self.own.free_unknown else super().GetDiskFreeSpaceExW(*a)      # ERROR_CALL_NOT_IMPLEMENTED
+    def GetDiskFreeSpaceExW(self, *a):
+        print('sim: the disk is asked how much of it is free', flush=True)
+        return self.no(120) if self.own.free_unknown else super().GetDiskFreeSpaceExW(*a)      # ERROR_CALL_NOT_IMPLEMENTED
 
     def FindFirstFileW(self, pattern, *a):
         if self.wstr(pattern) == '\\UH*' and self.now() < self.own.stick_at: self.last_error = 18; return T.S.INVALID      # ERROR_NO_MORE_FILES

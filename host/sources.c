@@ -722,13 +722,14 @@ int source_ask_packs(const RoadName *wanted, const RoadName *ahead, int trial)
   int next = packs_next(wanted, ahead, packs.refused);
   if (next < 0) return packs_note(s, ALL_REFUSED);
   if (!sources_tried() || weather_goes_first() || !rested(&packs_net)) return 0;
+  if (s->state == UNTRIED && trial) return 0;
   if (!packs_room(next)) {                               /* last, for it asks the disk, and that holds the page */
     packs_net.rests_from = clock_seconds();
     packs_net.rests_for = ROOM_S;
     return packs_note(s, NO_ROOM);
   }
   if (s->state == WORKS) packs_net.step = DUE;
-  else if (!trial) return turn(s);
+  else return turn(s);
   return 0;
 }
 

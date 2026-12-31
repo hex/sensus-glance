@@ -731,9 +731,10 @@ def packs():
         return bad + unlike(f'{scene}: the packs before the weather', log.partition('sim: weather lookup 1')[0].count('sim: packs lookup'), 1)
 
     def after_the_trial():
-        # without a weather to wait for, the first request of a run still waits until the pictures have stood
+        # without a weather to wait for, the first request of a run still waits until the pictures have stood, and the disk, which holds the page, is not asked for its room before that
         def before(root): stills(root); (own.data('after-the-trial') / 'asking-weather').write_bytes(VERSION + b'+')
         with AT_ONCE: log, bad, _ = own.unit('after-the-trial', f'{DRIVES} --pack-files {SERVED} --packs answer --exit-after 17', before)
+        bad += unlike('how often the disk is asked for its room before the first request', log.partition('sim: a mark is put: asking-packs')[0].count('sim: the disk is asked how much of it is free'), 1)
         return bad + order(log, '[weather] Left out', 'sim: a mark is put: asking-pictures', '[scenery] The pictures: 10 s on the screen', 'sim: a mark is put: asking-packs')
 
     stood, ended = '[scenery] The pictures: 10 s on the screen', 'sim: packs permit returned'
