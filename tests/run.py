@@ -824,7 +824,8 @@ def packs_ended():
 
 def packs_damaged():
     """a pack with the right size and wrong bytes, as a power cut can leave one: its picture fails, its SHA-256 is counted again, and it goes and is fetched again, and then its picture comes.
-    At the start all goes that the list does not have: half a pack, one of another version, one of another size"""
+    At the start all goes that the list does not have: half a pack, one of another version, one of another size. A pack that the disk cannot read to its end has no SHA-256 that could differ:
+    it stays, and the log says so once in a run"""
     own, packs, _, bad = pack_app()
     if bad: return bad
     files = {f'{name}.pack': b for name, b in packs}
@@ -838,7 +839,10 @@ def packs_damaged():
     bad += unlike('what the log says', lines_with(log, '[packs]')[:2], ['4 of 5 packs are there', 'A pack on the disk is damaged, and goes'])
     with AT_ONCE: log, more, _ = own.unit('damaged', f'{FETCHES} answer --picture 1,img/numbat --picture 14,img/numbat --exit-after 16', lambda _: before('damaged'))
     bad += more + unlike('the packs that are fetched', sorted(fetched(log, packs)), [STILL, SNOW]) + unlike('the packs with a network', packs_there(own, 'damaged', files), sorted(files))
-    return bad + unlike('the picture before and after', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 1 x 1, format 6', '129 x 97 of 129 x 97, format 4'])
+    bad += unlike('the picture before and after', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 1 x 1, format 6', '129 x 97 of 129 x 97, format 4'])
+    with AT_ONCE: log, more, _ = own.unit('damaged-unread', f'--picture 1,img/numbat --picture 3,img/numbat --unread {damaged} --exit-after 5', lambda _: fill(own.data('damaged-unread') / 'pictures', files))
+    bad += more + unlike('the pictures of a pack that the disk cannot read', re.findall(r'^sim: picture \d has (.*)', log, re.M), ['1 x 1 of 1 x 1, format 6'] * 2)
+    return bad + unlike('the packs after a read error', packs_there(own, 'damaged-unread', files), sorted(files)) + unlike('what the log says of a read error', lines_with(log, '[packs]'), ['5 of 5 packs are there', 'A pack on the disk cannot be read: error 23'])
 
 
 def packs_stick():

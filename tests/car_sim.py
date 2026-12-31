@@ -100,6 +100,15 @@ class CarSim(provider_sim.ProviderSim, firewall_sim.FirewallSim, permit_sim.Perm
         if self.wstr(pattern) == '\\UH*' and self.now() < self.own.stick_at: self.last_error = 18; return T.S.INVALID      # ERROR_NO_MORE_FILES
         return super().FindFirstFileW(pattern, *a)
 
+    def ReadFile(self, h, buf, n, got, *a):
+        """--unread: the disk cannot read the middle of that file in data\\pictures, and so nothing that goes over it"""
+        f = self.handles[h]
+        name = str(getattr(f, 'name', ''))
+        if self.own.unread and 'HDD3' in name and name.endswith(self.own.unread) and f.tell() <= os.fstat(f.fileno()).st_size // 2 < f.tell() + n:
+            if got: self.w32(got, 0)
+            return self.no(23)                                # ERROR_CRC
+        return super().ReadFile(h, buf, n, got, *a)
+
     slowed = False
     def WriteFile(self, h, buf, n, put, *a):
         """--slow-write: the disk takes long over data\\alive once. Both threads go on meanwhile.
@@ -301,6 +310,7 @@ def options():
     ap.add_argument('--slow-end', type=float, default=0, metavar='SECONDS', help='the car takes as long until nobody waits for the position any more')
     ap.add_argument('--loads', type=float, default=0.3, metavar='SECONDS', help='the page needs as long to load the pictures it was given')
     ap.add_argument('--free-unknown', action='store_true', help='no volume says how much of it is free')
+    ap.add_argument('--unread', metavar='NAME', help='the disk cannot read the middle of this file in data\\pictures')
     ap.add_argument('--stick-at', type=float, default=0, metavar='T', help='until then the unit shows no USB stick')
     ap.add_argument('--full-at', type=float, metavar='T', help='from then on the disk is full: a file can be made, but none takes more bytes than it has')
     ap.add_argument('--slow-write', type=lambda s: tuple(map(float, parts(s))), metavar='T,SECONDS', help='the first write of data\\alive after T takes as long')

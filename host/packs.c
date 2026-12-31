@@ -125,20 +125,25 @@ void packs_begin(void)
 
 void packs_doubt(int pack) { __atomic_store_n(&doubted[pack], 1, __ATOMIC_RELAXED); }
 
-static int fits(int pack)                                /* its bytes on the disk are those of the list */
+typedef enum { FITS, DIFFERS, UNREAD } Count;            /* UNREAD: not all of its bytes could be had, and GetLastError says why. Its SHA-256 is not known then, so it is no other */
+
+static Count fits(int pack)                              /* whether its bytes on the disk are those of the list */
 {
   br_sha256_context hash;
   BYTE sum[br_sha256_SIZE];
   wchar_t path[320];
   DWORD got;
+  int read;
   pack_path(pack, L"pack", path);
   HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-  if (f == INVALID_HANDLE_VALUE) return 0;
+  if (f == INVALID_HANDLE_VALUE) return UNREAD;
   br_sha256_init(&hash);
-  while (ReadFile(f, block, sizeof block, &got, 0) && got) br_sha256_update(&hash, block, got);
+  while ((read = ReadFile(f, block, sizeof block, &got, 0)) && got) br_sha256_update(&hash, block, got);
+  DWORD error = GetLastError();
   CloseHandle(f);
+  if (!read) { SetLastError(error); return UNREAD; }
   br_sha256_out(&hash, sum);
-  return !memcmp(sum, pack_entry(pack)->sha256, sizeof sum);
+  return memcmp(sum, pack_entry(pack)->sha256, sizeof sum) ? DIFFERS : FITS;
 }
 
 static int any_doubt(void)                               /* one that counting can settle */
@@ -158,7 +163,9 @@ static void settle_doubts(void)
   for (int i = 0; i < pack_count(); i++) {
     if (!there[i] || counted[i] || !__atomic_load_n(&doubted[i], __ATOMIC_RELAXED)) continue;
     counted[i] = 1;
-    if (fits(i)) continue;
+    Count count = fits(i);
+    if (count == UNREAD) ihu_log(L"[packs] A pack on the disk cannot be read: error %u", GetLastError());
+    if (count != DIFFERS) continue;
     pack_path(i, L"pack", path);
     DeleteFileW(path);
     there[i] = 0;
