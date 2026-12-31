@@ -154,10 +154,10 @@ Item {
         // the light or the shadow behind the headline
         Rectangle {
             id: shade
-            width: 748; height: root.full ? 190 : 150
+            width: 748; height: 190
             opacity: !stage.sound || page.race && !page.calm || stage.kind === "above" && !look.light ? 0 : stage.up
             property var tones: look.light ? root.full ? ["#59DDEBF7", "#28DDEBF7", "#00DDEBF7"] : ["#2EDDEBF7", "#12DDEBF7", "#00DDEBF7"]
-                : stage.scene === "rainday" ? ["#B3182028", "#50182028", "#00101820"] : look.bright ? ["#A6121E2C", "#6E121E2C", "#00101820"] : ["#73040A14", "#33040A14", "#00101820"]
+                : stage.scene === "rainday" ? ["#B3182028", root.full ? "#66182028" : "#99182028", "#00101820"] : look.bright ? ["#A6121E2C", "#6E121E2C", "#00101820"] : root.full ? ["#73040A14", "#33040A14", "#00101820"] : ["#80040A14", "#73040A14", "#00040A14"]
             gradient: Gradient { GradientStop { position: 0; color: shade.tones[0] } GradientStop { position: 0.55; color: shade.tones[1] } GradientStop { position: 1; color: shade.tones[2] } }
         }
 
@@ -261,8 +261,8 @@ Item {
                 opacity: car.driving && !page.race ? 1 : 0; visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: 400 } }
                 // the ends of the ring
-                Say { visible: page.ringed; x: 66 - width; y: 622; size: 24; color: look.lowSoft; text: "0" }
-                Say { visible: page.ringed; x: 682; y: 622; size: 24; color: look.lowSoft; text: car.figure.most }
+                Say { visible: page.ringed; x: 66 - width; y: 622; size: 24; color: look.low; text: "0" }
+                Say { visible: page.ringed; x: 682; y: 622; size: 24; color: look.low; text: car.figure.most }
                 Figure { y: 650 }
                 Row { x: 38; y: 760; spacing: 11; Repeater { model: root.driveKeys ? root.driveKeys.split(",") : []; Fact { key: modelData } } }
             }

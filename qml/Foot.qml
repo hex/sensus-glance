@@ -4,5 +4,5 @@ import QtQuick 2.0
 
 Rectangle {
     width: 748; height: 230; anchors.bottom: parent.bottom
-    gradient: Gradient { GradientStop { position: 0; color: "#0005090E" } GradientStop { position: 0.6; color: "#A605090E" } GradientStop { position: 1; color: "#D905090E" } }
+    gradient: Gradient { GradientStop { position: 0; color: "#0005090E" } GradientStop { position: 0.6; color: "#B005090E" } GradientStop { position: 1; color: "#D905090E" } }
 }
