@@ -35,8 +35,14 @@ static int load(Winsock *net, HANDLE dll)
 static int failed(Https *h, unsigned error)
 {
   h->answer.error = error;
-  if (error == DENIED) h->answer.state = HTTPS_BLOCKED;
   return 0;
+}
+
+/* Of the lookup and of the connection alone: only these two may open the unit's firewall, so error 10013 of anything else is no HTTPS_BLOCKED */
+static int refused(Https *h, unsigned error)
+{
+  if (error == DENIED) h->answer.state = HTTPS_BLOCKED;
+  return failed(h, error);
 }
 
 static int stopped(Https *h) { return __atomic_load_n(&h->stop, __ATOMIC_ACQUIRE); }
@@ -98,7 +104,7 @@ static int resolve(Https *h)
   if (result != WAIT_OBJECT_0) return 0;
   if (!h->lookup_error) return 1;
   h->answer.state = HTTPS_NAME_NOT_FOUND;
-  return failed(h, h->lookup_error);
+  return refused(h, h->lookup_error);
 }
 
 enum Direction { CONNECTING, READING, WRITING };
@@ -119,7 +125,7 @@ static int ready(Https *h, enum Direction way)
     if (way == CONNECTING && except.count) {
       int error = 0, bytes = sizeof error;
       if (h->net.option(h->fd, 0xffff, 0x1007, &error, &bytes)) return failed(h, h->net.error());
-      return failed(h, error ? error : BAD_DATA);
+      return refused(h, error ? error : BAD_DATA);
     }
     return remaining(h) > 0;
   }
@@ -132,7 +138,7 @@ static int reach(Https *h)
   if (!remaining(h)) return 0;
   if (!h->net.connect(h->fd, h->address, sizeof h->address)) return 1;
   int error = h->net.error();
-  return error == WOULD_BLOCK ? ready(h, CONNECTING) : failed(h, error);
+  return error == WOULD_BLOCK ? ready(h, CONNECTING) : refused(h, error);
 }
 
 void https_wipe(void *data, unsigned n)

@@ -1141,11 +1141,16 @@ def weather_none():
 
 
 def weather_firewall():
-    """a refused connection opens the unit's firewall for this app, once in a run, and the weather is asked for again. The rule goes when the app is closed. The simulator checks the rule itself"""
-    def opened():
-        log, bad, _ = app.unit('weather-firewall', f'{DRIVES} --weather blocked --firewall open --close-at 24')
+    """a refused connection opens the unit's firewall for this app, once in a run, and the weather is asked for again. The rule goes when the app is closed. The simulator checks the rule itself.
+    So does a connection that is refused a moment later, and a refused lookup. Bytes that the unit refuses on a connection that stands are no reason: without a scene every call of the firewall is a problem"""
+    def opened(scene='blocked', name='weather-firewall'):
+        log, bad, _ = app.unit(name, f'{DRIVES} --weather {scene} --firewall open --close-at 24')
         return bad + order(log, 'sim: a mark is put: asking-weather', "[weather] the unit's leave: given, 0", 'sim: weather lookup 1', 'sim: weather firewall open', "[weather] the unit's firewall: open for this app\n", 'sim: weather lookup 2',
-                     '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays Data by Open-Meteo.com, CC BY 4.0', 'sim: weather firewall closed') + unlike('the marks', marks('weather-firewall'), [])
+                     '[weather] state 7, error 0, status 200, ', 'sim: permit returned', 'main.qml gets weatherSays Data by Open-Meteo.com, CC BY 4.0', 'sim: weather firewall closed') + unlike(f'{scene}: the marks', marks(name), [])
+
+    def sent():
+        log, more, _ = app.unit('weather-firewall-send', f'{DRIVES} --weather blocked-send --close-at 24')
+        return more + lacks(log, 'main.qml gets weatherSays No safe connection, error 10013\n') + unlike('the lookups after a refused send', log.count('sim: weather lookup'), 1) + unlike('how often the firewall was asked after a refused send', log.count("[weather] the unit's firewall: "), 0)
 
     def scene_says(scene, says, lookups):
         name = f'weather-firewall-{scene}'
@@ -1157,7 +1162,7 @@ def weather_firewall():
         log, more, _ = app.unit('weather-firewall-once', f'{DRIVES} --fixes 8 --weather blocked --firewall second --pause 20,320 --close-at 345')
         return more + unlike('the lookups five minutes later', log.count('sim: weather lookup'), 2) + unlike('how often the firewall was asked', log.count("[weather] the unit's firewall: "), 1)
 
-    return side_by_side(opened, lambda: scene_says('blocked', 'open for this app', 2), lambda: scene_says('second', 'refused, UDP 53, 5', 1), lambda: scene_says('exists', 'refused, sublayer, 2150760457', 1), once)
+    return side_by_side(opened, lambda: opened('blocked-late', 'weather-firewall-late'), lambda: opened('blocked-name', 'weather-firewall-name'), sent, lambda: scene_says('blocked', 'open for this app', 2), lambda: scene_says('second', 'refused, UDP 53, 5', 1), lambda: scene_says('exists', 'refused, sublayer, 2150760457', 1), once)
 
 
 def weather_quiet():

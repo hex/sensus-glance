@@ -4,6 +4,8 @@ Open-Meteo is played by Python's ssl in memory, without a socket. The program is
 the name and the key of tests/certs/trusted.pem in the place of the second one, in the simulated memory only.
 For 'end', stop the app after the 'weather waiting' line.
 For 'stops' it also puts QUIET_MS among the weather's limits, which have none for the time without a byte.
+The unit refuses with error 10013 in four places: 'blocked' the connection at once, 'blocked-late' the same connection a moment later, 'blocked-name' the lookup, and
+'blocked-send' the first bytes on a connection that stands. A rule of the firewall helps against the first three.
 
 raw.githubusercontent.com is played the same way: self.own.packs has a scene of PACK_SCENES for each request, of which the last goes on, and
 self.own.pack_files the folder with the packs. One program asks one server at a time, so both share what is called weather_ here.
@@ -23,7 +25,7 @@ import ssl
 import struct
 
 PACK_SCENES = ('answer', 'names', 'blocked', '404', '302', 'wrong', 'long', 'short', 'head', 'slow', 'slower', 'stops', 'half')
-SCENES = ('answer', 'names', 'blocked', 'reset', 'wrong-name', 'expired', 'untrusted',
+SCENES = ('answer', 'names', 'blocked', 'blocked-late', 'blocked-name', 'blocked-send', 'reset', 'wrong-name', 'expired', 'untrusted',
           '429', '500', 'chunked', 'short', 'large', 'silent', 'stops', 'end')
 LIMITS, QUIET_MS = (10000, 15000), 3000                      # connect_ms and whole_ms in host/weather.c, and what quiet_ms gets
 PACK_LIMITS = 10000, 900000, 30000                           # and all three in host/fetch.c
@@ -228,9 +230,21 @@ class WeatherSim:
         if self.scene_weather == 'names':
             self.weather_error = 11001
             return 0
+        if self.scene_weather == 'blocked-name' and not self.weather_let(17, 53):
+            return 0
         p = self.alloc(28)
         self.wr(p, struct.pack('<IIhhIII4s', name, 0, 2, 4, p + 16, p + 24, 0, ADDRESSES[self.weather_host]))
         return p
+
+    def weather_let(self, protocol, port):
+        """the unit lets this out. If not, error 10013 says so, and only from then on a rule of the firewall may come"""
+        lets = getattr(self, 'firewall_lets', None)
+        if lets and lets(protocol, port):
+            self.scene_weather = 'answer'
+            return True
+        self.weather_refused = True
+        self.weather_error = 10013
+        return False
 
     def weather_socket(self, family, kind, protocol, *_):
         if not self.weather_closed or (family, kind, protocol) != (2, 1, 6):
@@ -245,13 +259,9 @@ class WeatherSim:
     def weather_connect(self, sock, address, size, *_):
         if not self.weather_nonblocking or sock != SOCKET or size != 16 or self.rd(address, 8) != bytes.fromhex('0200 01bb') + ADDRESSES[self.weather_host]:
             self.problem('unexpected weather connection')
-        if self.scene_weather == 'blocked':
-            lets = getattr(self, 'firewall_lets', None)
-            if not lets or not lets(6, 443):
-                self.weather_refused = True
-                self.weather_error = 10013
-                return -1
-            self.scene_weather = 'answer'
+        if self.scene_weather == 'blocked' and not self.weather_let(6, 443):
+            return -1
+        self.weather_late = self.scene_weather == 'blocked-late' and not self.weather_let(6, 443)
         self.weather_error = 10035
         scene = self.scene_weather
         if self.weather_who == 'packs':
@@ -264,7 +274,7 @@ class WeatherSim:
         return -1
 
     def weather_getsockopt(self, sock, level, option, out, size, *_):
-        self.w32(out, 0)
+        self.w32(out, 10013 if self.weather_late else 0)
         return 0
 
     def weather_select(self, _, read, write, error, timeout, *_args):
@@ -274,6 +284,9 @@ class WeatherSim:
         for p in (read, write, error):
             if p and (self.r32(p), self.r32(p + 4)) != (1, SOCKET):
                 self.problem('unexpected weather socket set')
+        if error and self.weather_late:                          # the connection has failed, and SO_ERROR says why
+            self.w32(write, 0)
+            return 1
         if error:
             self.w32(error, 0)
         closed = self.weather_server.sent and self.scene_weather not in ('stops', 'half')
@@ -290,6 +303,9 @@ class WeatherSim:
     def weather_send(self, sock, data, size, flags, *_):
         if sock != SOCKET or flags or self.weather_closed:
             self.problem('invalid weather send')
+        if self.scene_weather == 'blocked-send':
+            self.weather_error = 10013
+            return -1
         n = min(size, 37)
         if self.scene_weather not in ('silent', 'end', 'reset'):
             self.weather_server.receive(bytes(self.rd(data, n)))
