@@ -5,7 +5,7 @@ Each version says what it was tried on: a car with its IHU version, or the simul
 ## Not released yet
 
 - Comfort and Eco show the fuel use of the last thirty kilometres as bars, at the right end of the lower row. Polestar had them already. They come with the second number of the car, and the row then has three numbers beside them instead of four.
-- A fuel use that is gone for a moment and comes back the same no longer counts as another kilometre.
+- A fuel use that is gone for a moment and comes back the same no longer counts as another kilometre, and while the average is not known no bar is marked as above it. Both hold for Polestar too.
 - The line under the headline of the tile can be read at dusk, in rain and with a low tyre. The same goes for the two ends of the ring above snow.
 - All of this is simulator only.
 

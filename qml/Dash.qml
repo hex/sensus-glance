@@ -99,7 +99,7 @@ Item {
                         property real own: nr < 0 ? 0 : car.uses[nr]
                         property real used: dash.sweep > 0 ? Math.max(own, trace.most * dash.sweep * (0.35 + 0.65 * index / 29)) : own
                         x: index * 7.9; width: 5; y: 50 - height; height: Math.max(2, 46 * Math.min(1, used / trace.most)); antialiasing: true
-                        color: used > trace.usual ? "#FF3A32" : "#F2F4F7"; opacity: (used < 0.05 ? 0.25 : 1) * (0.18 + 0.82 * index / 29)
+                        color: root.fuelAverage >= 0 && used > trace.usual ? "#FF3A32" : "#F2F4F7"; opacity: (used < 0.05 ? 0.25 : 1) * (0.18 + 0.82 * index / 29)
                     }
                 }
                 Rectangle { visible: root.fuelAverage >= 0; y: 49 - 46 * Math.min(1, trace.usual / trace.most); width: 236; height: 2; color: "#FFD400"; opacity: 0.9 }

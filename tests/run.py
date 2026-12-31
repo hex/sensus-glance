@@ -1514,8 +1514,9 @@ def page_words(p):
     p.expect('a bar for each kilometre, also after a stop', uses()[before:], [40, 15.2])
     tell(p, **NOTHING); tell(p, speed=0); tell(p, speed=84)
 
-    # from the second kilometre on Comfort and Eco have a bar for each of the last thirty in the fourth place of the row. One that is not known is none, and no new one when it comes back
-    def bars(): return [(i.property('label'), [(round(b.height(), 1), b.property('color').name()) for b in sorted(seen(i), key=lambda b: b.x()) if b.objectName() == 'kilometre'])
+    from PySide6.QtCore import QPointF
+    # from the second kilometre on Comfort and Eco have a bar for each of the last thirty in the fourth place of the row, 551 px into the page, however many numbers are known. One that is not known is none, and no new one when it comes back
+    def bars(): return [(round(i.mapToScene(QPointF(0, 0)).x()) - p.get('placeX'), i.property('label'), [(round(b.height(), 1), b.property('color').name()) for b in sorted(seen(i), key=lambda b: b.x()) if b.objectName() == 'kilometre'])
                         for i in seen(p.root) if i.objectName() == 'kilometres']
     p.find('car').setProperty('uses', [])
     p.place(*FULL)
@@ -1526,14 +1527,16 @@ def page_words(p):
         for what, values, row in (mode, {**known, **engine}, facts), (mode + ' today', known, [average, tyres, heading]):
             tell(p, **NOTHING); tell(p, **{**values, 'fuelNow': 0}, mode=mode, speed=84)
             p.place(*FULL)
-            comes(p, f'the row after four kilometres, {what}', lambda: (numbers(p, 'fact'), bars()), (row, [('Last 4 km', [(21.3, '#ffffff'), (11.5, '#ffffff'), (46.0, high), (3.0, '#ffffff')])]))
+            comes(p, f'the row after four kilometres, {what}', lambda: (numbers(p, 'fact'), bars()), (row, [(551, 'Last 4 km', [(21.3, '#ffffff'), (11.5, '#ffffff'), (46.0, high), (3.0, '#ffffff')])]))
             p.place(*TILE)
             comes(p, f'the bars in the tile, {what}', bars, [])
     p.place(*FULL)
+    tell(p, **NOTHING); tell(p, fuelNow=0, speed=84)
+    comes(p, 'the row when the average is not known: no bar is above it', lambda: (numbers(p, 'fact'), bars()), ([], [(551, 'Last 4 km', [(21.3, '#ffffff'), (11.5, '#ffffff'), (46.0, '#ffffff'), (3.0, '#ffffff')])]))
     for n in range(100, 131): tell(p, fuelNow=n)
-    comes(p, 'the bars after 35 kilometres', lambda: [(label, len(found)) for label, found in bars()], [('Last 30 km', 30)])
+    comes(p, 'the bars after 35 kilometres', lambda: [(label, len(found)) for _, label, found in bars()], [('Last 30 km', 30)])
     for mode in 'dynamic', 'offroad':
-        tell(p, **engine, mode=mode)
+        tell(p, **known, **engine, mode=mode)
         comes(p, f'the row with its own four numbers, {mode}', lambda: (len(numbers(p, 'fact')), bars()), (4, []))
     p.place(*TILE)
     tell(p, **NOTHING); tell(p, speed=84)
@@ -1756,6 +1759,16 @@ def page_touch(p):
     until(p, 'the sheet is gone', lambda: p.find('sheet') not in list(seen(p.root)))
 
 
+def lies(i):
+    """where the words of a text are in the window: its capitals and digits, not the line's empty edges"""
+    from PySide6.QtCore import QRectF
+    from PySide6.QtQml import QQmlExpression, qmlContext
+    size, base, lines = i.property('font').pixelSize(), i.property('baselineOffset'), i.property('lineCount')
+    wide, high = i.property('contentWidth'), i.property('contentHeight')
+    left = {1: 0, 2: 1, 4: 0.5}[QQmlExpression(qmlContext(i), i, 'horizontalAlignment + 0').evaluate()[0]]     # Qt's numbers for left, right and centre: Python cannot read the property itself
+    return i.mapRectToScene(QRectF(left * (i.width() - wide), base - 0.72 * size, wide, 0.74 * size + (lines - 1) * high / lines))
+
+
 def fits(p, what):
     """words out of the frame, over each other or too small, and buttons too small for a finger: what the unit's own typeface may do"""
     from PySide6.QtCore import QRectF
@@ -1766,10 +1779,8 @@ def fits(p, what):
         if is_a(i, 'QQuickMouseArea') and i.property('name') == '': p.bad.append(f'{what}: a button without a name for the log')
         if is_a(i, 'QQuickMouseArea') and i.childItems(): p.bad.append(f'{what}: {i.property("name")!r} has an item inside, and the unit loses the touches on it')       # Qt on the PC does not
         if not is_a(i, 'QQuickText') or not i.property('text').strip(): continue
-        size, base, lines = i.property('font').pixelSize(), i.property('baselineOffset'), i.property('lineCount')
-        wide, high = i.property('contentWidth'), i.property('contentHeight')
+        size, wide, box = i.property('font').pixelSize(), i.property('contentWidth'), lies(i)
         if size < 24: p.bad.append(f'{what}: {i.property("text")!r} is {size} px')
-        box = i.mapRectToScene(QRectF(0, base - 0.72 * size, wide, 0.74 * size + (lines - 1) * high / lines))       # the capitals and digits, not the line's empty edges
         if not frame.contains(box): p.bad.append(f'{what}: {i.property("text")!r} is not inside: {box}')
         if i.property('truncated') or wide > i.width() + 1: p.bad.append(f'{what}: {i.property("text")!r} does not fit: {wide:.0f} in {i.width():.0f} px')
         p.bad += [f'{what}: {i.property("text")!r} over {t!r}' for t, other in boxes if box.intersects(other)]
@@ -1798,24 +1809,23 @@ def words(item, whole=1.0):
 
 def pale(p, what):
     """Words that the picture behind them swallows. The ground is what the window shows without the words. Each piece of a word as wide as a letter is high counts by
-    the middle one of its points: a word half over a bright cloud is found, a star behind it is not. As WCAG: 4.5 to 1, large letters 3 to 1"""
-    from PySide6.QtCore import QRectF
+    the middle one of its points: a word half over a bright cloud is found, a star behind it is not. As WCAG: 4.5 to 1, large letters 3 to 1. A piece outside the window stands
+    out from nothing, and a page without words is no page that can be read"""
     covers = [i for i in seen(p.root) if i.objectName() in ('sheet', 'tileSheet')]
     found = list(words(covers[0] if covers else p.root))
+    if not found: p.bad.append(f'{what}: no words to look at')
     kept = [(i, i.opacity()) for i, _ in found]
     for i, _ in kept: i.setOpacity(0)                           # the setter, not the property: what the page has bound to it stays
     im = p.view.grabWindow()
     for i, o in kept: i.setOpacity(o)
     im.save(str(p.out / f'ground-{re.sub("[^a-z0-9]+", "-", what.lower())}.png'))
     for i, much in found:
-        size, base, ink = i.property('font').pixelSize(), i.property('baselineOffset'), i.property('color')
-        high = 0.72 * size + (i.property('lineCount') - 1) * i.property('contentHeight') / i.property('lineCount')
-        box = i.mapRectToScene(QRectF(0, base - 0.72 * size, i.property('contentWidth'), high)).toAlignedRect().intersected(im.rect())
+        size, ink, box = i.property('font').pixelSize(), i.property('color'), lies(i).toAlignedRect().intersected(im.rect())
         pieces = max(1, round(box.width() / size))
         worst = 21
         for n in range(pieces):
             points = [im.pixelColor(x, y).getRgbF()[:3] for x in range(box.left() + n * box.width() // pieces, box.left() + (n + 1) * box.width() // pieces, 3) for y in range(box.top(), box.bottom() + 1, 3)]
-            if points: worst = min(worst, sorted(contrast(ink.getRgbF()[:3], ink.alphaF() * much, g) for g in points)[len(points) // 2])
+            worst = min(worst, sorted(contrast(ink.getRgbF()[:3], ink.alphaF() * much, g) for g in points)[len(points) // 2] if points else 0)
         if worst < (3 if size >= 32 else 4.5): p.bad.append(f'{what}: {i.property("text")!r}, {size} px, stands out {worst:.1f} to 1')
 
 
@@ -2051,6 +2061,11 @@ def page_pale(p):
         tell(p, **{f'tyre{corner + 1}': 2100, f'tyreRaw{corner + 1}': 84})
         look(f'low {corner}', [f'img/low-{corner}'])
     tell(p, **known)
+    tell(p, **{f'{n}Says': 'It comes' for n in ('live', 'more', 'settings', 'position', 'motion', 'weather', 'shut', 'mark')})
+    p.tap('openTileSheet')                                      # look() ends in the tile
+    p.shot('pale-sheet-of-the-tile')
+    pale(p, 'the sheet of the tile')
+    p.tap('closeTileSheet')
     tell(p, fuelNow=91); tell(p, fuelNow=74)                    # two kilometres: the row has the bars
     for turbo in 60, -1000:                                     # the ring has the turbo, or the fuel use
         tell(p, speed=50, turbo=turbo)
