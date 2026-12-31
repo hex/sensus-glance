@@ -8,6 +8,7 @@ Each version says what it was tried on: a car with its IHU version, or the simul
 - A fuel use that is gone for a moment and comes back the same no longer counts as another kilometre, and while the average is not known no bar is marked as above it. Both hold for Polestar too.
 - The line under the headline of the tile can be read at dusk, in rain and with a low tyre. The same goes for the two ends of the ring above snow.
 - **What to do**, in Diagnostics, leads through the parked session on the screen: eight steps, one at a time, with the marks that a step needs in green. It is there once the pictures are.
+- The parked session and the drive need the USB stick only at the end, once you have unplugged the iPhone. Some cars have one USB port for both.
 - All of this is simulator only.
 
 ## 2026.12.6

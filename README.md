@@ -30,7 +30,7 @@ Without internet in the car, Homebrew also installs from a stick (**Repositories
 
 ## The parked session, about 10 minutes
 
-All doors, the tailgate, the windows and the roof are shut, and an empty USB stick is in the car. Once the pictures are there, **What to do** in **Diagnostics** shows these steps on the screen, one at a time, and the marks that a step needs in green.
+All doors, the tailgate, the windows and the roof are shut. The empty USB stick is for the last step only: with one USB port, the car cannot take the stick and the iPhone together. The app keeps its log on the unit until then. Once the pictures are there, **What to do** in **Diagnostics** shows these steps on the screen, one at a time, and the marks that a step needs in green.
 
 1. Open Glance and tap the lower part of the tile for the full screen, then the round button at its top right for the sheet. Once the pictures are there the sheet has four parts, and what follows is in **Diagnostics**. Leave that open until the **Position** and **Speed** lines no longer say "Asked, nothing yet", which takes a little over a minute at most, see [Left out](#left-out). The app asks for the speed only once a position has come: until then that line says "Not asked yet". Then take a photo: the lines from **Live values** to **Speed** say what the unit gives. If the full screen takes no taps, use the upper round button of the tile instead: it opens the same lines, **All is shut now** and the marks for steps 2 to 5. The speed itself, the four pressures and the line about the run before are only on the full screen.
 2. Tap **All is shut now**. The app needs this once, because nobody has written down which number means shut. If it answers "Not kept: the car does not give the doors", the unit gave none, or ten zeros, which the app takes for not filled in: the `[more]` line of the log has them.
@@ -38,16 +38,16 @@ All doors, the tailgate, the windows and the roof are shut, and an empty USB sti
 4. Outdoors, with the engine running and your foot on the brake, stay ten seconds each in P, R, N and D, and tap **Gear** after each change. If the camera covers the app in R, leave that tap out. End in P.
 5. Turn the light switch one step at a time and tap **Lights** after each.
 6. Close the sheet and tap **Tyres**, which then shows all four. With a low tyre they are there without a tap, and while the car gives no pressures there is no **Tyres**. Compare what is there with the car's own display, corner by corner.
-7. Open CarPlay for two minutes, then Glance again. Compare the line about the run before with your photo: the first of the sheet, or the one below the marks in **Diagnostics**. If it has another time now, the unit ended the app meanwhile, in good order or without a word. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
-8. Wait 30 seconds and take the stick out. `Glance.log` on it is the log of this run, `Glance-before.log` that of the run before.
+7. Plug the iPhone in and open CarPlay for two minutes, then Glance again. Compare the line about the run before with your photo: the first of the sheet, or the one below the marks in **Diagnostics**. If it has another time now, the unit ended the app meanwhile, in good order or without a word. If nothing has changed, the app kept running or the unit held it, and the log says which. After the car was off, the line always says "without a word": only a change counts.
+8. Unplug the iPhone, put the stick in, wait 30 seconds and take it out. `Glance.log` on it is the log of this run, `Glance-before.log` the file before it, see [The log](#the-log). If the unit ended the app in step 7, your marks are in `Glance-before.log`.
 
 ## The drive
 
 The driver drives, a passenger does the rest.
 
-1. Put the stick in, open Glance and leave it on the full screen for five minutes. The passenger looks whether the road moves smoothly, then opens **Diagnostics** in the sheet, compares the speed with the car's, reads the **Speed** line, and taps a mark when something happens. While it says "It comes and fits the position", the speed on the page is the car's own, see [The speed](#the-speed).
-2. Open CarPlay for at least ten minutes.
-3. Park, open Glance again and read the line about the run before, as in step 7 above. Wait 15 seconds and take the stick out.
+1. Open Glance and leave it on the full screen for five minutes. The passenger looks whether the road moves smoothly, then opens **Diagnostics** in the sheet, compares the speed with the car's, reads the **Speed** line, and taps a mark when something happens. While it says "It comes and fits the position", the speed on the page is the car's own, see [The speed](#the-speed).
+2. Plug the iPhone in and open CarPlay for at least ten minutes.
+3. Park, open Glance again and read the line about the run before, as in step 7 above. Unplug the iPhone, put the stick in, wait 30 seconds and take it out.
 
 ## What the page shows
 
@@ -151,7 +151,7 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 
 ## The log
 
-`Glance.log` on the stick is the last run, `Glance-before.log` the one before it. Each line begins with the seconds since the unit started. The position is never written down, and neither are the speed and the heading, the car's own or those that the app works out. Nor is anything of the VIN, the model year or the codes of the equipment. The `[live]` numbers have the car's own average speed.
+`Glance.log` on the stick is the last run, `Glance-before.log` the file before it. That is the run before, or an earlier part of the last run: after 512 KB the app begins a new file. Each line begins with the seconds since the unit started. The position is never written down, and neither are the speed and the heading, the car's own or those that the app works out. Nor is anything of the VIN, the model year or the codes of the equipment. The `[live]` numbers have the car's own average speed.
 
 | Line | Means |
 |---|---|

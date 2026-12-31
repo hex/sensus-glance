@@ -1710,7 +1710,7 @@ def page_guide(p):
     fits(p, 'Diagnostics with the way to the guide')
     p.told.clear()
     press(p, 'whatToDo')
-    says = {1: 'USB stick', 2: 'tap All is shut now', 3: 'Open one door', 4: 'engine running', 5: 'light switch', 6: 'Tap Tyres if it is there', 7: 'wait 30 seconds', 8: 'take the USB stick out'}
+    says = {1: 'The USB stick is for the last step', 2: 'tap All is shut now', 3: 'Open one door', 4: 'engine running', 5: 'light switch', 6: 'Tap Tyres if it is there', 7: 'Plug the iPhone in', 8: 'Unplug the iPhone, put the USB stick in'}
     marks = ('Door', 'Window', 'Tailgate', 'Gear', 'Lights', 'Other')
     needs = {3: ('Door', 'Window', 'Tailgate', 'Other'), 4: ('Gear',), 5: ('Lights',)}
     asks = {1: ('fullLive', 'fullPosition', 'fullMotion'), 2: ('allShut', 'fullShut'), 3: ('markDoor', 'markWindow', 'markTailgate', 'markOther', 'fullOpen'), 4: ('markGear', 'fullMark'), 5: ('markLights', 'fullMark'), 6: ('closeSheet',), 7: ('before',), 8: ()}
