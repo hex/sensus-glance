@@ -35,5 +35,6 @@ Hour source_hour(void);                                  /* by the sun, seen fro
 int source_ask_weather(void);                            /* asks for it if it is time, and the car has said where it is. 1: its state is another than before */
 int source_ask_packs(const RoadName *wanted, const RoadName *ahead, int trial);  /* asks for the next pack of pictures if it is time, on the screen or not: packs.h. trial: something of the scenery is under a mark, so the first request of the run waits. 1: its state is another than before */
 const Weather *source_weather(unsigned *now);            /* 0: not known, or more than two hours old. now: seconds since 1970, by the answer's own time */
+void sources_hidden(void);                               /* the page has left the screen: a request for the weather that has not gone out yet never does. One that has goes on, and its answer counts */
 void sources_end(void);
 void source_says(SourceId id, wchar_t to[SAYS_TEXT]);    /* its state in plain words */

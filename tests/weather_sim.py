@@ -6,6 +6,7 @@ For 'end', stop the app after the 'weather waiting' line.
 For 'stops' it also puts QUIET_MS among the weather's limits, which have none for the time without a byte.
 The unit refuses with error 10013 in four places: 'blocked' the connection at once, 'blocked-late' the same connection a moment later, 'blocked-name' the lookup, and
 'blocked-send' the first bytes on a connection that stands. A rule of the firewall helps against the first three.
+'slow-name' answers like 'answer', after a lookup of SLOW_NAME seconds: time in which the page can be hidden before the request has gone out.
 
 raw.githubusercontent.com is played the same way: self.own.packs has a scene of PACK_SCENES for each request, of which the last goes on, and
 self.own.pack_files the folder with the packs. One program asks one server at a time, so both share what is called weather_ here.
@@ -25,11 +26,12 @@ import ssl
 import struct
 
 PACK_SCENES = ('answer', 'names', 'blocked', '404', '302', 'wrong', 'long', 'short', 'head', 'slow', 'slower', 'stops', 'half')
-SCENES = ('answer', 'names', 'blocked', 'blocked-late', 'blocked-name', 'blocked-send', 'reset', 'wrong-name', 'expired', 'untrusted',
+SCENES = ('answer', 'names', 'slow-name', 'blocked', 'blocked-late', 'blocked-name', 'blocked-send', 'reset', 'wrong-name', 'expired', 'untrusted',
           '429', '500', 'chunked', 'short', 'large', 'silent', 'stops', 'end')
 LIMITS, QUIET_MS = (10000, 15000), 3000                      # connect_ms and whole_ms in host/weather.c, and what quiet_ms gets
 PACK_LIMITS = 10000, 900000, 30000                           # and all three in host/fetch.c
 SLOW = {'slow': 5, 'slower': 16}
+SLOW_NAME = 6                                                # seconds that the lookup of 'slow-name' takes, less than connect_ms
 SOCKET = 0x7201
 HOST, PACKS = 'api.open-meteo.com', 'raw.githubusercontent.com'
 ADDRESSES = {HOST: b'\xc0\x00\x02\x01', PACKS: b'\xc0\x00\x02\x02'}
@@ -78,6 +80,7 @@ def weather_answers(scene, place, now):
             raise AssertionError('unexpected weather request')
         if any(abs(float(a) - b) > 0.07 for a, b in zip(asked.groups(), place)):      # half a tenth, and what the car has driven
             raise AssertionError('the weather of another place is asked for')
+        print('sim: the weather is asked for', flush=True)
         return [response(scene, now)]
     return answers
 
@@ -232,6 +235,9 @@ class WeatherSim:
             return 0
         if self.scene_weather == 'blocked-name' and not self.weather_let(17, 53):
             return 0
+        if self.scene_weather == 'slow-name':
+            end = self.now() + SLOW_NAME
+            while self.now() < end: self.rest(0.01)
         p = self.alloc(28)
         self.wr(p, struct.pack('<IIhhIII4s', name, 0, 2, 4, p + 16, p + 24, 0, ADDRESSES[self.weather_host]))
         return p

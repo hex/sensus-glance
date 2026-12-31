@@ -25,4 +25,5 @@ typedef struct {
 /* Qt thread only. */
 int weather_ask(int latitude_tenths, int longitude_tenths);
 int weather_answer(WeatherAnswer *to); /* once per completed request */
+int weather_withdraw(void); /* 1: the request that is under way has not gone out, never will, and weather_answer has its end soon. 0: it has gone out, or ended by itself */
 int weather_end(void); /* cancel and discard, 0 if still ending */

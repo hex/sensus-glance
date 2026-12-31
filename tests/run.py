@@ -1142,11 +1142,18 @@ def weather_none():
         log, more, _ = app.unit('weather-hidden', f'{DRIVES} --state 0.3,3 --weather answer --permit silent --state 13.2,2 --state 18,3 --exit-after 23')
         return more + order(log, 'sim: a mark is put: asking-weather', 'main.qml gets placeWidth 0', 'main.qml gets weatherSays Not asked: the page was shut\n', 'main.qml gets placeWidth 748', 'sim: weather lookup 1', '[weather] state 7, ') + unlike('the marks of a page that was hidden', marks('weather-hidden'), [])
 
+    def withdrawn():
+        # hidden while the lookup is under way, some 12 to 18 s after the start: that request never reaches the server, and the log makes no fault of it. Back on the screen, the weather is asked for again
+        log, more, _ = app.unit('weather-withdrawn', f'{DRIVES} --state 0.3,3 --weather slow-name --state 15,2 --state 22,3 --exit-after 33')
+        more += order(log, 'sim: weather lookup 1', 'main.qml gets placeWidth 0', 'main.qml gets weatherSays Not asked: the page was shut\n', 'main.qml gets placeWidth 748', 'sim: weather lookup 2', 'sim: the weather is asked for', '[weather] state 7, ')
+        more += unlike('the requests that reached the server', log.count('sim: the weather is asked for'), 1) + unlike('what the log says of the requests', [t.rsplit(',', 1)[0] for t in lines_with(log, '[weather] state ')], ['7, error 0, status 200'])
+        return more + unlike('the marks of a request that was withdrawn', marks('weather-withdrawn'), [])
+
     def nowhere():
         log, more, _ = app.unit('weather-nowhere', '--weather answer --exit-after 15')
         return more + unlike('lookups without a position', log.count('sim: weather lookup'), 0) + lacks(log, 'main.qml gets weatherSays Not asked yet')
 
-    return side_by_side(*(lambda s=s: kept_away(*s) for s in scenes), closed, hidden, nowhere)
+    return side_by_side(*(lambda s=s: kept_away(*s) for s in scenes), closed, hidden, withdrawn, nowhere)
 
 
 def weather_firewall():

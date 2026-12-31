@@ -88,6 +88,8 @@ int weather_answer(WeatherAnswer *to)
   return 1;
 }
 
+int weather_withdraw(void) { return https_withdraw(&https); }
+
 int weather_end(void)
 {
   if (!https_end(&https)) return 0;

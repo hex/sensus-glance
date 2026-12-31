@@ -54,7 +54,7 @@ typedef struct {
   HttpsRequest request;
   HttpsAnswer answer;
   HANDLE worker, library;
-  int stop, pending, owners, resolving;
+  int stop, pending, owners, resolving, fate;
   Winsock net;
   unsigned fd, lookup_error, limit_ms;
   DWORD began;
@@ -67,6 +67,7 @@ typedef struct {
 /* Qt thread only. */
 int https_ask(Https *h, const HttpsTerms *terms, const HttpsRequest *request); /* terms stay where they are. 0: the one before is not over */
 int https_answer(Https *h, HttpsAnswer *to); /* once per completed request */
+int https_withdraw(Https *h); /* 1: the request that is under way has not gone to TLS, never will, and ends soon. 0: its text is with TLS, or it has ended by itself, and its answer counts */
 int https_end(Https *h); /* cancel and discard, 0 if still ending */
 
 void https_wipe(void *data, unsigned n); /* from any thread */

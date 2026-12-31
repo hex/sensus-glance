@@ -274,7 +274,7 @@ void on_beat(void)
   if (provider_there() && source_ask_packs(&road_now, &road_next, scenery_tries())) show();       /* else nobody could show them */
 }
 
-void on_shown(int shown) { scenery_shown(shown); }
+void on_shown(int shown) { scenery_shown(shown); if (!shown) sources_hidden(); }
 void on_frame(void) { scenery_frame(); }
 void on_event(int type) { touch_event(type); }
 void on_placed(const TilePlace *place) { life_state(place->state); }

@@ -286,11 +286,11 @@ Heading source_heading(void) { return told_heading(&told, &motion, GetTickCount(
  * on a thread of its own, and once in a run a rule in the unit's firewall, for whichever of the two needs it first ---- */
 
 enum { FIREWALL_MS = 2000 /* until a rule is in force */, RETRY_S = 5 * 60 };
-static const wchar_t ASKED_AGAIN[] = L"Asked again, nothing yet", ANSWERS[] = L"The server answers", NOT_ENDED[] = L"Not asked: the lookup before it has not ended";
+static const wchar_t ASKED_AGAIN[] = L"Asked again, nothing yet", ANSWERS[] = L"The server answers", NOT_ENDED[] = L"Not asked: the lookup before it has not ended", SHUT[] = L"Not asked: the page was shut";
 typedef struct {
   PermitAddress address;
   int (*end)(void);                                      /* of a request that is under way; 0: it is still ending */
-  enum { RESTS, DUE, LEAVE, OPENED, REQUEST } step;      /* LEAVE: the unit has not said yet whether it lets the request out. OPENED: its firewall has a rule now, see opens */
+  enum { RESTS, DUE, LEAVE, OPENED, REQUEST, WITHDRAWN } step;      /* LEAVE: the unit has not said yet whether it lets the request out. OPENED: its firewall has a rule now, see opens. WITHDRAWN: the request does not go out, and its thread is ending */
   DWORD opened_at;
   unsigned rests_from, rests_for;                        /* seconds, by the unit's clock: its ticks may stand still while the car sleeps */
 } Net;
@@ -395,7 +395,7 @@ static void weather_says(const WeatherAnswer *a, wchar_t to[SAYS_TEXT])
 
 static int weather_request(Source *s)
 {
-  if (!tile_shown()) return rests(s, &weather_net, 0, L"Not asked: the page was shut");
+  if (!tile_shown()) return rests(s, &weather_net, 0, SHUT);
   const Place *p = motion.at + motion.count - 1;
   if (!weather_ask(tenths(p->latitude), tenths(p->longitude))) return rests(s, &weather_net, RETRY_S, NOT_ENDED);
   weather_net.step = REQUEST;
@@ -407,12 +407,20 @@ static int ask_weather(Source *s, int first)
   static wchar_t says[SAYS_TEXT];
   WeatherAnswer a;
   if (goes_out(s, &weather_net, first)) return weather_request(s);
-  if (weather_net.step != REQUEST || !weather_answer(&a)) return 0;
+  if ((weather_net.step != REQUEST && weather_net.step != WITHDRAWN) || !weather_answer(&a)) return 0;
+  if (weather_net.step == WITHDRAWN) return rests(s, &weather_net, 0, SHUT);      /* as one that was never asked: how its thread ended is no failure */
   ihu_log(L"[weather] state %d, error %u, status %d, %u ms", a.state, a.error, a.status, a.ms);
   if (a.state == WEATHER_BLOCKED && opens(s, &weather_net)) return 0;
   if (a.state == WEATHER_ANSWERED) { weather.known = 1; weather.last = a.weather; weather.came = clock_seconds(); }
   weather_says(&a, says);
   return rests(s, &weather_net, a.state == WEATHER_ANSWERED ? EVERY_S : RETRY_S, says);
+}
+
+/* The weather is asked for only while the page is on the screen, and a request takes seconds until it goes out: the lookup, the connection and TLS come first. One whose
+ * text is with TLS already goes on, or a driver who switches apps would make the app ask more often than every 30 minutes */
+void sources_hidden(void)
+{
+  if (weather_net.step == REQUEST && weather_withdraw()) weather_net.step = WITHDRAWN;
 }
 
 const Weather *source_weather(unsigned *now)

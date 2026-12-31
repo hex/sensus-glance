@@ -47,6 +47,15 @@ static int refused(Https *h, unsigned error)
 
 static int stopped(Https *h) { return __atomic_load_n(&h->stop, __ATOMIC_ACQUIRE); }
 
+/* Whose the request is. Its thread keeps it when it gives the text to TLS, or ends before that; until then the caller can withdraw it. Whoever is first has it */
+enum { UNDECIDED, KEPT, WITHDRAWN };
+
+static int keeps(Https *h)
+{
+  int fate = UNDECIDED;
+  return __atomic_compare_exchange_n(&h->fate, &fate, KEPT, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE) || fate == KEPT;
+}
+
 /* The ms until the next look at the clock and at stop. 0: it is over */
 static int remaining(Https *h)
 {
@@ -228,6 +237,7 @@ static void exchange(Https *h)
       }
       br_ssl_engine_sendrec_ack(e, done);
     } else if ((state & BR_SSL_SENDAPP) && sent < length) {
+      if (!keeps(h)) { failed(h, CANCELLED); return; }
       BYTE *p = br_ssl_engine_sendapp_buf(e, &n);
       if (n > length - sent) n = length - sent;
       memcpy(p, h->request.text + sent, n);
@@ -295,6 +305,7 @@ static DWORD fetch(void *request)
   Https *h = request;
   h->began = GetTickCount();
   if (!stopped(h)) run(h);
+  keeps(h);
   https_wipe(&h->request, sizeof h->request);
   https_wipe(h->records, sizeof h->records);
   https_wipe(&h->client, sizeof h->client);
@@ -311,6 +322,7 @@ int https_ask(Https *h, const HttpsTerms *terms, const HttpsRequest *request)
   h->answer = (HttpsAnswer){ .state = HTTPS_NO_NETWORK };
   h->pending = 1;
   __atomic_store_n(&h->stop, 0, __ATOMIC_RELEASE);
+  __atomic_store_n(&h->fate, UNDECIDED, __ATOMIC_RELEASE);
   h->worker = CreateThread(0, 0, fetch, h, 0, 0);
   if (!h->worker) {
     h->answer.error = GetLastError();
@@ -333,6 +345,14 @@ int https_answer(Https *h, HttpsAnswer *to)
   if (!h->pending || !finished(h, 0)) return 0;
   *to = h->answer;
   h->pending = 0;
+  return 1;
+}
+
+int https_withdraw(Https *h)
+{
+  int fate = UNDECIDED;
+  if (!h->worker || !__atomic_compare_exchange_n(&h->fate, &fate, WITHDRAWN, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return 0;
+  __atomic_store_n(&h->stop, 1, __ATOMIC_RELEASE);
   return 1;
 }
 
