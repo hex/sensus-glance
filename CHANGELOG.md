@@ -10,7 +10,7 @@ Each version says what it was tried on: a car with its IHU version, or the simul
 - A second address on the internet for that, `raw.githubusercontent.com`, on an IHU 3.2 only. The request says nothing about the car, but the first road that is asked for tells GitHub the hour and the weather.
 - The app reads the pictures itself, as WebP, and hands them to Qt. It no longer unpacks a road on the disk, and at the first start it deletes the roads that an earlier version had unpacked, up to 210 MB.
 - A new line **Pictures** in **Diagnostics**, and `[packs]` and `[pictures]` lines in the log.
-- When you open another app before a request for the weather has gone out, it is not sent. 2026.12.5 could still send it some seconds after its page was hidden.
+- When you open another app before a request for the weather has gone out, it is not sent, unless it goes out just then. 2026.12.5 could still send it some seconds after its page was hidden.
 - The app adds its rule to the unit's firewall only when the lookup of a name or a connection was refused with error 10013. In 2026.12.5 that error did it at any step of a request.
 - All of this is simulator only.
 
