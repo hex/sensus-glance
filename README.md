@@ -4,7 +4,7 @@
 
 Shows and logs what the car tells it. Read only. For the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 with Qt 5.1).
 
-**No car has run this version yet**, simulator only. 2026.12.5 ran in one parked car, an XC40 with an IHU 3.2: it has the readings, but its buttons take no taps, only the tile itself does. Its log showed why, and this version changes that. It also gets its pictures in another way, see [Where the pictures come from](#where-the-pictures-come-from). Nobody has driven with 2026.12.5, so what it changed about the speed is not seen in a car. 2026.12.2 ran in the same car: it had the weather and the moving road, but the road stood still at first and the speed was late.
+**No car has run this version yet**, simulator only. A test build a little older than it ran in one parked car, an XC40 with an IHU 3.2: it has the readings, its buttons take taps, and it got its pictures from a USB stick, see [Where the pictures come from](#where-the-pictures-come-from). Nobody has driven with it, so what 2026.12.5 changed about the speed is not seen in a car, and neither are the bars of the last kilometres. 2026.12.2 ran in the same car: it had the weather and the moving road, but the road stood still at first and the speed was late.
 
 ![Three screens: a front left tyre that is low, the car parked at dusk with all closed, and the drive in the Comfort look](images/hero.webp)
 
@@ -68,7 +68,7 @@ The round button at the top right of the full screen opens the sheet. **Overview
 
 Choose the colour of the car in the sheet, under **Appearance**: White, Blue, Graphite or Sage. White is the car of the pictures. The others lie over it and are not Volvo's exact paints.
 
-**Last km** is most likely the fuel use of the last kilometre: on one short drive an XC40 with an IHU 3.2 gave two numbers, about a kilometre apart, and none before them. An app has no known way to the use of the moment. From the second such number on, Comfort and Eco have a bar for each of the last thirty at the right end of the lower row, the newest at the right. The line is the average, and a bar above it has the colour of the look. The label counts the numbers as kilometres, and two alike in a row count as one, so `Last 30 km` can be a little more. **Average** is an average of the car, but not the one that the driver display shows for the trip.
+**Last km** is most likely the fuel use of the last kilometre: on one short drive an XC40 with an IHU 3.2 gave two numbers, about a kilometre apart, and none before them. This version does not have the use of the moment. From the second such number on, Comfort and Eco have a bar for each of the last thirty at the right end of the lower row, the newest at the right. The line is the average, and a bar above it has the colour of the look. The label counts the numbers as kilometres, and two alike in a row count as one, so `Last 30 km` can be a little more. **Average** is an average of the car, but not the one that the driver display shows for the trip.
 
 The app keeps your choice. It does not follow the car's own drive mode, which it does not know. Nothing gives it the turbo pressure or the temperatures of the coolant and the gearbox yet. Two owners of an IHU 3.2 report that the car's gateway closes every connection from the unit, so the app does not ask the engine.
 
@@ -106,7 +106,7 @@ After a connection that failed, the app waits five minutes, and so it does after
 
 The road that the next drive needs is the one of the look you chose, of the hour and of the weather. The hour goes by the sun, so the app needs the position for it. Without one it takes day or night as the car says, and that can be the wrong road: a garage is dark by day too. If the car says neither, no road comes first until you drive and the road may move: after ten seconds with the pictures on the screen, and with less than 70 % of the unit's memory in use. Then it is the one for dusk.
 
-All of this is simulator only.
+The way from a stick worked in one car, an XC40 with an IHU 3.2: all 34 files were there about 20 seconds after the app had started. The rest of this section is simulator only, the way from the internet too.
 
 ### The speed
 
@@ -213,7 +213,7 @@ What the marks do not catch:
 - What each raw number means on an IHU 3.2. One XC40 with a 3.2 gives the live values, the doors and windows, the settings and the position, but most of the meanings come from one car with an IHU 3.0. On a 3.0 the app asks nothing, and says so. It takes a 3.1 for a 3.2.
 - Whether the car gives its own speed and direction, also while it stands, and whether they are in km/h and in tenths of a degree. [sensus-apps](https://github.com/Enzo-Amorim/sensus-apps/tree/main/dash) read that in the code of an IHU 3.2. The XC40 gave such numbers while parked, and nobody has driven with them yet. Numbers in miles or in metres a second do not fit the position, at a steady speed or over a way of 1500 m, so the page would keep the position's. One log of a drive that long has the line `[motion] Its way is ... % of the position's`, which settles the unit. Only the simulator has shown the comparison of the ways, the 0 and the kept facts.
 - Whether every unit lets the app reach the internet. In that XC40 the weather came without the app's own rule in the firewall, although the unit had not answered the question for its leave within two seconds. Nobody has seen whether the rule helps where the connection is blocked, nor whether the unit lets the app reach `raw.githubusercontent.com`, nor how long 42 MB take in a car.
-- Whether the unit's Qt takes pictures from the app, and how long the unit needs to read one. Without that the page stays plain and has all its numbers.
+- Whether the Qt of other units takes pictures from the app. That of the XC40 does. It makes a picture of a million points in about 0.14 seconds, and reads a megabyte from the disk in 0.3 to 0.6. Without that the page stays plain and has all its numbers.
 - Which tyre, door and window is which. The range is in kilometres: in that XC40 it was the number on the driver display.
 - Whether other units have the memory and the speed for the pictures and the moving road. That XC40 drew 39 to 58 frames a second with 2026.12.2, with less than 40 % of its 2076 MB in use. Nobody has looked whether the unit loads a typeface from a file.
 - Whether 0.025 bar is right for this car. The raw number is beside each pressure. 0 and everything over 160 count as unknown, and a tyre with less than 1 bar as low.

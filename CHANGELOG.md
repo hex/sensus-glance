@@ -2,14 +2,14 @@
 
 Each version says what it was tried on: a car with its IHU version, or the simulator only.
 
-## Not released yet
+## 2027.1.1
 
 - Comfort and Eco show the fuel use of the last thirty kilometres as bars, at the right end of the lower row. Polestar had them already. They come with the second number of the car, and the row then has three numbers beside them instead of four.
 - A fuel use that is gone for a moment and comes back the same no longer counts as another kilometre, and while the average is not known no bar is marked as above it. Both hold for Polestar too.
 - The line under the headline of the tile can be read at dusk, in rain and with a low tyre. The same goes for the two ends of the ring above snow.
 - **What to do**, in Diagnostics, leads through the parked session on the screen: eight steps, one at a time, with the marks that a step needs in green. It is there once the pictures are.
 - The parked session and the drive need the USB stick only at the end, once you have unplugged the iPhone. Some cars have one USB port for both.
-- All of this is simulator only.
+- A test build with most of this ran in one parked car, an XC40 with an IHU 3.2. The buttons of the full screen take taps there, **What to do** opens, and all 34 files with pictures came from the stick in about 20 seconds. Not confirmed in a car yet: the bars, which need a drive, the stick at the end, and the line under the headline.
 
 ## 2026.12.6
 
